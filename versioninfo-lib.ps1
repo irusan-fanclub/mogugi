@@ -25,7 +25,7 @@ function New-VersionResource {
     }
     $syso = Join-Path $PackageDir "resource_windows_amd64.syso"
 
-    # Icon is optional: assets/build-icons.ps1 produces it, but a dev build
+    # Icon is optional: tools/build-icons.ps1 produces it, but a dev build
     # that skipped/failed icon generation should still link, just iconless.
     $iconArgs = @()
     $iconPath = Join-Path $PSScriptRoot "assets/out/mogugi.ico"

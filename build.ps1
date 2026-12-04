@@ -11,7 +11,8 @@
 #   .\build.ps1 -BackendOnly   # skip frontend build (Go-only changes)
 #   .\build.ps1 -FrontendOnly  # skip Go build (front-only changes)
 #   .\build.ps1 -Install       # run `npm install` before building
-#   .\build.ps1 -Test          # also run go test ./... and build cmd/dilmetertest
+#   .\build.ps1 -Test          # also run the Go tests and build cmd/dilmetertest
+#   .\build.ps1 -Replay        # also build cmd/mogugireplay
 
 param(
     [switch]$BackendOnly,
@@ -31,7 +32,7 @@ Write-Host "=== Build ===" -ForegroundColor Cyan
 # runs the same script fatally, since a real release must carry the icon.
 Write-Host "`n[icons] building..." -ForegroundColor Yellow
 try {
-    & (Join-Path $PSScriptRoot 'assets/build-icons.ps1')
+    & (Join-Path $PSScriptRoot 'tools/build-icons.ps1')
 } catch {
     Write-Host "icon build failed, continuing without a fresh icon: $($_.Exception.Message)" -ForegroundColor Yellow
 }
@@ -74,8 +75,9 @@ if (-not $BackendOnly) {
 
 # ── Tests (opt-in) ──────────────────────────────────────────────────────────
 if ($Test -and -not $FrontendOnly) {
-    Write-Host "`n[test] go test ./..." -ForegroundColor Yellow
-    go test ./...
+    Write-Host "`n[test] go test..." -ForegroundColor Yellow
+    # Not ./... : it walks into the Go package vendored in front/node_modules.
+    go test ./cmd/... ./internal/... ./lib/...
     if ($LASTEXITCODE -ne 0) { Write-Host "tests failed" -ForegroundColor Red; exit 1 }
 }
 

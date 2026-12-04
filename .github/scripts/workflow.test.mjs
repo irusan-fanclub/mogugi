@@ -47,6 +47,11 @@ test('edit job sends edited without downloads', () => {
   assert.doesNotMatch(editJob, /downloads/);
 });
 
+test('manual run has no default tag', () => {
+  const tagInput = wf.slice(wf.indexOf('      tag:'), wf.indexOf('      json_only:'));
+  assert.doesNotMatch(tagInput, /^\s*default:/m);
+});
+
 test('announce failures alert ops', () => {
   assert.match(wf, /mogugi 公告發送失敗/);
 });

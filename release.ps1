@@ -102,7 +102,7 @@ Write-Host "Embedding license public key + mac key" -ForegroundColor Gray
 # Fatal here, unlike build.ps1's dev build: a release must carry the icon.
 Write-Step "Building icons..."
 try {
-    & (Join-Path $PSScriptRoot 'assets/build-icons.ps1')
+    & (Join-Path $PSScriptRoot 'tools/build-icons.ps1')
 } catch {
     Write-Host "icon build failed: $($_.Exception.Message)" -ForegroundColor Red
     exit 1
@@ -226,7 +226,7 @@ if (-not $SkipTest) {
     # Not ./... : front/node_modules contains a vendored Go package (flatted),
     # which ./... walks into. Nothing there is ours, and a compile error in a
     # transitive npm package should not be able to block a release.
-    go test ./cmd/... ./lib/...
+    go test ./cmd/... ./internal/... ./lib/...
     if ($LASTEXITCODE -ne 0) {
         Write-Host "Tests failed" -ForegroundColor Red
         exit 1
@@ -293,5 +293,6 @@ Write-Host "  $releaseExe" -ForegroundColor Cyan
 Write-Host "  $releaseZip" -ForegroundColor Cyan
 Write-Host "Next steps (manual):" -ForegroundColor Cyan
 Write-Host "  git tag v$Version" -ForegroundColor Gray
-Write-Host "  git push --tags" -ForegroundColor Gray
+Write-Host "  git push github master" -ForegroundColor Gray
+Write-Host "  git push github v$Version" -ForegroundColor Gray
 Write-Host "  gh release create v$Version $releaseExe $releaseZip --title `"v$Version`" --notes `"...`"" -ForegroundColor Gray
