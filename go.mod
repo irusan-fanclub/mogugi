@@ -3,7 +3,7 @@ module github.com/irusan-fanclub/mogugi
 go 1.25.0
 
 require (
-	github.com/gopacket/gopacket v1.7.0
+	github.com/gopacket/gopacket v1.7.2
 	golang.org/x/net v0.57.0
 )
 
