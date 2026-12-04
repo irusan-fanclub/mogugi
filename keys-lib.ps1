@@ -1,4 +1,4 @@
-# Shared license build-flag processing for release.ps1 and dev-run.ps1.
+# Shared license build-flag processing for build.ps1, release.ps1 and dev-run.ps1.
 # Dot-source via:  . (Join-Path $PSScriptRoot 'keys-lib.ps1')
 
 function Get-LicenseLDFlag {
