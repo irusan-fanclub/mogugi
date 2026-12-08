@@ -51,3 +51,20 @@ export function displayName(row: ChatRow): string {
     if (e.Opcode === '5276' && e.SenderKind === 'self') return '你';
     return e.From;
 }
+
+/** Badge text: variants that share a name (全服公告1/2) show as one label. */
+export function badgeLabel(kind: ChatKind): string {
+    return kind.label.replace(/\d+$/, '');
+}
+
+const TONE: Record<string, string> = {
+    'chat.normal': 'say', 'chat.whisper': 'wh', 'chat.party': 'party', 'chat.npc': 'npc', 'sys.trade': 'trade',
+};
+const GROUP_TONE: Record<string, string> = {
+    chat: 'say', broadcast: 'meg', announce: 'ann', system: 'sys', combat: 'bat', other: 'sys',
+};
+
+/** Colour family shared by the badge and the sender name. */
+export function kindTone(kind: ChatKind): string {
+    return TONE[kind.id] ?? GROUP_TONE[kind.group];
+}

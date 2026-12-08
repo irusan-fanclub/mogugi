@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { CHAT_GROUPS, CHAT_KINDS, isKindVisible, type KindVisibility } from '@/lib/chatKinds';
 import DDialog from '../../ui/DDialog.vue';
+import ChatKindBadge from './ChatKindBadge.vue';
 
 const open = defineModel<boolean>({ default: false });
 const props = defineProps<{ visibility: KindVisibility; kindCounts: Record<string, number> }>();
@@ -15,10 +16,10 @@ const senders = (s?: string[]) => (s ?? []).map(x => SENDER[x]).join('、');
   <DDialog v-model="open" title="遊戲訊息：分類一覽" :width="760">
     <table class="tbl" data-kind-table>
       <thead>
-        <tr><th /><th>類別</th><th>Opcode</th><th>Type</th><th>發送者</th><th class="num">當天數量</th></tr>
+        <tr><th /><th>類別</th><th>標籤</th><th class="op">Opcode</th><th class="op">Type</th><th class="op">發送者</th><th class="num">當天數量</th></tr>
       </thead>
       <tbody v-for="g in CHAT_GROUPS" :key="g.id">
-        <tr class="cat"><td colspan="6">{{ g.label }}</td></tr>
+        <tr class="cat"><td colspan="7">{{ g.label }}</td></tr>
         <tr
           v-for="k in CHAT_KINDS.filter(x => x.group === g.id)" :key="k.id"
           :class="{ off: !vis(k.id), na: k.unsupported }" :data-row-kind="k.id"
@@ -30,6 +31,7 @@ const senders = (s?: string[]) => (s ?? []).map(x => SENDER[x]).join('、');
             />
           </td>
           <td class="lb">{{ k.label }}</td>
+          <td class="tag"><ChatKindBadge v-if="!k.unsupported" :kind="k" /></td>
           <td class="op"><code v-if="k.opcode">{{ k.opcode }}</code><template v-else-if="!k.unsupported">其他</template></td>
           <td class="op"><code v-if="k.type">{{ k.type }}</code></td>
           <td class="op">{{ senders(k.senders) }}</td>
@@ -51,8 +53,10 @@ td { padding: 3px 6px; border-bottom: 1px solid var(--c-surface-2); vertical-ali
 .cat td { color: var(--c-text-dim); font-size: var(--fs-sm); padding-top: 10px; border-bottom-color: var(--c-line); }
 tr.off .lb { color: var(--c-text-dim); text-decoration: line-through; }
 tr.na td { color: var(--c-text-dim); opacity: 0.6; }
-.op { color: var(--c-text-dim); font-size: var(--fs-sm); }
-code { font-family: Consolas, monospace; font-size: var(--fs-sm); }
+/* Packet details are for debugging; keep them narrow and faint. */
+.op { color: var(--c-text-dim); font-size: 11px; opacity: 0.55; width: 1%; white-space: nowrap; }
+.tag { width: 1%; white-space: nowrap; }
+code { font-family: Consolas, monospace; font-size: 11px; }
 .num { text-align: right; color: var(--c-text-dim); width: 70px; }
 .eye { cursor: pointer; color: var(--c-text-dim); }
 .eye:hover { color: var(--c-text); }

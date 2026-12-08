@@ -333,7 +333,8 @@ type dungeonLogSummary struct {
 	Fights         []bossFight `json:"Fights,omitempty"`
 }
 
-// v9: per-fight Rewards (personal chests + party chest).
+// Rewards (chests) were added without a bump: old logs hold no chest
+// events, so rebuilding them would change nothing.
 // v8: the 0x7533 flag is condition 91000, unioned with 494/277 instead of
 // replacing them.
 // v7: ActiveDps also skips the 0x7533 boss-invincible flag.
@@ -343,7 +344,7 @@ type dungeonLogSummary struct {
 // v4: bestMusic now counts an observation whose DisableAt overlaps the
 // fight window, not just enables that landed inside it — a buff enabled
 // well before the fight but still active throughout was being missed.
-const summaryVersion = 9
+const summaryVersion = 8
 
 // buildSummary derives one fight per stage that saw boss damage; nil when
 // no stage did.

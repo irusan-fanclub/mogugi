@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildRows, displayText, displayName, rowVisible } from './chatDisplay';
+import { buildRows, displayText, displayName, rowVisible, badgeLabel } from './chatDisplay';
+import { kindById } from './chatKinds';
 import type { eventGameMessage } from '../protocols';
 
 function ev(opcode: string, type: string, sender: string, extra: Partial<eventGameMessage> = {}): eventGameMessage {
@@ -56,5 +57,13 @@ describe('display', () => {
         expect(displayName(self)).toBe('你');
         const other = buildRows([ev('5276', '-', 'player', { From: 'Zed' })])[0];
         expect(displayName(other)).toBe('Zed');
+    });
+});
+
+describe('badgeLabel', () => {
+    it('drops the trailing variant number', () => {
+        expect(badgeLabel(kindById('ann.server1')!)).toBe('全服公告');
+        expect(badgeLabel(kindById('ann.server2')!)).toBe('全服公告');
+        expect(badgeLabel(kindById('chat.npc')!)).toBe('NPC與怪物');
     });
 });

@@ -760,8 +760,8 @@ func TestDungeonLogSummaryActiveDps(t *testing.T) {
 	d.Close()
 
 	raw := lastLine(t, dir)
-	if !strings.Contains(string(raw), `"SummaryVersion":9`) {
-		t.Fatalf("summary version not 9: %s", raw)
+	if !strings.Contains(string(raw), `"SummaryVersion":8`) {
+		t.Fatalf("summary version not 8: %s", raw)
 	}
 	var sum dungeonLogSummary
 	if err := json.Unmarshal(raw, &sum); err != nil {
@@ -919,8 +919,8 @@ func TestDungeonLogSummaryMusicBuffFractionalDisableAt(t *testing.T) {
 		if err := json.Unmarshal(lastLine(t, dir), &sum); err != nil {
 			t.Fatal(err)
 		}
-		if sum.SummaryVersion != 9 {
-			t.Fatalf("SummaryVersion = %d, want 9", sum.SummaryVersion)
+		if sum.SummaryVersion != 8 {
+			t.Fatalf("SummaryVersion = %d, want 8", sum.SummaryVersion)
 		}
 		return &sum.Fights[0].Players[0]
 	}

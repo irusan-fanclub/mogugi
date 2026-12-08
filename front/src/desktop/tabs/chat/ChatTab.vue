@@ -175,6 +175,7 @@ watch(() => shown.value.length, (n, o) => {
 
 const eventKey = (e: eventGameMessage) => `${e.AtMs}|${e.Id}|${e.Message}`;
 async function jumpTo(hit: ChatHit) {
+    if (window.getSelection()?.toString()) return; // drag-selecting text, not a click
     // Stop following first: clearing the filters grows the list and would scroll to the bottom.
     follow.value = false;
     q.value = ''; who.value = ''; scope.value = 'day';

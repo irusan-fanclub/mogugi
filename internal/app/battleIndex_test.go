@@ -298,7 +298,7 @@ func TestBattleRecordProjectsRewards(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, dir, "dungeon_x_a_20260819_090000.ndjson",
 		`{"Kind":"meta","Code":"x","Tier":"MRD_1S","Player":"p","StartedAtLocal":"2026-08-19T09:00:00+08:00"}`+"\n"+
-			`{"Kind":"summary","SummaryVersion":9,"Fights":[{"Stage":"MRD_1S","Players":[],"Rewards":{`+
+			`{"Kind":"summary","SummaryVersion":8,"Fights":[{"Stage":"MRD_1S","Players":[],"Rewards":{`+
 			`"PartyChest":{"Members":["1"],"Items":[{"ItemClass":5,"Count":2,"Winner":"1"}]},`+
 			`"Chests":[{"Owner":"1","OwnerName":"p","Items":[{"ItemClass":7,"Count":3}]}]}}]}`+"\n")
 	got, _ := scanBattleRecords(dir)
