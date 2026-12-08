@@ -523,6 +523,11 @@ func isLoopbackRequest(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
+// isLocalCaller reports the desktop window, or a loopback socket with a loopback Host.
+func isLocalCaller(r *http.Request) bool {
+	return fromDesktopWindow(r) || (isLoopbackRequest(r) && loopbackHostHeader(r.Host))
+}
+
 // localOnly refuses callers other than loopback sockets and the desktop window,
 // for routes that must not be readable over the LAN (chat).
 func localOnly(next http.Handler) http.Handler {
