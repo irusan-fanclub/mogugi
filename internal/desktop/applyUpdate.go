@@ -38,17 +38,23 @@ const (
 
 func fail(reason string, err error) error { return &applyError{reason, err} }
 
-// renameRetry renames, retrying briefly while a reader still holds dst.
-func renameRetry(src, dst string) error {
+// renameRetry renames, retrying briefly while a reader still holds a file;
+// before runs ahead of every attempt (it re-closes icons.sqlite).
+func renameRetry(src, dst string, before func()) error {
 	var err error
 	for i := 0; i < 5; i++ {
+		if i > 0 {
+			time.Sleep(100 * time.Millisecond)
+		}
+		before()
 		if err = os.Rename(src, dst); err == nil {
 			return nil
 		}
-		time.Sleep(100 * time.Millisecond)
 	}
 	return err
 }
+
+func noop() {}
 
 // stagedExe returns the plan's single exe name; anything else in App is refused.
 func stagedExe(plan update.Plan) (string, error) {
@@ -88,59 +94,92 @@ func checkPlan(stagingDir string, plan update.Plan) (string, error) {
 	return exeName, nil
 }
 
-// swapFiles replaces the exe (old one kept as .old) and the changed gamedata,
-// writing manifest.json last. Any failure after the exe rename restores it.
-func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeIcons func()) (err error) {
+// swapped records what swapFiles changed, so it can be undone.
+type swapped struct {
+	exePath string
+	exe     bool
+	data    []swappedFile
+}
+
+type swappedFile struct {
+	dst    string
+	hadOld bool
+}
+
+// rollback undoes the data swaps in reverse order, then the exe.
+func (s *swapped) rollback(closeIcons func()) {
+	for i := len(s.data) - 1; i >= 0; i-- {
+		d := s.data[i]
+		var err error
+		if d.hadOld {
+			err = renameRetry(d.dst+".old", d.dst, closeIcons)
+		} else {
+			err = os.Remove(d.dst)
+		}
+		if err != nil {
+			logger.Printf("update rollback %s: %v", d.dst, err)
+		}
+	}
+	s.data = nil
+	if s.exe {
+		restoreExe(s.exePath)
+		s.exe = false
+	}
+}
+
+// swapFiles replaces the exe (old one kept as .old) and the changed gamedata
+// (old ones kept as .old), manifest.json last. On failure it undoes everything.
+func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeIcons func()) (*swapped, error) {
 	exeName, err := checkPlan(stagingDir, plan)
 	if err != nil {
-		return fail(reasonBadPlan, err)
+		return nil, fail(reasonBadPlan, err)
 	}
+	sw := &swapped{exePath: exePath}
 	if exeName != "" {
 		if err := os.Rename(exePath, exePath+".old"); err != nil {
-			return fail(reasonExeDir, err)
+			return nil, fail(reasonExeDir, err)
 		}
-		defer func() {
-			if err != nil {
-				restoreExe(exePath)
-			}
-		}()
+		sw.exe = true
 		if err := os.Rename(filepath.Join(stagingDir, exeName), exePath); err != nil {
-			return fail(reasonExeDir, err)
+			sw.rollback(closeIcons)
+			return nil, fail(reasonExeDir, err)
 		}
 	}
 	if len(plan.Data) == 0 {
-		return nil
+		return sw, nil
 	}
 	closeIcons()
 	for _, f := range plan.Data {
-		closeIcons()
-		if err := replaceFile(filepath.Join(gameDataDir, f.Name), func(w io.Writer) error {
-			src, err := os.Open(filepath.Join(stagingDir, f.Name))
+		src := filepath.Join(stagingDir, f.Name)
+		if err := sw.replace(filepath.Join(gameDataDir, f.Name), closeIcons, func(w io.Writer) error {
+			in, err := os.Open(src)
 			if err != nil {
 				return err
 			}
-			defer src.Close()
-			_, err = io.Copy(w, src)
+			defer in.Close()
+			_, err = io.Copy(w, in)
 			return err
 		}); err != nil {
-			return fail(reasonData, err)
+			sw.rollback(closeIcons)
+			return nil, fail(reasonData, err)
 		}
 	}
-	if err := writeManifest(gameDataDir, plan.DataRelease); err != nil {
-		return fail(reasonData, err)
+	if err := writeManifest(sw, gameDataDir, plan.DataRelease); err != nil {
+		sw.rollback(closeIcons)
+		return nil, fail(reasonData, err)
 	}
-	return nil
+	return sw, nil
 }
 
 // restoreExe puts exe.old back over whatever is at exePath.
 func restoreExe(exePath string) {
-	if err := renameRetry(exePath+".old", exePath); err != nil {
-		logger.Printf("update rollback: %v", err)
+	if err := renameRetry(exePath+".old", exePath, noop); err != nil {
+		logger.Printf("update rollback: restore %s: %v", exePath+".old", err)
 	}
 }
 
-// replaceFile writes dst via dst.tmp and a rename over it.
-func replaceFile(dst string, fill func(io.Writer) error) error {
+// replace writes dst.tmp, moves dst to dst.old, then dst.tmp to dst.
+func (s *swapped) replace(dst string, closeIcons func(), fill func(io.Writer) error) error {
 	tmp := dst + ".tmp"
 	out, err := os.Create(tmp)
 	if err != nil {
@@ -150,17 +189,31 @@ func replaceFile(dst string, fill func(io.Writer) error) error {
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
-	if err == nil {
-		err = renameRetry(tmp, dst)
-	}
 	if err != nil {
 		os.Remove(tmp)
+		return err
 	}
-	return err
+	_, statErr := os.Stat(dst)
+	hadOld := statErr == nil
+	if hadOld {
+		if err := renameRetry(dst, dst+".old", closeIcons); err != nil {
+			os.Remove(tmp)
+			return err
+		}
+	}
+	if err := renameRetry(tmp, dst, closeIcons); err != nil {
+		os.Remove(tmp)
+		if hadOld {
+			renameRetry(dst+".old", dst, closeIcons)
+		}
+		return err
+	}
+	s.data = append(s.data, swappedFile{dst, hadOld})
+	return nil
 }
 
 // writeManifest writes build-data's shape: every file of the release, no urls.
-func writeManifest(dir string, rel *update.DataRelease) error {
+func writeManifest(sw *swapped, dir string, rel *update.DataRelease) error {
 	m := update.Manifest{Schema: 1, Source: rel.Source, BuildVersion: rel.BuildVersion}
 	for _, f := range rel.Files {
 		m.Files = append(m.Files, update.File{Name: f.Name, Size: f.Size, SHA256: f.SHA256})
@@ -169,7 +222,7 @@ func writeManifest(dir string, rel *update.DataRelease) error {
 	if err != nil {
 		return err
 	}
-	return replaceFile(filepath.Join(dir, "manifest.json"), func(w io.Writer) error {
+	return sw.replace(filepath.Join(dir, "manifest.json"), noop, func(w io.Writer) error {
 		_, err := w.Write(append(b, '\n'))
 		return err
 	})
@@ -200,15 +253,14 @@ func startDetached(exe string, args []string) error {
 // applyAndRelaunch swaps the files, starts the new process and quits.
 func applyAndRelaunch(exePath, stagingDir, gameDataDir string, plan update.Plan, closeIcons func(),
 	start func(string, []string) error, quit func()) error {
-	if err := swapFiles(exePath, stagingDir, gameDataDir, plan, closeIcons); err != nil {
+	sw, err := swapFiles(exePath, stagingDir, gameDataDir, plan, closeIcons)
+	if err != nil {
 		logger.Printf("update apply: %v", fmt.Errorf("%s: %w", err.Error(), errors.Unwrap(err)))
 		return err
 	}
 	if err := start(exePath, relaunchArgs(os.Args[1:], os.Getpid())); err != nil {
 		logger.Printf("update relaunch: %v", err)
-		if plan.App != nil {
-			restoreExe(exePath)
-		}
+		sw.rollback(closeIcons)
 		return fail(reasonRelaunch, err)
 	}
 	logger.Printf("update applied, relaunching")
@@ -216,8 +268,15 @@ func applyAndRelaunch(exePath, stagingDir, gameDataDir string, plan update.Plan,
 	return nil
 }
 
-// CleanupAfterUpdate removes exe.old and the update dir left by a previous update.
-func CleanupAfterUpdate(exePath string) {
+// CleanupAfterUpdate removes exe.old, gamedata/*.old and the update dir
+// left by a previous update.
+func CleanupAfterUpdate(exePath, gameDataDir string) {
+	olds, _ := filepath.Glob(filepath.Join(gameDataDir, "*.old"))
+	for _, p := range olds {
+		if err := os.Remove(p); err != nil {
+			logger.Printf("update cleanup: %v", err)
+		}
+	}
 	if err := os.Remove(exePath + ".old"); err != nil && !os.IsNotExist(err) {
 		logger.Printf("update cleanup: %v", err)
 	}

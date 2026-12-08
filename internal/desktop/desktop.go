@@ -206,7 +206,11 @@ func (sh *Shell) Run(srv *app.Server, stopCapture func()) error {
 			logger.Printf("update apply: %v", err)
 			return fail(reasonRelaunch, err)
 		}
-		return applyAndRelaunch(exe, stagingDir, app.GameDataDir(), plan, app.CloseGameDataIcons, startDetached, quitApp)
+		err = applyAndRelaunch(exe, stagingDir, app.GameDataDir(), plan, app.CloseGameDataIcons, startDetached, quitApp)
+		if err != nil {
+			app.ReopenGameDataIcons()
+		}
+		return err
 	}
 	setupTray(wapp, win, srv.Port, overlays.ToggleLocked, overlays.ToggleHidden, quitApp)
 	handleInterrupt(quitApp, os.Exit)

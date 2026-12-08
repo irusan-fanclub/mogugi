@@ -66,7 +66,7 @@ func newSwapFixture(t *testing.T, withApp bool) swapFixture {
 func TestSwapFilesAppAndData(t *testing.T) {
 	f := newSwapFixture(t, true)
 	closed := 0
-	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() { closed++ }); err != nil {
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() { closed++ }); err != nil {
 		t.Fatal(err)
 	}
 	if got := readFile(t, f.exe); got != "new exe" {
@@ -105,7 +105,7 @@ func TestSwapFilesAppAndData(t *testing.T) {
 
 func TestSwapFilesDataOnly(t *testing.T) {
 	f := newSwapFixture(t, false)
-	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
 		t.Fatal(err)
 	}
 	if got := readFile(t, f.exe); got != "old exe" {
@@ -124,7 +124,7 @@ func TestSwapFilesRollsBackExe(t *testing.T) {
 	// A regular file where the gamedata dir should be: the data step fails.
 	os.RemoveAll(f.gd)
 	writeFile(t, f.gd, "not a dir")
-	err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	_, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
 	if err == nil || err.Error() != "無法替換遊戲資料" {
 		t.Fatalf("err = %v", err)
 	}
@@ -134,6 +134,70 @@ func TestSwapFilesRollsBackExe(t *testing.T) {
 	if _, err := os.Stat(f.exe + ".old"); !os.IsNotExist(err) {
 		t.Fatal("exe.old left behind after rollback")
 	}
+}
+
+// changeDb also stages a new mabi_tw.sqlite, swapped before icons.sqlite.
+func (f *swapFixture) changeDb(t *testing.T) {
+	writeFile(t, filepath.Join(f.staging, "mabi_tw.sqlite"), "new db")
+	db := update.File{Name: "mabi_tw.sqlite", Size: 6, SHA256: sum([]byte("new db"))}
+	f.plan.Data = append([]update.File{db}, f.plan.Data...)
+	f.plan.DataRelease.Files[0] = db
+}
+
+var gamedataNames = []string{"mabi_tw.sqlite", "icons.sqlite", "manifest.json"}
+
+func (f *swapFixture) snapshot(t *testing.T) map[string]string {
+	m := map[string]string{}
+	for _, n := range gamedataNames {
+		m[n] = readFile(t, filepath.Join(f.gd, n))
+	}
+	return m
+}
+
+func (f *swapFixture) assertUnchanged(t *testing.T, before map[string]string) {
+	t.Helper()
+	for _, n := range gamedataNames {
+		if got := readFile(t, filepath.Join(f.gd, n)); got != before[n] {
+			t.Fatalf("%s not restored: %q", n, got)
+		}
+		if _, err := os.Stat(filepath.Join(f.gd, n+".old")); !os.IsNotExist(err) {
+			t.Fatalf("%s.old left behind", n)
+		}
+	}
+}
+
+func TestSwapFilesSecondDataFailRestoresAll(t *testing.T) {
+	f := newSwapFixture(t, true)
+	f.changeDb(t)
+	before := f.snapshot(t)
+	// icons.sqlite.tmp is a directory, so the second data file cannot be written.
+	if err := os.Mkdir(filepath.Join(f.gd, "icons.sqlite.tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	if err == nil || err.Error() != "無法替換遊戲資料" {
+		t.Fatalf("err = %v", err)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not rolled back: %q", got)
+	}
+	f.assertUnchanged(t, before)
+}
+
+func TestSwapFilesManifestFailRestoresAll(t *testing.T) {
+	f := newSwapFixture(t, true)
+	f.changeDb(t)
+	before := f.snapshot(t)
+	if err := os.Mkdir(filepath.Join(f.gd, "manifest.json.tmp"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err == nil {
+		t.Fatal("manifest failure not reported")
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not rolled back: %q", got)
+	}
+	f.assertUnchanged(t, before)
 }
 
 func TestSwapFilesExeRenameFails(t *testing.T) {
@@ -147,7 +211,7 @@ func TestSwapFilesExeRenameFails(t *testing.T) {
 	if os.Rename(f.exe, f.exe+".probe") == nil {
 		t.Skip("exclusive handle does not block rename here")
 	}
-	err = swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	_, err = swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
 	if err == nil || err.Error() != "無法寫入 mogugi 資料夾" {
 		t.Fatalf("err = %v", err)
 	}
@@ -167,7 +231,7 @@ func TestSwapFilesRefusesUnknownDataName(t *testing.T) {
 	f := newSwapFixture(t, true)
 	writeFile(t, filepath.Join(f.staging, "evil.dll"), "x")
 	f.plan.Data = append(f.plan.Data, update.File{Name: "evil.dll", Size: 1, SHA256: sum([]byte("x"))})
-	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err == nil {
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err == nil {
 		t.Fatal("unknown data name accepted")
 	}
 	if got := readFile(t, f.exe); got != "old exe" {
@@ -183,6 +247,8 @@ func TestSwapFilesRefusesUnknownDataName(t *testing.T) {
 
 func TestApplyAndRelaunchStartFailsRollsBack(t *testing.T) {
 	f := newSwapFixture(t, true)
+	f.changeDb(t)
+	before := f.snapshot(t)
 	quit := false
 	start := func(exe string, args []string) error { return errors.New("no") }
 	err := applyAndRelaunch(f.exe, f.staging, f.gd, f.plan, func() {}, start, func() { quit = true })
@@ -192,6 +258,7 @@ func TestApplyAndRelaunchStartFailsRollsBack(t *testing.T) {
 	if got := readFile(t, f.exe); got != "old exe" {
 		t.Fatalf("exe not rolled back: %q", got)
 	}
+	f.assertUnchanged(t, before)
 }
 
 func TestApplyAndRelaunchStartsAndQuits(t *testing.T) {
@@ -225,7 +292,18 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	writeFile(t, exe+".old", "old")
 	os.MkdirAll(filepath.Join(dir, "update", "staging"), 0o755)
 	writeFile(t, filepath.Join(dir, "update", "staging", "a"), "a")
-	CleanupAfterUpdate(exe)
+	gd := filepath.Join(dir, "gamedata")
+	os.MkdirAll(gd, 0o755)
+	writeFile(t, filepath.Join(gd, "icons.sqlite"), "i")
+	writeFile(t, filepath.Join(gd, "icons.sqlite.old"), "o")
+	writeFile(t, filepath.Join(gd, "manifest.json.old"), "o")
+	CleanupAfterUpdate(exe, gd)
+	if m, _ := filepath.Glob(filepath.Join(gd, "*.old")); len(m) != 0 {
+		t.Fatalf("gamedata .old left: %v", m)
+	}
+	if readFile(t, filepath.Join(gd, "icons.sqlite")) != "i" {
+		t.Fatal("live gamedata touched")
+	}
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Fatal(".old not removed")
 	}
@@ -235,5 +313,5 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	if readFile(t, exe) != "exe" {
 		t.Fatal("exe touched")
 	}
-	CleanupAfterUpdate(exe) // nothing left: must not panic
+	CleanupAfterUpdate(exe, gd) // nothing left: must not panic
 }
