@@ -2059,3 +2059,25 @@ func TestClockGenerationStampsShiftsAndEnables(t *testing.T) {
 		}
 	}
 }
+
+// Replaying the same capture again brings back the same boss ids; the new
+// source must publish their down again, or the fight loses its kill time.
+func TestSourceSwitchForgetsDownedBosses(t *testing.T) {
+	p, _ := newBoundaryPublisher(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	p.ctx = ctx
+	p.packetCh = make(chan *packet.GamePacket, 1)
+	p.bossEntities[9] = "布倫塔納斯"
+	p.handleStatUpdate(statUpdatePublicPacket(9, -1, 1967880064))
+
+	p.switchReader(nil, "replay", true)
+	p.Lock()
+	p.pendingEvents = p.pendingEvents[:0]
+	p.Unlock()
+	p.bossEntities[9] = "布倫塔納斯" // appears again in the new source
+	p.handleStatUpdate(statUpdatePublicPacket(9, -1, 1967880064))
+	if !hasEventOfType[*event.EventEntityDown](p) {
+		t.Fatal("boss down not published after a source switch")
+	}
+}

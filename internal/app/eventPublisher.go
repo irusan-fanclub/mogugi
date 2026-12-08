@@ -406,6 +406,9 @@ drainLoop:
 	if resetHist {
 		t.hist.reset()
 		t.inWhitelistRun.Store(false)
+		// A new source may bring the same boss ids back (the same capture
+		// replayed twice); each must publish its down again.
+		clear(t.downedEntities)
 	}
 	// Forget the region so the next SetLocation publishes its zone again.
 	t.lastRegion = 0
