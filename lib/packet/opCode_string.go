@@ -14,6 +14,7 @@ var OpCodeStringMap = map[uint32]string{
 	0x526E: "OpcodeUnknownWarp",
 	0x5276: "OpcodeWhisper",
 	0x5287: "OpcodeSystemMsg",
+	0x52D2: "OpcodePropUpdate",
 	0x5334: "OpcodeEntitiesAppear",
 	0x5335: "OpcodeEntitiesDisappear",
 	0x53FC: "OpcodeIsNowDead",
@@ -55,6 +56,9 @@ var OpCodeStringMap = map[uint32]string{
 	0xA926: "OpcodeBGMPlay",
 	0xA9A0: "OpcodeDynamicRegionList",
 	0xAFCC: "OpcodeMissionStart",
+	0xAFEF: "OpcodePartyLootStart",
+	0xAFF0: "OpcodePartyLootOwn",
+	0xAFF4: "OpcodePartyLootResult",
 	0xF44BBA3: "OpcodeRunning",
 	0xFD13021: "OpcodeWalking",
 }

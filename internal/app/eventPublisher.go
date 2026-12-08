@@ -65,6 +65,7 @@ type eventPublisher struct {
 	snapshotNames    map[uint64]string               // entity id -> name from 0x5209 snapshots (survives cache eviction)
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
 	statTables       map[uint64]packet.StatTable     // entity id -> stat table (0x5209 base + 0x7530/2 deltas)
+	chest            chestState                      // personal chest being collected and the party chest state
 	dgnLog           dungeonLog                      // per-run event file for whitelisted dungeons (own lock)
 	ownerId          uint64                          // local player's own entity id (0 = unknown)
 	ownerName        string                          // local player's own character name ("" = unknown)
@@ -384,6 +385,8 @@ drainLoop:
 	// Connection restarted; the dungeon log is void (where it cut off is
 	// self-evident in the file).
 	t.dgnLog.Close()
+
+	t.flushChest()
 
 	// Flush first so old-source events still pending cannot land after the reset.
 	resetHist := reason == "replay" || reason == "live"
@@ -728,6 +731,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	}()
 
 	t.expireBardsongBuffs(p.At)
+	t.finishChestIfStale(p.At)
 
 	switch p.Op {
 	case 0:
@@ -772,6 +776,21 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 
 	case packet.OpcodeCharacterConditionUpdate:
 		t.handleConditionUpdate(p)
+
+	case packet.OpcodeItemAppear:
+		t.handleItemAppear(p)
+
+	case packet.OpcodePropUpdate:
+		t.handlePropUpdate(p)
+
+	case packet.OpcodePartyLootStart:
+		t.handlePartyLootStart(p)
+
+	case packet.OpcodePartyLootResult:
+		t.handlePartyLootResult(p)
+
+	case packet.OpcodePartyLootOwn:
+		t.handlePartyLootOwn(p)
 
 	case packet.OpcodeChat:
 		t.handleChat(p)
@@ -2126,6 +2145,9 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 
 	if owner != "" && isOwnCharacterId(p.Id) {
 		t.setOwnerCharacter(p.Id, owner)
+	}
+	if changed {
+		t.endPartyChest(p.Id)
 	}
 
 	if !changed {

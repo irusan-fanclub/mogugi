@@ -204,6 +204,32 @@ type EventGameMessage struct {
 	Message    string
 }
 
+type ChestItem struct {
+	ItemClass uint32
+	Count     uint32
+}
+
+// EventChestOpened is one personal chest; Id is the chest owner's EID.
+type EventChestOpened struct {
+	EventBase
+	Items []ChestItem
+}
+
+type PartyChestItem struct {
+	ItemClass uint32
+	Count     uint32
+	Winner    string
+}
+
+// EventPartyChest is the full party chest state after each change; Id is the
+// local character's EID.
+type EventPartyChest struct {
+	EventBase
+	Members []string
+	Items   []PartyChestItem
+	Done    bool
+}
+
 type EventChangeStance struct {
 	EventBase
 	Stance uint8

@@ -33,6 +33,8 @@ export const eventIdEntityInvincible = 28;
 export const eventIdClockShift = 29;
 export const eventIdOwnerProfile = 30;
 export const eventIdTuairim = 31;
+export const eventIdChestOpened = 43;
+export const eventIdPartyChest = 44;
 export const eventIdGameMessage = 45;
 
 export const eventIdMessageBox = -1;
@@ -298,6 +300,29 @@ export type eventTuairim = eventBase & {
 }
 
 export type gameMessageSenderKind = 'server' | 'self' | 'player' | 'npc' | 'other';
+
+export interface chestItem {
+    ItemClass: number;
+    Count: number;
+}
+
+/** One personal chest; Id is the chest owner EID. */
+export interface eventChestOpened extends eventBase {
+    EventId: 43;
+    Items: chestItem[];
+}
+
+export interface partyChestItem extends chestItem {
+    Winner: string;
+}
+
+/** Full party chest state after each change; Id is the local character EID. */
+export interface eventPartyChest extends eventBase {
+    EventId: 44;
+    Members: string[];
+    Items: partyChestItem[];
+    Done: boolean;
+}
 
 /** One chat-like game message; Id is the sender EID. Type is "<tag-or-*>/<sub>" for 526C, the category for 526D. */
 export interface eventGameMessage extends eventBase {
