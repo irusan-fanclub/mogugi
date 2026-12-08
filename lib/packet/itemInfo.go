@@ -37,11 +37,11 @@ type InventoryItem struct {
 	// u32@12 = its content pocket (festival bag->102, starlight bag->138;
 	// non-bag items have 0 here).
 	BagItemID uint32
-	// bagContentPocket is the content pocket a bag provides (Bin144 u32@12),
-	// used only for snapshot post-processing pairing, not output.
-	bagContentPocket uint32
-	PosX             uint32
-	PosY             uint32
+	// BagPocket is the content pocket a bag item provides (Bin144 u32@12);
+	// 0 for non-bags. Also pairs contents to bags in snapshots.
+	BagPocket uint32
+	PosX      uint32
+	PosY      uint32
 	// EnchantPrefix / EnchantSuffix are the enchant ids from the OptionInfo
 	// string (ENPFIX / ENSFIX), 0=none. Name lookup is deferred; id as-is.
 	EnchantPrefix uint32
@@ -92,7 +92,7 @@ func parseExtStats(ext []byte, it *InventoryItem) {
 	if len(ext) < 48 {
 		return
 	}
-	it.bagContentPocket = le.Uint32(ext[12:])
+	it.BagPocket = le.Uint32(ext[12:])
 	it.Durability = le.Uint32(ext[16:])
 	it.DurabilityMax = le.Uint32(ext[20:])
 	it.AttackMin = uint32(le.Uint16(ext[28:]))

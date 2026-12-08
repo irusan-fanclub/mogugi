@@ -54,6 +54,7 @@ type IndexItem struct {
 	Critical      uint32               `json:"critical,omitempty"`
 	BagItemID     uint32               `json:"bagItemId,omitempty"`
 	Pocket        uint32               `json:"pocket,omitempty"`
+	BagPocket     uint32               `json:"bagPocket,omitempty"`
 	BagName       string               `json:"bagName,omitempty"`
 	AttackMax     uint32               `json:"attackMax,omitempty"`
 	Metalware     []IndexMetalware     `json:"metalware,omitempty"`
@@ -79,7 +80,7 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		AttackMin: it.AttackMin, AttackMax: it.AttackMax,
 		InjuryMin: it.InjuryMin, InjuryMax: it.InjuryMax,
 		Balance: it.Balance, Critical: it.Critical,
-		BagItemID: it.BagItemID, Pocket: it.Pocket,
+		BagItemID: it.BagItemID, Pocket: it.Pocket, BagPocket: it.BagPocket,
 		Colors:        decodeColors(encodeColors(it.Colors)),
 		Metalware:     decodeMetalware(encodeMetalware(it.Metalware)),
 		PrefixEffects: decodeEffects(encodeEffects(it.PrefixEffects)),
@@ -287,7 +288,7 @@ func writeEntityCSVTo(dir string, snap *packet.EntitySnapshot) error {
 	_ = w.Write([]string{"# meta", snap.Name, snap.Master})
 	_ = w.Write([]string{"item_id", "qty", "container", "pos_x", "pos_y", "enchant_prefix", "enchant_suffix",
 		"durability", "durability_max", "defense", "attack_min", "attack_max", "metalware", "suffix_effects",
-		"prefix_effects", "bless_effects", "protection", "colors", "metadata", "injury_min", "injury_max", "balance", "critical", "bag_item_id", "pocket", "relic_effects"})
+		"prefix_effects", "bless_effects", "protection", "colors", "metadata", "injury_min", "injury_max", "balance", "critical", "bag_item_id", "pocket", "relic_effects", "bag_pocket"})
 	for _, it := range snap.Items {
 		_ = w.Write([]string{
 			strconv.FormatUint(uint64(it.ItemID), 10),
@@ -316,6 +317,7 @@ func writeEntityCSVTo(dir string, snap *packet.EntitySnapshot) error {
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeEffects(it.RelicEffects),
+			strconv.FormatUint(uint64(it.BagPocket), 10),
 		})
 	}
 	w.Flush()
@@ -349,7 +351,7 @@ func writeIndexEntityCSV(dir string, ent IndexEntity) error {
 	_ = w.Write([]string{"item_id", "qty", "container", "pos_x", "pos_y", "enchant_prefix", "enchant_suffix",
 		"durability", "durability_max", "defense", "attack_min", "attack_max", "metalware", "suffix_effects",
 		"prefix_effects", "bless_effects", "protection", "colors", "metadata", "injury_min", "injury_max",
-		"balance", "critical", "bag_item_id", "pocket", "relic_effects", "storage", "bag_name"})
+		"balance", "critical", "bag_item_id", "pocket", "relic_effects", "bag_pocket", "storage", "bag_name"})
 	for _, it := range ent.Items {
 		_ = w.Write([]string{
 			strconv.FormatUint(uint64(it.ID), 10),
@@ -378,6 +380,7 @@ func writeIndexEntityCSV(dir string, ent IndexEntity) error {
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeIndexEffects(it.RelicEffects),
+			strconv.FormatUint(uint64(it.BagPocket), 10),
 			it.Storage,
 			it.BagName,
 		})
@@ -513,6 +516,10 @@ func readOneEntityCSV(path string) (IndexEntity, error) {
 		}
 		if len(row) >= 26 {
 			item.RelicEffects = decodeEffects(row[25])
+		}
+		if len(row) >= 27 {
+			bp, _ := strconv.ParseUint(row[26], 10, 32)
+			item.BagPocket = uint32(bp)
 		}
 		ent.Items = append(ent.Items, item)
 	}
