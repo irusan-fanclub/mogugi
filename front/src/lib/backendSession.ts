@@ -3,6 +3,7 @@ import { LicenseRequiredError } from '@/lib/configApi';
 import { SocketClient } from '@/lib/socketClient';
 import { dispatchEvents } from '@/lib/eventDispatch';
 import type { eventBase, sourceState } from '@/protocols';
+import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
     captureStatus, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats, timeRangeMin, tuairim,
@@ -77,6 +78,7 @@ export function createBackendSession(opts: {
         else actorManager.value.clear();
         dcManager.value.clear();
         clearTimeRange();
+        clearGameMessages();
     };
 
     const loadText = (text: string) => loadJsonData(text, e => actorManager.value.onEvent(e));
@@ -131,6 +133,7 @@ export function createBackendSession(opts: {
         battleBoundary: (at, present) => opts.onBattleBoundary?.(at, present),
         zone: (v) => { inDungeon.value = v; },
         battle: (e) => actorManager.value.onEvent(e),
+        gameMessage: pushGameMessage,
     });
 
     const reloadFromServer = async () => {

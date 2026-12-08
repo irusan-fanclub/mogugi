@@ -6,7 +6,7 @@ function sink() {
     return {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
         ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
-        historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(),
+        historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
     } satisfies EventSink;
 }
 
@@ -91,6 +91,14 @@ describe('dispatchEvents history markers', () => {
         ] as protocols.eventBase[], s);
         expect(s.historyEvicted).toHaveBeenCalledWith(123, ['1']);
         expect(s.battleBoundary).toHaveBeenCalledWith(456, ['2']);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('routes game messages to gameMessage and never to battle', () => {
+        const s = sink();
+        const e = { EventId: protocols.eventIdGameMessage, At: 1, Id: '1', Message: 'hi' } as protocols.eventBase;
+        dispatchEvents([e], s);
+        expect(s.gameMessage).toHaveBeenCalledWith(e);
         expect(s.battle).not.toHaveBeenCalled();
     });
 });

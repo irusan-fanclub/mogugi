@@ -13,6 +13,7 @@ vi.mock('@/lib/socketClient', () => ({
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
 import { appEvent, actorManager, dcManager, setTimeRange, timeRangeMin } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
+import { liveGameMessages } from '@/lib/chatStore';
 
 beforeEach(() => { sockets.length = 0; });
 
@@ -179,5 +180,14 @@ describe('createBackendSession', () => {
         expect(computeCCCoverage(hist, [803], 100, 120).onSec).toBe(10);
         vi.unstubAllGlobals();
         s.clearData();
+    });
+
+    it('stores game messages and a replay start empties them', () => {
+        createBackendSession({ url: 'u', history: false });
+        const msg = { EventId: 45, At: 1, AtMs: 1000, Id: '1', Opcode: '526C', Type: '*/1', From: 'a', SenderKind: 0, Message: 'hi' };
+        sockets[0].onEvent([msg]);
+        expect(liveGameMessages.value).toHaveLength(1);
+        sockets[0].onEvent([{ EventId: -2, At: 2, Id: '0', Reason: 'replay' }]);
+        expect(liveGameMessages.value).toHaveLength(0);
     });
 });

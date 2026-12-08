@@ -21,6 +21,8 @@ export interface EventSink {
     /** Whether the local player is inside a dungeon. */
     zone(inDungeon: boolean): void;
     battle(e: p.eventBase): void;
+    /** One game message (chat, announcement, system line). */
+    gameMessage(e: p.eventGameMessage): void;
 }
 
 /** Routes one WS batch; negative ids without a handler are ignored. */
@@ -49,6 +51,9 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 continue;
             case p.eventIdZone:
                 sink.zone((event as p.eventZone).InDungeon);
+                continue;
+            case p.eventIdGameMessage:
+                sink.gameMessage(event as p.eventGameMessage);
                 continue;
             case p.eventIdOwnerEquipment:
                 sink.ownerEquipment((event as p.eventOwnerEquipment).Items);
