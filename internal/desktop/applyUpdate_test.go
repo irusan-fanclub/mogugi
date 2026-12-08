@@ -10,6 +10,7 @@ import (
 	"reflect"
 	"strconv"
 	"testing"
+	"time"
 
 	"github.com/irusan-fanclub/mogugi/lib/update"
 	"golang.org/x/sys/windows"
@@ -314,4 +315,19 @@ func TestCleanupAfterUpdate(t *testing.T) {
 		t.Fatal("exe touched")
 	}
 	CleanupAfterUpdate(exe, gd) // nothing left: must not panic
+}
+
+func TestSwapFilesRetriesLockedStagedExe(t *testing.T) {
+	f := newSwapFixture(t, true)
+	h, err := os.Open(filepath.Join(f.staging, "mogugi_0.7.0.exe")) // a scanner holding the new file
+	if err != nil {
+		t.Fatal(err)
+	}
+	go func() { time.Sleep(150 * time.Millisecond); h.Close() }()
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
+		t.Fatalf("locked staged exe not retried: %v", err)
+	}
+	if got := readFile(t, f.exe); got != "new exe" {
+		t.Fatalf("exe = %q", got)
+	}
 }

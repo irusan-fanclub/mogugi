@@ -23,7 +23,7 @@ const kind = computed(() => {
 });
 const title = computed(() => version.value
     ? `mogugi 有新版 v${version.value}`
-    : '遊戲資料有更新');
+    : `遊戲資料有更新（${s.value?.available?.data?.source ?? ''}）`);
 </script>
 
 <template>

@@ -223,7 +223,8 @@ func Decide(f Feed, curVersion string, local Manifest, localErr error) Plan {
 		p.App = f.App
 	}
 	d := f.Data
-	if d == nil {
+	// Data ships with its app version; a feed older than us carries stale data.
+	if d == nil || (f.App != nil && CompareVersions(f.App.Version, curVersion) < 0) {
 		return p
 	}
 	if localErr == nil && d.BuildVersion < local.BuildVersion {

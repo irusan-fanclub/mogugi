@@ -140,7 +140,7 @@ func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeI
 			return nil, fail(reasonExeDir, err)
 		}
 		sw.exe = true
-		if err := os.Rename(filepath.Join(stagingDir, exeName), exePath); err != nil {
+		if err := renameRetry(filepath.Join(stagingDir, exeName), exePath, noop); err != nil {
 			sw.rollback(closeIcons)
 			return nil, fail(reasonExeDir, err)
 		}

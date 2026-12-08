@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -27,6 +28,7 @@ type updFixture struct {
 	body    []byte
 	feed    []byte
 	served  []byte // bytes served for the exe
+	exeFn   func(http.ResponseWriter) // overrides served when set
 }
 
 func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
@@ -47,6 +49,10 @@ func newUpdFixture(t *testing.T, exeBody, served []byte, gate chan struct{}) *up
 	mux.HandleFunc("/f/mogugi_9.9.9.exe", func(w http.ResponseWriter, r *http.Request) {
 		if gate != nil {
 			<-gate
+		}
+		if fx.exeFn != nil {
+			fx.exeFn(w)
+			return
 		}
 		w.Write(fx.served)
 	})
@@ -318,6 +324,7 @@ func TestUpdaterEnabledRules(t *testing.T) {
 	} {
 		ReleaseBuild = tc.rb
 		t.Setenv("MOGUGI_UPDATE_FEED", tc.feed)
+		t.Setenv("MOGUGI_UPDATE_PUBKEY", "abcd")
 		if got := newUpdater(defaultFeedURL, "1.0.0", "", "", nil).enabled; got != tc.want {
 			t.Errorf("rb=%q feed=%q: enabled=%v, want %v", tc.rb, tc.feed, got, tc.want)
 		}
@@ -367,7 +374,7 @@ func TestUpdateApiPostRejectsNonLoopback(t *testing.T) {
 	h := updateHandler((*Updater).Check)
 	mk := func(addr, ct string) *http.Request {
 		r := httptest.NewRequest(http.MethodPost, "/api/update/check", nil)
-		r.RemoteAddr = addr
+		r.RemoteAddr, r.Host = addr, "127.0.0.1:8080"
 		if ct != "" {
 			r.Header.Set("Content-Type", ct)
 		}
@@ -399,16 +406,24 @@ func TestUpdateApiPostRejectsNonLoopback(t *testing.T) {
 }
 
 func TestDevOverridesNeedFeedEnv(t *testing.T) {
+	old := ReleaseBuild
+	defer func() { ReleaseBuild = old }()
+	ReleaseBuild = ""
 	t.Setenv("MOGUGI_UPDATE_FEED", "")
 	t.Setenv("MOGUGI_UPDATE_PUBKEY", "abcd")
-	feed, pub, hosts := updateEndpoints()
-	if feed != defaultFeedURL || pub != update.PublicKeyHex || hosts != nil {
-		t.Fatalf("pubkey alone applied: %s %s %v", feed, pub, hosts)
+	feed, pub, hosts, dev := updateEndpoints()
+	if feed != defaultFeedURL || pub != update.PublicKeyHex || hosts != nil || dev {
+		t.Fatalf("pubkey alone applied: %s %s %v %v", feed, pub, hosts, dev)
 	}
 	t.Setenv("MOGUGI_UPDATE_FEED", "http://127.0.0.1:9999/update.json")
-	feed, pub, hosts = updateEndpoints()
-	if feed != "http://127.0.0.1:9999/update.json" || pub != "abcd" || len(hosts) != 2 || hosts[1] != "127.0.0.1" {
-		t.Fatalf("overrides: %s %s %v", feed, pub, hosts)
+	feed, pub, hosts, dev = updateEndpoints()
+	if feed != "http://127.0.0.1:9999/update.json" || pub != "abcd" || len(hosts) != 2 || hosts[1] != "127.0.0.1" || !dev {
+		t.Fatalf("overrides: %s %s %v %v", feed, pub, hosts, dev)
+	}
+	ReleaseBuild = "1"
+	feed, pub, hosts, dev = updateEndpoints()
+	if feed != defaultFeedURL || pub != update.PublicKeyHex || hosts != nil || dev {
+		t.Fatalf("release build honoured dev env: %s %s %v %v", feed, pub, hosts, dev)
 	}
 }
 
@@ -421,5 +436,115 @@ func TestAppConfigAutoCheckUpdateDefaultTrue(t *testing.T) {
 	back, msg := parseAppConfig(renderAppConfig(c))
 	if msg != "" || back.AutoCheckUpdate {
 		t.Fatalf("round trip kept true (msg %q)", msg)
+	}
+}
+
+func TestUpdaterLoopPicksUpSwitchOn(t *testing.T) {
+	body := []byte("exe-bytes")
+	u := newUpdFixture(t, body, body, nil).updater()
+	u.firstDelay, u.tick, u.interval = time.Millisecond, 5*time.Millisecond, time.Hour
+	var on atomic.Bool
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go u.Loop(ctx, on.Load)
+	time.Sleep(60 * time.Millisecond)
+	if u.Status().CheckedAt != 0 {
+		t.Fatal("checked while off")
+	}
+	on.Store(true)
+	if st := waitState(u, UpdateAvailable); st.State != UpdateAvailable {
+		t.Fatalf("switch-on not noticed: %+v", st)
+	}
+}
+
+func TestUpdaterLoopRespectsInterval(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	var hits atomic.Int32
+	inner := fx.srv.Config.Handler
+	fx.srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "update.json") {
+			hits.Add(1)
+		}
+		inner.ServeHTTP(w, r)
+	})
+	u := fx.updater()
+	u.firstDelay, u.tick, u.interval = time.Millisecond, 5*time.Millisecond, time.Hour
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go u.Loop(ctx, func() bool { return true })
+	time.Sleep(150 * time.Millisecond)
+	if n := hits.Load(); n != 1 {
+		t.Fatalf("feed hits = %d, want 1", n)
+	}
+}
+
+func TestUpdaterDownloadStall(t *testing.T) {
+	body := []byte("0123456789abcdef")
+	fx := newUpdFixture(t, body, body, nil)
+	fx.exeFn = func(w http.ResponseWriter) { // steady, slower in total than the stall limit
+		for i := range body {
+			w.Write(body[i : i+1])
+			w.(http.Flusher).Flush()
+			time.Sleep(15 * time.Millisecond)
+		}
+	}
+	u := fx.updater()
+	u.stallTimeout = 100 * time.Millisecond
+	u.Check(context.Background())
+	if st := u.Start(context.Background()); st.State != UpdateReady {
+		t.Fatalf("slow steady body: %+v", st)
+	}
+
+	fx2 := newUpdFixture(t, body, body, nil)
+	release := make(chan struct{})
+	defer close(release)
+	fx2.exeFn = func(w http.ResponseWriter) {
+		w.Write(body[:4])
+		w.(http.Flusher).Flush()
+		<-release
+	}
+	u2 := fx2.updater()
+	u2.stallTimeout = 50 * time.Millisecond
+	u2.Check(context.Background())
+	if st := u2.Start(context.Background()); st.State != UpdateError {
+		t.Fatalf("stalled body: %+v", st)
+	}
+}
+
+func TestUpdaterManualCheckErrorKeepsOffer(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	u := fx.updater()
+	if st := u.Check(context.Background()); st.State != UpdateAvailable {
+		t.Fatalf("setup: %+v", st)
+	}
+	u.feedURL = fx.srv.URL + "/missing.json"
+	st := u.Check(context.Background())
+	if st.State != UpdateAvailable || st.Available == nil || st.Error == "" {
+		t.Fatalf("offer lost or error missing: %+v", st)
+	}
+	u.mu.Lock()
+	u.plan, u.available, u.state = update.Plan{}, nil, UpdateIdle
+	u.mu.Unlock()
+	if st := u.Check(context.Background()); st.State != UpdateError {
+		t.Fatalf("no offer should still error: %+v", st)
+	}
+}
+
+func TestUpdateApiPostRejectsForeignHost(t *testing.T) {
+	h := updateHandler((*Updater).Check)
+	for host, want := range map[string]int{
+		"127.0.0.1:8080": http.StatusOK, "localhost:80": http.StatusOK, "[::1]:9": http.StatusOK,
+		"127.0.0.1": http.StatusOK, "evil.example.com": http.StatusForbidden, "evil.example.com:8080": http.StatusForbidden,
+	} {
+		r := httptest.NewRequest(http.MethodPost, "/api/update/check", nil)
+		r.RemoteAddr, r.Host = "127.0.0.1:5555", host
+		r.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		h(w, r)
+		if w.Code != want {
+			t.Errorf("host %q: code %d, want %d", host, w.Code, want)
+		}
 	}
 }

@@ -29,10 +29,10 @@ var ReleaseBuild = ""
 var ApplyHook func(plan update.Plan, stagingDir string) error
 
 const (
-	defaultFeedURL  = "https://cdn.elden-mogu.com/mogugi/update.json"
-	feedReadLimit   = 64<<10 + 1
-	feedTimeout     = 30 * time.Second
-	downloadTimeout = 5 * time.Minute
+	defaultFeedURL = "https://cdn.elden-mogu.com/mogugi/update.json"
+	feedReadLimit  = 64<<10 + 1
+	feedTimeout    = 30 * time.Second
+	stallLimit     = 60 * time.Second
 )
 
 type UpdateState string
@@ -89,7 +89,8 @@ type Updater struct {
 	pubHex                            string
 	hosts                             []string
 	enabled                           bool
-	firstDelay, interval              time.Duration
+	firstDelay, tick, interval        time.Duration
+	stallTimeout                      time.Duration
 
 	mu        sync.Mutex
 	state     UpdateState
@@ -100,36 +101,32 @@ type Updater struct {
 	checkedAt int64
 }
 
+func isDev() bool { _, _, _, dev := updateEndpoints(); return dev }
+
 func newUpdater(feedURL, version, exeDir, gameDataDir string, client *http.Client) *Updater {
 	if client == nil {
 		client = &http.Client{}
 	}
 	return &Updater{
 		feedURL: feedURL, version: version, exeDir: exeDir, gameDir: gameDataDir, client: client,
-		pubHex: update.PublicKeyHex, enabled: ReleaseBuild == "1" || devFeedValid(),
-		firstDelay: 10 * time.Second, interval: 6 * time.Hour, state: UpdateIdle,
+		pubHex: update.PublicKeyHex, enabled: ReleaseBuild == "1" || isDev(),
+		firstDelay: 10 * time.Second, tick: time.Minute, interval: 6 * time.Hour, stallTimeout: stallLimit, state: UpdateIdle,
 	}
 }
 
-// devFeedValid reports whether MOGUGI_UPDATE_FEED is set to a usable URL.
-func devFeedValid() bool {
-	u, err := url.Parse(os.Getenv("MOGUGI_UPDATE_FEED"))
-	return err == nil && u.Hostname() != ""
-}
-
 // updateEndpoints applies the dev overrides; they only take effect when
-// MOGUGI_UPDATE_FEED is set. nil hosts means the default CDN host.
-func updateEndpoints() (feedURL, pubHex string, hosts []string) {
+// MOGUGI_UPDATE_FEED is valid, never in release builds. nil hosts means the default CDN host.
+func updateEndpoints() (feedURL, pubHex string, hosts []string, dev bool) {
 	feedURL, pubHex = defaultFeedURL, update.PublicKeyHex
 	env := os.Getenv("MOGUGI_UPDATE_FEED")
-	if env == "" {
+	if ReleaseBuild == "1" || env == "" {
 		return
 	}
 	u, err := url.Parse(env)
 	if err != nil || u.Hostname() == "" {
 		return
 	}
-	feedURL = env
+	feedURL, dev = env, true
 	hosts = []string{"cdn.elden-mogu.com", u.Hostname()}
 	if k := os.Getenv("MOGUGI_UPDATE_PUBKEY"); k != "" {
 		pubHex = k
@@ -171,7 +168,7 @@ func redirectPolicy(allowed []string) func(*http.Request, []*http.Request) error
 
 // newDefaultUpdater builds the production updater next to the running exe.
 func newDefaultUpdater() *Updater {
-	feed, pub, hosts := updateEndpoints()
+	feed, pub, hosts, _ := updateEndpoints()
 	exe, _ := os.Executable()
 	allowed := hosts
 	if allowed == nil {
@@ -246,9 +243,12 @@ func (u *Updater) applyCheck(plan update.Plan, err error, manual bool, prev Upda
 	u.checkedAt = time.Now().Unix()
 	if err != nil {
 		logger.Println("update check failed:", err)
-		if manual {
+		switch {
+		case manual && !u.plan.Empty():
+			u.state, u.errMsg = UpdateAvailable, "檢查更新失敗"
+		case manual:
 			u.state, u.errMsg = UpdateError, "檢查更新失敗"
-		} else {
+		default:
 			u.state = prev
 		}
 		return
@@ -391,8 +391,10 @@ func (u *Updater) run(ctx context.Context) {
 var errVerify = errors.New("verification failed")
 
 func (u *Updater) download(ctx context.Context, f update.File, staging string) error {
-	ctx, cancel := context.WithTimeout(ctx, downloadTimeout)
+	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	stall := time.AfterFunc(u.stallTimeout, cancel)
+	defer stall.Stop()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL, nil)
 	if err != nil {
 		return err
@@ -412,7 +414,7 @@ func (u *Updater) download(ctx context.Context, f update.File, staging string) e
 		return err
 	}
 	h := sha256.New()
-	n, err := io.Copy(io.MultiWriter(out, h, u.counter()), io.LimitReader(resp.Body, f.Size+1))
+	n, err := io.Copy(io.MultiWriter(out, h, u.counter()), io.LimitReader(stallReader{resp.Body, stall, u.stallTimeout}, f.Size+1))
 	if cerr := out.Close(); err == nil {
 		err = cerr
 	}
@@ -423,6 +425,21 @@ func (u *Updater) download(ctx context.Context, f update.File, staging string) e
 		return errVerify
 	}
 	return os.Rename(part, filepath.Join(staging, f.Name))
+}
+
+// stallReader re-arms the stall timer whenever bytes arrive.
+type stallReader struct {
+	io.Reader
+	t *time.Timer
+	d time.Duration
+}
+
+func (r stallReader) Read(p []byte) (int, error) {
+	n, err := r.Reader.Read(p)
+	if n > 0 {
+		r.t.Reset(r.d)
+	}
+	return n, err
 }
 
 type progressWriter struct{ u *Updater }
@@ -436,29 +453,40 @@ func (w progressWriter) Write(p []byte) (int, error) {
 	return len(p), nil
 }
 
-// Loop checks after a short delay, then periodically while enabled() is true.
+// Loop waits firstDelay, then on every tick checks when enabled() is true and
+// no check has happened yet or the last one is at least interval old.
 func (u *Updater) Loop(ctx context.Context, enabled func() bool) {
 	if u == nil || u.version == "dev" {
 		return
 	}
 	t := time.NewTimer(u.firstDelay)
 	defer t.Stop()
+	var last time.Time
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-t.C:
 		}
-		if u.enabled && enabled() {
+		if u.enabled && enabled() && (last.IsZero() || time.Since(last) >= u.interval) {
 			u.check(ctx, false)
+			last = time.Now()
 		}
-		t.Reset(u.interval)
+		t.Reset(u.tick)
 	}
 }
 
 func isLoopbackHost(h string) bool {
 	ip := net.ParseIP(h)
 	return strings.EqualFold(h, "localhost") || (ip != nil && ip.IsLoopback())
+}
+
+// loopbackHostHeader rejects DNS-rebinding requests: the Host must be a loopback name.
+func loopbackHostHeader(h string) bool {
+	if host, _, err := net.SplitHostPort(h); err == nil {
+		h = host
+	}
+	return isLoopbackHost(strings.Trim(h, "[]"))
 }
 
 func isLoopbackRequest(r *http.Request) bool {
@@ -479,6 +507,10 @@ func updateHandler(post func(*Updater, context.Context) UpdateStatus) http.Handl
 			st = updaterInst.Status()
 		case post != nil && r.Method == http.MethodPost:
 			if !isLoopbackRequest(r) {
+				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			if !loopbackHostHeader(r.Host) {
 				http.Error(w, "forbidden", http.StatusForbidden)
 				return
 			}

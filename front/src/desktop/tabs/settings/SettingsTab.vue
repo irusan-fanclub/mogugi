@@ -272,7 +272,7 @@ function urlMenu(e: MouseEvent) {
 
       <div class="opt">
         <DSwitch v-model="draft.autoCheckUpdate" data-autoupdate label="自動檢查更新" />
-        <div class="hint">啟動後與每 6 小時檢查一次新版本。儲存後立即生效。</div>
+        <div class="hint">啟動後與每 6 小時檢查一次新版本。儲存後約 1 分鐘內生效。</div>
       </div>
 
       <div class="label">網頁版 URL</div>

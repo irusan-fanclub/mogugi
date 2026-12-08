@@ -66,7 +66,7 @@ describe('UpdateBar', () => {
     });
     it('falls back to a data-only line', async () => {
         await mountBar({ state: 'available', available: { data: { source: 'tw-v174' } } });
-        expect(q('[data-update-msg]')!.textContent).toContain('遊戲資料有更新');
+        expect(q('[data-update-msg]')!.textContent).toContain('遊戲資料有更新（tw-v174）');
     });
     it('polls every second while downloading and ignores fetch errors', async () => {
         vi.useFakeTimers();

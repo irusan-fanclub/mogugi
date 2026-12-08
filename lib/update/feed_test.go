@@ -192,6 +192,13 @@ func TestDecideNoDataDowngrade(t *testing.T) {
 	}
 }
 
+func TestDecideNoDataFromOlderFeed(t *testing.T) {
+	// Feed still describes 0.7.0 while the player already runs 0.7.1.
+	if p := Decide(goodFeed(), "0.7.1", Manifest{}, os.ErrNotExist); len(p.Data) != 0 || p.DataRelease != nil {
+		t.Fatalf("older feed data offered: %+v", p)
+	}
+}
+
 func TestDecideNilParts(t *testing.T) {
 	if !Decide(Feed{Schema: 1}, "0.7.0", Manifest{}, nil).Empty() {
 		t.Fatal("nil parts should be empty")
