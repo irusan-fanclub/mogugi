@@ -113,6 +113,7 @@ func StartServer(ctx context.Context, opt ServerOptions) (*Server, error) {
 		pub.SetReadOnly(true)
 	} else {
 		go runPacketWriter(ctx, pub)
+		go runChatLogWriter(ctx, pub)
 	}
 
 	if opt.Replay == nil {

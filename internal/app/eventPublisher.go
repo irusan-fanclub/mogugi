@@ -2659,12 +2659,17 @@ func (t *eventPublisher) addClient(ctx context.Context, ch chan<- []event.IEvent
 
 // addClientOpt is addClient; skipReadOnly drops batches while read-only.
 func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool) uint32 {
+	return t.addClientFiltered(ctx, ch, skipReadOnly, nil)
+}
+
+// addClientFiltered is addClientOpt that also drops events filter rejects.
+func (t *eventPublisher) addClientFiltered(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool, filter func(event.IEvent) bool) uint32 {
 	t.Lock()
 	t.currentClientId++
 	clientId := t.currentClientId
 	t.Unlock()
 
-	initial := t.snapshotEvents(false)
+	initial := filterEvents(t.snapshotEvents(false), filter)
 
 	if len(initial) > 0 {
 		logger.Printf("send initial data: client=%d events=%d", clientId, len(initial))
@@ -2676,6 +2681,7 @@ func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan<- []event.IEv
 		ctx:          ctx,
 		ch:           ch,
 		skipReadOnly: skipReadOnly,
+		filter:       filter,
 	}
 	t.Unlock()
 
