@@ -293,6 +293,8 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	writeFile(t, exe+".old", "old")
 	os.MkdirAll(filepath.Join(dir, ".mogugi-update", "staging"), 0o755)
 	writeFile(t, filepath.Join(dir, ".mogugi-update", "staging", "a"), "a")
+	os.MkdirAll(filepath.Join(dir, "update"), 0o755) // a user's own folder, not ours
+	writeFile(t, filepath.Join(dir, "update", "foo.txt"), "mine")
 	gd := filepath.Join(dir, "gamedata")
 	os.MkdirAll(gd, 0o755)
 	writeFile(t, filepath.Join(gd, "icons.sqlite"), "i")
@@ -308,8 +310,11 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Fatal(".old not removed")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "update")); !os.IsNotExist(err) {
-		t.Fatal("update dir not removed")
+	if readFile(t, filepath.Join(dir, "update", "foo.txt")) != "mine" {
+		t.Fatal("user's update/ folder touched")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".mogugi-update")); !os.IsNotExist(err) {
+		t.Fatal(".mogugi-update not removed")
 	}
 	if readFile(t, exe) != "exe" {
 		t.Fatal("exe touched")
