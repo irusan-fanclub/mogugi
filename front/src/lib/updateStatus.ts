@@ -18,6 +18,7 @@ const status = ref<UpdateStatus | null>(null);
 // Set once the user starts an apply, so only apply errors reach the bar.
 const applyStarted = ref(false);
 
+// Plain fetch on purpose: a license 403 is caught by the guard on the other /api calls.
 async function request(url: string, post: boolean): Promise<UpdateStatus | null> {
     try {
         const r = await fetch(url, post
@@ -26,6 +27,7 @@ async function request(url: string, post: boolean): Promise<UpdateStatus | null>
         if (!r.ok) return null;
         const s = await r.json() as UpdateStatus;
         status.value = s;
+        if (users > 0) schedule(); // the new state may need a different interval
         return s;
     } catch {
         return null; // the app may be restarting; the next poll tries again
@@ -33,18 +35,28 @@ async function request(url: string, post: boolean): Promise<UpdateStatus | null>
 }
 
 export const refresh = () => request('/api/update', false);
-export const check = () => request('/api/update/check', true);
+export function check() {
+    applyStarted.value = false;
+    return request('/api/update/check', true);
+}
 export async function apply(): Promise<UpdateStatus | null> {
     applyStarted.value = true;
     return request('/api/update/apply', true);
 }
 
 // One shared poller, alive while at least one component uses the composable.
+// gen invalidates a callback that was already running when the timer was reset.
 let users = 0;
+let gen = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
 function schedule() {
+    clearTimeout(timer);
+    const g = ++gen;
     const s = status.value?.state;
-    timer = setTimeout(async () => { await refresh(); if (users > 0) schedule(); }, s === 'downloading' || s === 'applying' ? BUSY_MS : IDLE_MS);
+    timer = setTimeout(async () => {
+        await refresh();
+        if (users > 0 && gen === g) schedule();
+    }, s === 'downloading' || s === 'applying' ? BUSY_MS : IDLE_MS);
 }
 function start() {
     if (users++ > 0) return;
@@ -52,6 +64,7 @@ function start() {
 }
 function stop() {
     if (--users > 0) return;
+    gen++;
     clearTimeout(timer);
     timer = undefined;
 }
@@ -67,6 +80,7 @@ export function resetUpdateStatus() {
     status.value = null;
     applyStarted.value = false;
     users = 0;
+    gen++;
     clearTimeout(timer);
     timer = undefined;
 }
