@@ -283,7 +283,12 @@ Copy-Item $apiBin $releaseExe
 $exeInfo = Get-Item $releaseExe
 Write-Host "Packaged $releaseExe ($([math]::Round($exeInfo.Length / 1MB, 2)) MB)" -ForegroundColor Green
 
-Compress-Archive -Path $releaseExe -DestinationPath $releaseZip -CompressionLevel Optimal
+# Names and icons ship as files next to the exe (build-data.mjs wrote them).
+$gameDataDir = "$binDir/gamedata"
+foreach ($f in @("$gameDataDir/mabi_tw.sqlite", "$gameDataDir/icons.sqlite")) {
+    if (-not (Test-Path $f)) { Write-Host "missing $f - the frontend build should have written it" -ForegroundColor Red; exit 1 }
+}
+Compress-Archive -Path $releaseExe, $gameDataDir -DestinationPath $releaseZip -CompressionLevel Optimal
 $zipInfo = Get-Item $releaseZip
 Write-Host "Packaged $releaseZip ($([math]::Round($zipInfo.Length / 1MB, 2)) MB)" -ForegroundColor Green
 

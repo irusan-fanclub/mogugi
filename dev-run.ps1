@@ -26,6 +26,13 @@ try {
 if (-not $env:MOGUGI_DATA_DIR) {
     $env:MOGUGI_DATA_DIR = $PSScriptRoot
 }
+# Game data (names, icons) sits next to the exe; `go run` has none, so use build.ps1's.
+if (-not $env:MOGUGI_GAMEDATA_DIR) {
+    $env:MOGUGI_GAMEDATA_DIR = Join-Path $PSScriptRoot 'bin\gamedata'
+}
+if (-not (Test-Path (Join-Path $env:MOGUGI_GAMEDATA_DIR 'mabi_tw.sqlite'))) {
+    Write-Host "gamedata: none at $env:MOGUGI_GAMEDATA_DIR - run .\build.ps1 -FrontendOnly once" -ForegroundColor Yellow
+}
 $licenseFile = Join-Path $env:MOGUGI_DATA_DIR 'license.dat'
 if (Test-Path $licenseFile) {
     Write-Host "license: $licenseFile" -ForegroundColor DarkGray
