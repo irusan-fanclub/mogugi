@@ -76,7 +76,7 @@ describe('RewardsRow', () => {
         const w = mk();
         await w.get('.head').trigger('click');
         const rows = w.findAll('[data-party-item]').map(r => r.text());
-        expect(rows).toEqual(['3證明 ×3甲', '結晶沒人拿']);
+        expect(rows).toEqual(['3證明甲', '結晶沒人拿']);
         expect(w.find('.mdi-chevron-down').exists()).toBe(true);
     });
     it('an unassigned item reads 分配中 until the chest is done', async () => {

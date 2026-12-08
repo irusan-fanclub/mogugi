@@ -65,16 +65,17 @@ const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分�
     </div>
     <div v-if="open" class="det">
       <h5>隊伍寶箱</h5>
-      <template v-if="party">
-        <div v-for="(it, i) in party.Items" :key="i" class="row" data-party-item>
+      <div v-if="party" class="grid">
+        <div v-for="(it, i) in party.Items" :key="i" class="cell" data-party-item>
           <ItemIcon :item-class="it.ItemClass" :count="it.Count" />
-          <span class="nm">{{ itemName(it.ItemClass) }}<template v-if="it.Count > 1"> ×{{ it.Count }}</template></span>
+          <span class="nm" :title="itemName(it.ItemClass)">{{ itemName(it.ItemClass) }}</span>
           <span :class="it.Winner ? 'win' : 'dim'">{{ winnerText(it.Winner) }}</span>
         </div>
-      </template>
-      <div v-else class="row dim">等待中…</div>
+      </div>
+      <div v-else class="dim">等待中…</div>
       <h5>個人寶箱 · {{ opened }} / {{ roster.length }} 人開了</h5>
-      <div v-for="p in roster" :key="p.id" class="row">
+      <div class="grid wide">
+      <div v-for="p in roster" :key="p.id" class="cell">
         <span class="who">{{ p.name }}</span>
         <span v-if="chestOf(p.id)" class="ics">
           <template v-for="(it, i) in chestOf(p.id)!.Items" :key="i">
@@ -83,6 +84,7 @@ const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分�
           </template>
         </span>
         <span v-else class="dim">還沒開箱</span>
+      </div>
       </div>
     </div>
   </div>
@@ -95,12 +97,16 @@ const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分�
 .chest { flex: none; font-size: 18px; color: var(--c-accent); }
 .sep { width: 1px; height: 16px; background: var(--c-line); }
 .dim { color: var(--c-text-dim); font-size: 12px; }
-.det { padding: 2px var(--space-3) var(--space-3) calc(var(--space-3) + 22px); font-size: 12px; }
-h5 { margin: 6px 0 2px; font-size: 12px; color: var(--c-text-dim); font-weight: normal; }
-.row { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
-.nm { width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.det { padding: 0 var(--space-3) var(--space-2) calc(var(--space-3) + 22px); font-size: 12px; }
+h5 { margin: 4px 0 2px; font-size: 12px; color: var(--c-text-dim); font-weight: normal; }
+/* Several items per line keeps the expanded block short. */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 2px 16px; }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); }
+.cell { display: flex; align-items: center; gap: 8px; min-width: 0; height: 24px; }
+.nm { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win, .dim { flex: none; }
 .win { color: var(--c-text); }
-.who { width: 140px; }
+.who { flex: none; width: 7em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ics { display: flex; align-items: center; gap: 9px; }
 .chk { color: var(--c-accent); }
 </style>
