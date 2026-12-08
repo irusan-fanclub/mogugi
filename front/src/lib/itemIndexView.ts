@@ -40,7 +40,8 @@ export const ITEM_COLUMNS = [
     { title: '座標', key: 'pos' },
 ];
 // Metalware starts hidden.
-export const DEFAULT_COLS = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'metalware');
+// Hidden by default: 細工 and both pocket-number columns (user decision 2026-12-08).
+export const DEFAULT_COLS = ITEM_COLUMNS.map(c => c.key).filter(k => !['metalware', 'pocket', 'bagPocket'].includes(k));
 
 // Columns that existed before the seen-list was introduced.
 const LEGACY_SEEN = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'pocket' && k !== 'bagPocket');
