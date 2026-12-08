@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ItemIcon from '../../ui/ItemIcon.vue';
+import { itemNameMap } from '@/store';
 import { liveRewards, rewardsIn, type FightRewards } from '@/lib/rewardsStore';
 
 const props = defineProps<{
@@ -33,25 +34,45 @@ const roster = computed(() => {
     return props.players.filter(p => props.fighters.includes(p.id) || chestOf(p.id));
 });
 const opened = computed(() => roster.value.filter(p => chestOf(p.id)).length);
-const winners = computed(() => [...new Set((party.value?.Items ?? []).map(i => i.Winner).filter(Boolean))]);
+// Collapsed row: every personal chest's items summed by class; cheques have no icon.
+const personalSum = computed(() => {
+    const sum = new Map<number, number>();
+    for (const c of chests.value) {
+        for (const it of c.Items ?? []) {
+            if (it.ItemClass !== CHECK) sum.set(it.ItemClass, (sum.get(it.ItemClass) ?? 0) + it.Count);
+        }
+    }
+    return [...sum].map(([cls, count]) => ({ cls, count }));
+});
+const itemName = (cls: number) => itemNameMap.value[cls] ?? `Item ${cls}`;
+const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分配中');
 </script>
 
 <template>
   <div v-if="visible" class="rewards">
-    <div class="head" @click="open = !open">
-      <span class="t">本場獎勵</span>
-      <span v-if="party" class="sec">
-        <span class="lbl">隊伍寶箱</span>
+    <div class="head" :aria-expanded="open" @click="open = !open">
+      <i class="mdi chev" :class="open ? 'mdi-chevron-down' : 'mdi-chevron-right'" />
+      <i class="mdi mdi-treasure-chest chest" title="本場獎勵" />
+      <span v-if="party" class="ics" data-party-icons>
         <ItemIcon v-for="(it, i) in party.Items" :key="i" :item-class="it.ItemClass" :count="it.Count" />
       </span>
-      <span v-else class="lbl">隊伍寶箱：等待中…</span>
-      <span class="caret">{{ open ? '⌃' : '⌄' }}</span>
+      <span v-else class="dim">隊伍寶箱：等待中…</span>
+      <template v-if="personalSum.length">
+        <span class="sep" />
+        <span class="ics" data-personal-icons title="個人寶箱合計">
+          <ItemIcon v-for="it in personalSum" :key="it.cls" :item-class="it.cls" :count="it.count" />
+        </span>
+      </template>
     </div>
     <div v-if="open" class="det">
-      <h5>隊伍寶箱{{ winners.length ? ` · 得主：${winners.join('、')}` : '' }}</h5>
-      <div v-if="party" class="row"><span class="ics">
-        <ItemIcon v-for="(it, i) in party.Items" :key="i" :item-class="it.ItemClass" :count="it.Count" />
-      </span></div>
+      <h5>隊伍寶箱</h5>
+      <template v-if="party">
+        <div v-for="(it, i) in party.Items" :key="i" class="row" data-party-item>
+          <ItemIcon :item-class="it.ItemClass" :count="it.Count" />
+          <span class="nm">{{ itemName(it.ItemClass) }}<template v-if="it.Count > 1"> ×{{ it.Count }}</template></span>
+          <span :class="it.Winner ? 'win' : 'dim'">{{ winnerText(it.Winner) }}</span>
+        </div>
+      </template>
       <div v-else class="row dim">等待中…</div>
       <h5>個人寶箱 · {{ opened }} / {{ roster.length }} 人開了</h5>
       <div v-for="p in roster" :key="p.id" class="row">
@@ -71,13 +92,15 @@ const winners = computed(() => [...new Set((party.value?.Items ?? []).map(i => i
 <style scoped>
 .rewards { background: var(--c-surface); }
 .head { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); cursor: pointer; }
-.t { width: 140px; color: var(--c-text-dim); font-size: 13px; }
-.sec { display: inline-flex; align-items: center; gap: 8px; }
-.lbl, .dim { color: var(--c-text-dim); font-size: 12px; }
-.caret { margin-left: auto; color: var(--c-text-dim); }
-.det { padding: 2px var(--space-3) var(--space-3); font-size: 12px; }
+.chev { flex: none; margin-right: calc(-1 * var(--space-2)); color: var(--c-text-dim); }
+.chest { flex: none; font-size: 18px; color: var(--c-accent); }
+.sep { width: 1px; height: 16px; background: var(--c-line); }
+.dim { color: var(--c-text-dim); font-size: 12px; }
+.det { padding: 2px var(--space-3) var(--space-3) calc(var(--space-3) + 22px); font-size: 12px; }
 h5 { margin: 6px 0 2px; font-size: 12px; color: var(--c-text-dim); font-weight: normal; }
 .row { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.nm { width: 12em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.win { color: var(--c-text); }
 .who { width: 140px; }
 .ics { display: flex; align-items: center; gap: 9px; }
 .chk { color: var(--c-accent); }

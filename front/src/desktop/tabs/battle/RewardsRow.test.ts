@@ -31,7 +31,8 @@ describe('RewardsRow', () => {
     it('collapsed shows icons and no winner names', () => {
         onPartyChest(partyEv);
         const w = mk();
-        expect(w.text()).toContain('本場獎勵');
+        expect(w.find('.mdi-treasure-chest').attributes('title')).toBe('本場獎勵');
+        expect(w.find('.mdi-chevron-right').exists()).toBe(true);
         expect(w.findAll('.item-icon')).toHaveLength(2);
         expect(w.text()).not.toContain('甲');
     });
@@ -69,5 +70,25 @@ describe('RewardsRow', () => {
         expect(mount(RewardsRow, { props: props({ from: 10, to: null }) }).findAll('.item-icon')).toHaveLength(1);
         expect(mount(RewardsRow, { props: props({ from: 30, to: null }) }).find('.rewards').exists()).toBe(false);
         expect(mount(RewardsRow, { props: props({ from: null }) }).find('.rewards').exists()).toBe(false);
+    });
+    it('expanded lists each party item with who got it', async () => {
+        onPartyChest(partyEv);
+        const w = mk();
+        await w.get('.head').trigger('click');
+        const rows = w.findAll('[data-party-item]').map(r => r.text());
+        expect(rows).toEqual(['3證明 ×3甲', '結晶沒人拿']);
+        expect(w.find('.mdi-chevron-down').exists()).toBe(true);
+    });
+    it('an unassigned item reads 分配中 until the chest is done', async () => {
+        onPartyChest({ ...partyEv, Done: false } as eventPartyChest);
+        const w = mk();
+        await w.get('.head').trigger('click');
+        expect(w.findAll('[data-party-item]')[1].text()).toContain('分配中');
+    });
+    it('collapsed sums personal chests by item and leaves cheques out', () => {
+        onChestOpened(chestEv('a')); onChestOpened(chestEv('b'));
+        const icons = mk().findAll('[data-personal-icons] .item-icon');
+        expect(icons).toHaveLength(1);
+        expect(icons[0].text()).toContain('2');
     });
 });
