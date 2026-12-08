@@ -2,6 +2,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { mount, DOMWrapper, type VueWrapper } from '@vue/test-utils';
 import SkillTable from './SkillTable.vue';
+import tableSource from './SkillTable.vue?raw';
 import { condNameMap } from '@/store';
 import type { EntityConditionState, EntityDamage } from '@/eventActor';
 import type { PlayerVM } from './battleTypes';
@@ -9,6 +10,7 @@ import { useContextMenu } from '../../ui/useContextMenu';
 import { setSkillCcList, skillCcModel } from './skillCcSettings';
 import { activeDps, activeSeconds } from '@/lib/activeDps';
 import { buildSkillRows } from '@/lib/skillRows';
+import { DETAIL_COLUMNS } from '@/lib/skillColumns';
 import { PLAYER_NUM_COLUMNS } from './playerColumns';
 
 function dmg(SkillId: number, At: number, TargetId = 'T'): EntityDamage {
@@ -250,6 +252,23 @@ describe('SkillTable CC editing', () => {
         const w = mountTable();
         await w.get('[data-sec="self"] .chip[data-cc="20"]').trigger('contextmenu');
         expect(labels()).toEqual(['從通用 自身 移除', '從〈元素騎士〉自身 移除']);
+    });
+});
+
+describe('SkillTable column header titles', () => {
+    it('uses full as the title, falling back to label', () => {
+        const cols = DETAIL_COLUMNS.filter(c => ['activeCastCount', 'castCount'].includes(c.key));
+        const heads = mountTable({ columns: cols }).get('.srow.head').findAll('.faint');
+        expect(heads.map(h => [h.text(), h.attributes('title')])).toEqual([
+            ['施放次數', '施放次數'],
+            ['活躍施放', '活躍施放次數（扣除開場、無敵、死亡時間）'],
+        ]);
+    });
+});
+
+describe('SkillTable header row', () => {
+    it('uses the smaller font step', () => {
+        expect(tableSource).toMatch(/\.head \{[^}]*font-size: var\(--fs-xs\)/);
     });
 });
 

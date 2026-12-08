@@ -270,6 +270,13 @@ describe('BattleSettings dialog', () => {
             expect(hiddenSkillColumns.value.has('critCount')).toBe(true);
         });
 
+        it('lists the active columns by their long names', async () => {
+            mountSettings();
+            await gotoTab('技能圖表');
+            const text = q('[data-tab="skill"]').textContent!;
+            for (const n of ['活躍施放次數', '活躍命中次數', '活躍命中率']) expect(text).toContain(n);
+        });
+
         it('row limit -3 becomes 0', async () => {
             mountSettings();
             await gotoTab('技能圖表');

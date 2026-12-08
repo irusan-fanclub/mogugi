@@ -203,7 +203,7 @@ const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
           <button type="button" :class="{ on: detailed }" @click="emit('update:detailed', true)">詳細</button>
         </span>
         <span class="r">命中次數</span>
-        <span v-for="c in columns" :key="c.key" class="r faint">{{ c.label }}</span>
+        <span v-for="c in columns" :key="c.key" class="r faint" :title="c.full ?? c.label">{{ c.label }}</span>
         <span class="r">總傷害</span>
         <span class="r">DPS</span>
         <span class="r" title="技能活躍傷害 ÷ 玩家活躍秒數（排除開場 5 秒、BOSS 無敵與死亡）">活躍DPS</span>
@@ -285,7 +285,7 @@ const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
     height: var(--row-h);
     padding: 0 var(--space-3);
 }
-.head { color: var(--c-text-dim); font-size: var(--fs-sm); }
+.head { color: var(--c-text-dim); font-size: var(--fs-xs); }
 .skill-row { cursor: pointer; }
 /* The group owns the share fill, so it spans the skill row and its detail block. */
 .skill-group { position: relative; }

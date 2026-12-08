@@ -41,13 +41,33 @@ export interface SkillRowsInput {
     totalDamage?: number;
 }
 
+/** Casts and counted hits outside excluded spans; rate is null with no casts. */
+export function activeCounts(hits: EntityDamage[], uses: { At: number }[], excluded: Span[]): { casts: number; hits: number; rate: number | null } {
+    const casts = uses.filter(u => !isExcluded(u.At, excluded)).length;
+    const n = hits.filter(d => countsTowardStats(d) && !isExcluded(d.At, excluded)).length;
+    return { casts, hits: n, rate: casts > 0 ? n / casts : null };
+}
+
+/** Delayed-trigger skills send no use packet: with none recorded, each counted hit is one cast. */
+export function castsOrHits(uses: { At: number }[], hits: EntityDamage[]): { At: number }[] {
+    if (uses.length) return uses;
+    return hits.filter(countsTowardStats).map(d => ({ At: d.At })).sort((a, b) => a.At - b.At);
+}
+
+/** Casts inside the fight window (inclusive); no span means the fight is unknown, keep all. */
+export function fightUses<U extends { At: number }>(uses: U[], span: { start: number; end: number } | null | undefined): U[] {
+    return span ? uses.filter(u => u.At >= span.start && u.At <= span.end) : uses;
+}
+
 export function buildSkillRows(input: SkillRowsInput): SkillRow[] {
     const { minAt, maxAt, playerSpanSec: span } = input;
     // Cast counts come from skill-use events under the same time range.
-    const casts = new Map<number, number>();
+    const casts = new Map<number, { At: number }[]>();
     for (const u of input.skillUses) {
         if (minAt !== null && maxAt !== null && (u.At < minAt || u.At > maxAt)) continue;
-        casts.set(u.SkillId, (casts.get(u.SkillId) ?? 0) + 1);
+        let list = casts.get(u.SkillId);
+        if (!list) casts.set(u.SkillId, list = []);
+        list.push(u);
     }
     // Integer keys iterate ascending, matching the collector's grouped maps.
     const grouped: Record<number, EntityDamage[]> = {};
@@ -79,6 +99,8 @@ export function buildSkillRows(input: SkillRowsInput): SkillRow[] {
             }
             let activeDmg = 0;
             for (const d of damages) if (!isExcluded(d.At, input.excluded ?? [])) activeDmg += d.Damage;
+            const uses = castsOrHits(casts.get(skillId) ?? [], hits);
+            const active = activeCounts(damages, uses, input.excluded ?? []);
             return {
                 skillId,
                 name: input.skillName(skillId),
@@ -92,7 +114,10 @@ export function buildSkillRows(input: SkillRowsInput): SkillRow[] {
                     critRate: `${(100 * crit.rate).toFixed(1)}%`,
                     hitsPerMin: span > 0 ? (count * 60 / span).toFixed(1) : '-',
                     // '-' rather than 0: unseen casts must not read as "zero casts".
-                    castCount: casts.get(skillId) ? String(casts.get(skillId)) : '-',
+                    castCount: uses.length ? String(uses.length) : '-',
+                    activeCastCount: uses.length ? String(active.casts) : '-',
+                    activeHitCount: uses.length ? String(active.hits) : '-',
+                    activeHitRate: active.rate === null ? '-' : `${(active.rate * 100).toFixed(0)}%`,
                     // Counts stay bare: humanReadableNumber would turn 47 into 0.05K.
                     critCount: String(crit.critCount),
                     normalCount: String(crit.normalCount),
