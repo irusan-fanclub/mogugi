@@ -42,6 +42,13 @@ const (
 	EventIdTuairim
 )
 
+// Persisted ids past the iota list are explicit so branches cannot collide.
+const (
+	EventIdChestOpened EventId = 43
+	EventIdPartyChest  EventId = 44
+	EventIdGameMessage EventId = 45
+)
+
 // System-level events use negative IDs so they can be filtered out
 // from persistence.
 const (
@@ -169,6 +176,7 @@ type EventStatUpdate struct {
 	Data []byte
 }
 
+// Only found in old records; no longer produced.
 type EventChat struct {
 	EventBase
 	Channel uint8
@@ -176,6 +184,7 @@ type EventChat struct {
 	Message string
 }
 
+// Only found in old records; no longer produced.
 // EventNotice carries a 0x526D notice. Category separates a message about
 // the local character (4) from server-wide (2) and world-event (3) broadcasts;
 // it is on the event because consumers cannot recover it from Message.
@@ -183,6 +192,44 @@ type EventNotice struct {
 	EventBase
 	Category uint8
 	Message  string
+}
+
+// EventGameMessage is one chat-like game message (0x526C/526D/5287/8EA8/5276).
+// Id is the sender EID; SenderKind is server, self, player, npc or other.
+type EventGameMessage struct {
+	EventBase
+	AtMs       int64
+	Opcode     string
+	Type       string
+	From       string
+	SenderKind string
+	Message    string
+}
+
+type ChestItem struct {
+	ItemClass uint32
+	Count     uint32
+}
+
+// EventChestOpened is one personal chest; Id is the chest owner's EID.
+type EventChestOpened struct {
+	EventBase
+	Items []ChestItem
+}
+
+type PartyChestItem struct {
+	ItemClass uint32
+	Count     uint32
+	Winner    string
+}
+
+// EventPartyChest is the full party chest state after each change; Id is the
+// local character's EID.
+type EventPartyChest struct {
+	EventBase
+	Members []string
+	Items   []PartyChestItem
+	Done    bool
 }
 
 type EventChangeStance struct {
@@ -198,8 +245,8 @@ type EventSkillCast struct {
 	SkillId uint16
 }
 
-// EventBardsong carries a bard-song announcement's magnitudes. Id is always
-// the local player: the announcement is private and never names anyone else.
+// EventBardsong carries a bard-song announcement's magnitudes.
+// Only found in old records; no longer produced.
 type EventBardsong struct {
 	EventBase
 	Performer string

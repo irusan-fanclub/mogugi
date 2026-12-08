@@ -4,6 +4,7 @@ import type { BattleRow } from '@/lib/battleFilter';
 import { arcanaIconUrl, arcanaTitle } from '@/lib/arcana';
 import { humanReadableNumber } from '@/lib/util';
 import { partyShare, sortedPlayers } from '@/lib/battleRecordsView';
+import ItemIcon from '../../ui/ItemIcon.vue';
 import DButton from '../../ui/DButton.vue';
 import DTextarea from '../../ui/DTextarea.vue';
 
@@ -12,6 +13,18 @@ const props = defineProps<{ row: BattleRow; draft?: string }>();
 const emit = defineEmits<{ 'update:draft': [value: string]; save: [note: string] }>();
 
 const players = computed(() => sortedPlayers(props.row));
+const CHECK = 2004;
+const party = computed(() => props.row.rewards?.PartyChest);
+const chests = computed(() => props.row.rewards?.Chests ?? []);
+const chestOf = (id: string) => chests.value.find(c => c.Owner === id);
+// Members are entity ids; fall back to everyone when the party list is missing.
+const roster = computed(() => {
+    const all = props.row.players ?? [];
+    const members = party.value?.Members ?? [];
+    const inParty = all.filter(p => members.includes(p.EntityId));
+    return inParty.length ? inParty : all;
+});
+const total = computed(() => props.row.partySize || roster.value.length);
 const saved = computed(() => props.row.note ?? '');
 const text = ref(props.draft ?? saved.value);
 watch(() => props.draft, v => { if (v !== undefined && v !== text.value) text.value = v; });
@@ -40,6 +53,32 @@ const dirty = computed(() => text.value !== saved.value);
       </tbody>
     </table>
     <span v-else class="dim">此紀錄沒有隊伍資料</span>
+    <template v-if="row.rewards">
+      <div class="blk">
+        <h4>隊伍寶箱</h4>
+        <div v-if="party?.Items.length" class="items">
+          <span v-for="(it, i) in party.Items" :key="i" class="it">
+            <ItemIcon :item-class="it.ItemClass" :count="it.ItemClass === CHECK ? undefined : it.Count" />
+            <span v-if="it.Winner" class="winner">{{ it.Winner }}</span>
+          </span>
+        </div>
+        <div v-else class="dim pad">沒有隊伍寶箱</div>
+      </div>
+      <div class="blk">
+        <h4>個人寶箱 · {{ chests.length }} / {{ total }} 人開了</h4>
+        <div v-for="p in roster" :key="p.EntityId" class="line">
+          <span class="who">{{ p.Name }}</span>
+          <span v-if="chestOf(p.EntityId)" class="items">
+            <template v-for="(it, i) in chestOf(p.EntityId)!.Items" :key="i">
+              <span v-if="it.ItemClass === CHECK" class="chk">支票</span>
+              <ItemIcon v-else :item-class="it.ItemClass" :count="it.Count" />
+            </template>
+          </span>
+          <span v-else class="dim">沒看到開箱</span>
+        </div>
+      </div>
+    </template>
+    <div v-else class="blk dim pad">沒有獎勵紀錄</div>
     <div class="note">
       <DTextarea v-model="text" :rows="2" placeholder="筆記" aria-label="筆記" />
       <DButton size="sm" data-save-note :disabled="!dirty" @click="emit('save', text)">儲存筆記</DButton>
@@ -55,5 +94,15 @@ const dirty = computed(() => text.value !== saved.value);
 .party .r { text-align: right; }
 .party img { vertical-align: middle; }
 .dim { color: var(--c-text-dim); }
+.blk { border: 1px solid var(--c-line); border-radius: 4px; background: var(--c-surface); min-width: 0; align-self: flex-start; }
+.blk h4 { margin: 0; padding: 6px 12px; font-size: 13px; font-weight: 600; border-bottom: 1px solid var(--c-line); }
+.pad { padding: 6px 12px; font-size: var(--fs-sm); }
+.line { display: flex; align-items: center; gap: 12px; padding: 5px 12px; font-size: var(--fs-sm); }
+.who { width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.items { display: flex; align-items: center; gap: 9px; padding: 5px 12px; }
+.line .items { padding: 0; }
+.it { display: inline-flex; align-items: center; gap: 4px; }
+.winner { font-size: 12px; color: var(--c-text-dim); }
+.chk { color: var(--c-accent); font-size: var(--fs-sm); }
 .note { display: flex; flex-direction: column; gap: var(--space-2); min-width: 260px; flex: 1; max-width: 420px; }
 </style>

@@ -51,7 +51,7 @@ async function mountTab() {
 beforeEach(() => {
     getConfig.mockResolvedValue({ path: 'C:\\cfg.toml', file: { ...FILE }, effective: { ...FILE, port: 8031 }, loadError: '' });
     putConfig.mockImplementation(async (b: typeof FILE) => ({ saved: b, path: 'C:\\cfg.toml', restartRequired: true }));
-    getLogUsage.mockResolvedValue({ logBytes: 2048, pcapBytes: 5 * 1024 * 1024 });
+    getLogUsage.mockResolvedValue({ logBytes: 2048, pcapBytes: 5 * 1024 * 1024, chatBytes: 3 * 1024 });
     clearLogs.mockResolvedValue({ freedBytes: 1, failed: [] });
     packLogs.mockResolvedValue('debug_20261028_101010.zip');
     useToast().items.splice(0);
@@ -275,6 +275,25 @@ describe('SettingsTab LOG block', () => {
         clearBtn('pcap').click(); await flushPromises();
         clearBtn('pcap').click(); await flushPromises();
         expect(clearLogs).toHaveBeenCalledWith('pcap');
+    });
+    it('chat row shows its usage and clears only after the dialog is confirmed', async () => {
+        await mountTab();
+        expect(q('[data-chat-usage]').textContent).toContain('3.00 KB');
+        expect(q('[data-log-block]').textContent).toContain('對話紀錄');
+        clearBtn('chat').click(); await flushPromises();
+        expect(clearLogs).not.toHaveBeenCalled();
+        expect(document.body.textContent).toContain('對話紀錄是你的聊天與公告紀錄，清除後無法復原。');
+        q('[data-chat-confirm]').click(); await flushPromises();
+        expect(clearLogs).toHaveBeenCalledWith('chat');
+        expect(getLogUsage).toHaveBeenCalledTimes(2);
+        expect(document.body.textContent).not.toContain('清除後無法復原');
+    });
+    it('cancelling the chat dialog clears nothing', async () => {
+        await mountTab();
+        clearBtn('chat').click(); await flushPromises();
+        q('[data-chat-cancel]').click(); await flushPromises();
+        expect(clearLogs).not.toHaveBeenCalled();
+        expect(document.body.textContent).not.toContain('清除後無法復原');
     });
     it('a partial clear toasts how many files failed', async () => {
         clearLogs.mockResolvedValue({ freedBytes: 10, failed: ['a', 'b'] });

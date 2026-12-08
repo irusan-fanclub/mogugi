@@ -33,6 +33,9 @@ export const eventIdEntityInvincible = 28;
 export const eventIdClockShift = 29;
 export const eventIdOwnerProfile = 30;
 export const eventIdTuairim = 31;
+export const eventIdChestOpened = 43;
+export const eventIdPartyChest = 44;
+export const eventIdGameMessage = 45;
 
 export const eventIdMessageBox = -1;
 export const eventIdSessionReset = -2;
@@ -163,7 +166,8 @@ export type eventSkillCast = eventBase & {
     SkillId: number;
 }
 
-/** Song is the raw remainder of the announcement's first line, not a bare
+/** Only in old records (before v0.6.x); no longer produced.
+ *  Song is the raw remainder of the announcement's first line, not a bare
  *  song name — isolating one needs a BardsSong.xml template table. */
 export type eventBardsong = eventBase & {
     EventId: 16;
@@ -293,6 +297,42 @@ export type eventTuairim = eventBase & {
     EventId: 31;
     Value: number;
     Max: number;
+}
+
+export type gameMessageSenderKind = 'server' | 'self' | 'player' | 'npc' | 'other';
+
+export interface chestItem {
+    ItemClass: number;
+    Count: number;
+}
+
+/** One personal chest; Id is the chest owner EID. */
+export interface eventChestOpened extends eventBase {
+    EventId: 43;
+    Items: chestItem[];
+}
+
+export interface partyChestItem extends chestItem {
+    Winner: string;
+}
+
+/** Full party chest state after each change; Id is the local character EID. */
+export interface eventPartyChest extends eventBase {
+    EventId: 44;
+    Members: string[];
+    Items: partyChestItem[];
+    Done: boolean;
+}
+
+/** One chat-like game message; Id is the sender EID. Type is "<tag-or-*>/<sub>" for 526C, the category for 526D. */
+export interface eventGameMessage extends eventBase {
+    EventId: 45;
+    AtMs: number;
+    Opcode: '526C' | '526D' | '5287' | '8EA8' | '5276';
+    Type: string;
+    From: string;
+    SenderKind: gameMessageSenderKind;
+    Message: string;
 }
 
 export type eventMessageBox = eventBase & {

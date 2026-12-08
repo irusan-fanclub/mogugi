@@ -65,6 +65,7 @@ type eventPublisher struct {
 	snapshotNames    map[uint64]string               // entity id -> name from 0x5209 snapshots (survives cache eviction)
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
 	statTables       map[uint64]packet.StatTable     // entity id -> stat table (0x5209 base + 0x7530/2 deltas)
+	chest            chestState                      // personal chest being collected and the party chest state
 	dgnLog           dungeonLog                      // per-run event file for whitelisted dungeons (own lock)
 	ownerId          uint64                          // local player's own entity id (0 = unknown)
 	ownerName        string                          // local player's own character name ("" = unknown)
@@ -385,6 +386,8 @@ drainLoop:
 	// self-evident in the file).
 	t.dgnLog.Close()
 
+	t.flushChest()
+
 	// Flush first so old-source events still pending cannot land after the reset.
 	resetHist := reason == "replay" || reason == "live"
 	if resetHist {
@@ -403,6 +406,9 @@ drainLoop:
 	if resetHist {
 		t.hist.reset()
 		t.inWhitelistRun.Store(false)
+		// A new source may bring the same boss ids back (the same capture
+		// replayed twice); each must publish its down again.
+		clear(t.downedEntities)
 	}
 	// Forget the region so the next SetLocation publishes its zone again.
 	t.lastRegion = 0
@@ -728,6 +734,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	}()
 
 	t.expireBardsongBuffs(p.At)
+	t.finishChestIfStale(p.At)
 
 	switch p.Op {
 	case 0:
@@ -773,11 +780,35 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeCharacterConditionUpdate:
 		t.handleConditionUpdate(p)
 
+	case packet.OpcodeItemAppear:
+		t.handleItemAppear(p)
+
+	case packet.OpcodePropUpdate:
+		t.handlePropUpdate(p)
+
+	case packet.OpcodePartyLootStart:
+		t.handlePartyLootStart(p)
+
+	case packet.OpcodePartyLootResult:
+		t.handlePartyLootResult(p)
+
+	case packet.OpcodePartyLootOwn:
+		t.handlePartyLootOwn(p)
+
 	case packet.OpcodeChat:
 		t.handleChat(p)
 
 	case packet.OpcodeNotice:
 		t.handleNotice(p)
+
+	case packet.OpcodeSystemMsg:
+		t.handleSystemMsg(p)
+
+	case packet.OpcodePartyChat:
+		t.handlePartyChat(p)
+
+	case packet.OpcodeWhisper:
+		t.handleWhisper(p)
 
 	case packet.OpcodeStatUpdatePublic:
 		t.handleStatUpdate(p)
@@ -1610,82 +1641,160 @@ func (t *eventPublisher) handleConditionUpdate(p *packet.GamePacket) {
 	})
 }
 
-func (t *eventPublisher) handleChat(p *packet.GamePacket) {
-	// Chat packet: channel (byte), from (string), message (string)
-	if len(p.Msg) < 3 ||
-		p.Msg[0].Type() != packet.MessageElemTypeByte ||
-		p.Msg[1].Type() != packet.MessageElemTypeString ||
-		p.Msg[2].Type() != packet.MessageElemTypeString {
-		return
-	}
+// Sender classes by entity id.
+const (
+	senderServerId  uint64 = 0x3000000000000000
+	senderNpcPrefix uint64 = 0x10F  // id >> 44
+	senderPlayerTop uint64 = 0x0010 // id >> 48
+)
 
-	t.publish(&event.EventChat{
+// senderKind classifies a sender entity id; owner is the local character.
+func senderKind(id, owner uint64) string {
+	switch {
+	case owner != 0 && id == owner:
+		return "self"
+	case id == senderServerId:
+		return "server"
+	case id>>44 == senderNpcPrefix:
+		return "npc"
+	case id>>48 == senderPlayerTop:
+		return "player"
+	}
+	return "other"
+}
+
+// textBeforeFirstColon returns the speaker of "name : text", or "".
+func textBeforeFirstColon(s string) string {
+	if i := strings.Index(s, " : "); i >= 0 {
+		return s[:i]
+	}
+	return ""
+}
+
+func msgString(p *packet.GamePacket, i int) (string, bool) {
+	if len(p.Msg) <= i || p.Msg[i].Type() != packet.MessageElemTypeString {
+		return "", false
+	}
+	return p.Msg[i].Data().(string), true
+}
+
+func (t *eventPublisher) publishGameMessage(p *packet.GamePacket, id uint64, op, typ, from, kind, text string) {
+	t.publish(&event.EventGameMessage{
 		EventBase: event.EventBase{
-			EventId: event.EventIdChat,
+			EventId: event.EventIdGameMessage,
 			At:      p.At.Unix(),
-			Id:      strconv.FormatUint(p.Id, 10),
+			Id:      strconv.FormatUint(id, 10),
 		},
-		Channel: p.Msg[0].Data().(uint8),
-		From:    p.Msg[1].Data().(string),
-		Message: p.Msg[2].Data().(string),
+		AtMs:       p.At.UnixMilli(),
+		Opcode:     op,
+		Type:       typ,
+		From:       from,
+		SenderKind: kind,
+		Message:    text,
 	})
 }
 
-// noticeCategoryBuff is element 0 of a 0x526D notice addressed to the local
-// player (buff gained/lost). The other categories seen are 2 (server-wide
-// broadcast) and 3 (world event).
-const noticeCategoryBuff uint8 = 4
+func (t *eventPublisher) ownerSnapshot() (uint64, string) {
+	t.Lock()
+	defer t.Unlock()
+	return t.ownerId, t.ownerName
+}
 
-func (t *eventPublisher) handleNotice(p *packet.GamePacket) {
-	// (Byte category, String message), sometimes with trailing Ints that
-	// vary by category — accept any tail rather than pinning a length.
-	if len(p.Msg) < 2 ||
-		p.Msg[0].Type() != packet.MessageElemTypeByte ||
-		p.Msg[1].Type() != packet.MessageElemTypeString {
+// handleChat handles 0x526C: (Byte kind, String name/tag, String text, ...).
+func (t *eventPublisher) handleChat(p *packet.GamePacket) {
+	if len(p.Msg) < 3 || p.Msg[0].Type() != packet.MessageElemTypeByte {
 		return
 	}
-
-	category := p.Msg[0].Data().(uint8)
-	text := p.Msg[1].Data().(string)
-	t.publish(&event.EventNotice{
-		EventBase: event.EventBase{
-			EventId: event.EventIdNotice,
-			At:      p.At.Unix(),
-			Id:      strconv.FormatUint(p.Id, 10),
-		},
-		Category: category,
-		Message:  text,
-	})
-
-	// Only the self/buff category carries song announcements; 2 and 3 are
-	// server-wide and world-event broadcasts.
-	if category != noticeCategoryBuff {
+	name, ok1 := msgString(p, 1)
+	text, ok2 := msgString(p, 2)
+	if !ok1 || !ok2 || p.Msg[0].Data().(uint8) == 1 { // 1 = emote
 		return
 	}
-
-	// A bard-song announcement is private, so its subject is always the
-	// local player — never the packet's Id.
-	if n, ok := packet.ParseBardsongNotice(text); ok {
-		t.Lock()
-		ownerId := t.ownerId
-		t.Unlock()
-
-		t.publish(&event.EventBardsong{
-			EventBase: event.EventBase{
-				EventId: event.EventIdBardsong,
-				At:      p.At.Unix(),
-				Id:      strconv.FormatUint(ownerId, 10),
-			},
-			Performer: n.Performer,
-			Song:      n.Song,
-			Bonuses:   n.Bonuses,
-			IsEnd:     n.IsEnd,
-		})
-		if n.IsEnd {
-			t.endOwnerBardsong(p.At.Unix())
+	tag := "*"
+	if strings.HasPrefix(name, "<") && strings.HasSuffix(name, ">") {
+		tag = name
+	}
+	sub := "-"
+	if len(p.Msg) > 6 {
+		sub = fmt.Sprint(p.Msg[6].Data())
+	}
+	from := name
+	if tag != "*" {
+		from = ""
+		if tag == "<ALL_CHANNELS>" && sub == "11" {
+			from = textBeforeFirstColon(text)
 		}
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "526C", tag+"/"+sub, from, senderKind(p.Id, owner), text)
+}
+
+// handleNotice handles 0x526D: (Byte category, String message, ...Int).
+func (t *eventPublisher) handleNotice(p *packet.GamePacket) {
+	if len(p.Msg) < 2 || p.Msg[0].Type() != packet.MessageElemTypeByte {
 		return
 	}
+	text, ok := msgString(p, 1)
+	if !ok {
+		return
+	}
+	typ := fmt.Sprint(p.Msg[0].Data())
+	from := ""
+	if typ == "13" {
+		from = textBeforeFirstColon(text)
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "526D", typ, from, senderKind(p.Id, owner), text)
+}
+
+// handleSystemMsg handles 0x5287: ("<SYSTEM>", String text, 0).
+func (t *eventPublisher) handleSystemMsg(p *packet.GamePacket) {
+	tag, ok1 := msgString(p, 0)
+	text, ok2 := msgString(p, 1)
+	if !ok1 || !ok2 {
+		return
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "5287", tag, "", senderKind(p.Id, owner), text)
+}
+
+// handlePartyChat handles 0x8EA8: (Long speaker eid, String text, 0).
+func (t *eventPublisher) handlePartyChat(p *packet.GamePacket) {
+	if len(p.Msg) < 2 || p.Msg[0].Type() != packet.MessageElemTypeLong {
+		return
+	}
+	text, ok := msgString(p, 1)
+	if !ok {
+		return
+	}
+	eid := p.Msg[0].Data().(uint64)
+	t.Lock()
+	owner := t.ownerId
+	var from string
+	if owner != 0 && eid == owner {
+		from = t.ownerName
+	} else if e, ok := t.entityCache[eid]; ok && e.EntityInfo != nil && e.Name != "" {
+		from = e.Name
+	} else {
+		from = t.snapshotNames[eid]
+	}
+	t.Unlock()
+	t.publishGameMessage(p, eid, "8EA8", "-", from, senderKind(eid, owner), text)
+}
+
+// handleWhisper handles 0x5276: (String name, String name, String text).
+func (t *eventPublisher) handleWhisper(p *packet.GamePacket) {
+	name, ok1 := msgString(p, 0)
+	text, ok2 := msgString(p, 2)
+	if !ok1 || !ok2 {
+		return
+	}
+	_, ownerName := t.ownerSnapshot()
+	kind := "player"
+	if ownerName != "" && name == ownerName {
+		kind = "self"
+	}
+	t.publishGameMessage(p, p.Id, "5276", "-", name, kind, text)
 }
 
 // handleDeath publishes a player's death or revive; a repeat of the
@@ -2039,6 +2148,9 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 
 	if owner != "" && isOwnCharacterId(p.Id) {
 		t.setOwnerCharacter(p.Id, owner)
+	}
+	if changed {
+		t.endPartyChest(p.Id)
 	}
 
 	if !changed {
@@ -2572,12 +2684,17 @@ func (t *eventPublisher) addClient(ctx context.Context, ch chan<- []event.IEvent
 
 // addClientOpt is addClient; skipReadOnly drops batches while read-only.
 func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool) uint32 {
+	return t.addClientFiltered(ctx, ch, skipReadOnly, nil)
+}
+
+// addClientFiltered is addClientOpt that also drops events filter rejects.
+func (t *eventPublisher) addClientFiltered(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool, filter func(event.IEvent) bool) uint32 {
 	t.Lock()
 	t.currentClientId++
 	clientId := t.currentClientId
 	t.Unlock()
 
-	initial := t.snapshotEvents(false)
+	initial := filterEvents(t.snapshotEvents(false), filter)
 
 	if len(initial) > 0 {
 		logger.Printf("send initial data: client=%d events=%d", clientId, len(initial))
@@ -2589,6 +2706,7 @@ func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan<- []event.IEv
 		ctx:          ctx,
 		ch:           ch,
 		skipReadOnly: skipReadOnly,
+		filter:       filter,
 	}
 	t.Unlock()
 

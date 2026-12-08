@@ -17,6 +17,7 @@ export function mergedIds(ccId: number): number[] {
 
 export interface SelfHistoryInput {
     self: EntityActor | undefined;
+    /** Only in old records (before v0.6.x); no longer produced. */
     bardsongEvents: readonly eventBardsong[];
     bardsongPulses: readonly eventBardsongPulse[];
     owners: readonly OwnerChange[];

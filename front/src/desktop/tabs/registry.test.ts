@@ -21,6 +21,15 @@ describe('tab registry', () => {
         expect(TABS.map(t => t.id)).toContain('battle');
     }, SLOW);
 
+    it('orders drops then chat right after records', async () => {
+        env.desktop = true;
+        const { TABS } = await import('./registry');
+        const ids = TABS.map(t => t.id);
+        expect(ids.slice(0, 5)).toEqual(['battle', 'records', 'drops', 'chat', 'characters']);
+        expect(TABS.find(t => t.id === 'drops')!.label).toBe('掉落');
+        expect(TABS.find(t => t.id === 'chat')!.label).toBe('遊戲訊息');
+    }, SLOW);
+
     it('pins settings then about with their icons', async () => {
         env.desktop = true;
         const { PINNED_TABS } = await import('./registry');

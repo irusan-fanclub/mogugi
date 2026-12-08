@@ -36,13 +36,13 @@ type SourceController struct {
 	ctx  context.Context
 	hook captureHook
 
-	mu       sync.Mutex
-	state    SourceState
+	mu    sync.Mutex
+	state SourceState
 	// liveClient is the detected live game client version.
 	liveClient string
-	gen      int
-	paused   bool
-	lastEmit time.Time
+	gen        int
+	paused     bool
+	lastEmit   time.Time
 
 	// ndjson feeder (nil when none runs)
 	feedCancel context.CancelFunc
@@ -252,12 +252,12 @@ func (c *SourceController) watchFinish(gen int, r *packet.GameServerPacketReader
 			idle = 0
 		}
 	}
-	// Register before Finished is visible; only a clean EOF with game
-	// packets counts.
+	// Register before Finished is visible. A file cut short still counts:
+	// what was read is imported, and re-importing it would duplicate.
 	c.mu.Lock()
 	var sum, file string
 	var reg *importRegistry
-	if gen == c.gen && c.state.Mode == "replay" && r.Err() == nil && c.pub.fwdCount.Load() > 0 {
+	if gen == c.gen && c.state.Mode == "replay" && c.pub.fwdCount.Load() > 0 {
 		sum, file, reg = c.importSum, c.importFile, c.importReg
 	}
 	c.mu.Unlock()
@@ -276,11 +276,17 @@ func (c *SourceController) watchFinish(gen int, r *packet.GameServerPacketReader
 		logger.Println("import registry save:", regErr)
 		c.state.Notice = joinNotice(c.state.Notice, "無法記錄匯入狀態，下次重播可能重複匯入。")
 	}
-	if err := r.Err(); err != nil {
-		c.state.Err = fmt.Sprintf("封包檔讀取中斷（檔案可能已損毀或不完整）：%v", err)
-	} else if c.pub.fwdCount.Load() == 0 {
+	readErr := r.Err()
+	switch {
+	case c.pub.fwdCount.Load() == 0 && readErr != nil:
+		c.state.Err = fmt.Sprintf("封包檔讀取中斷（檔案可能已損毀或不完整）：%v", readErr)
+	case c.pub.fwdCount.Load() == 0:
 		c.state.Err = errNoGameContent
-	} else if c.state.Total > 0 {
+	case readErr != nil:
+		// Keep what was read: captures closed mid-write lose only their tail.
+		logger.Printf("replay: read stopped at %d/%d bytes: %v", c.state.Done, c.state.Total, readErr)
+		c.state.Notice = joinNotice(c.state.Notice, truncatedNotice(c.state.Done, c.state.Total))
+	case c.state.Total > 0:
 		c.state.Done = c.state.Total
 	}
 	if c.state.Err != "" {
@@ -288,6 +294,14 @@ func (c *SourceController) watchFinish(gen int, r *packet.GameServerPacketReader
 		return
 	}
 	c.emitLocked()
+}
+
+// truncatedNotice describes a replay whose file ended in a broken block.
+func truncatedNotice(done, total int64) string {
+	if total > 0 && done < total*99/100 {
+		return fmt.Sprintf("封包檔在 %d%% 處讀取中斷，後面的部分已略過。", done*100/total)
+	}
+	return "封包檔結尾不完整，最後一小段已略過。"
 }
 
 const errNoGameContent = "找不到瑪奇的封包或事件，這可能不是瑪奇的封包紀錄。"

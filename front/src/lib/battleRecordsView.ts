@@ -89,5 +89,5 @@ export const musicTitle = (ccId: number) => MUSIC_NAMES[ccId] ?? String(ccId);
 
 export const BATTLE_COL_LABELS: Record<BattleColKey, string> = {
     startedAt: '開始時間', bossName: 'BOSS 名稱', duration: '戰鬥時間', cleared: '通關',
-    player: '角色', dps: '整場DPS', activeDps: '活躍 DPS', partySize: '人數', arcana: '秘法', music: '音樂', client: '遊戲版本',
+    player: '角色', dps: '整場DPS', activeDps: '活躍 DPS', partySize: '人數', arcana: '秘法', music: '音樂', partyChest: '隊伍寶箱', client: '遊戲版本',
 };

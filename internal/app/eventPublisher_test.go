@@ -1017,7 +1017,7 @@ func capturedNoticePacket(t *testing.T, bodyHex string) *packet.GamePacket {
 // shape itself matters; this is for exercising the text-matching branches.
 func noticePacket(t *testing.T, text string) *packet.GamePacket {
 	t.Helper()
-	return noticePacketOfCategory(t, noticeCategoryBuff, text)
+	return noticePacketOfCategory(t, 4, text)
 }
 
 func noticePacketOfCategory(t *testing.T, category uint8, text string) *packet.GamePacket {
@@ -1085,31 +1085,20 @@ func TestCapturedNoticeShape(t *testing.T) {
 	}
 }
 
-// Drives a real captured 戰吼 notice, bytes and all, through the handler. The
-// announcement is private, so the event must be keyed by ownerId, not by the
-// packet's Id.
-func TestHandleNoticeEmitsBardsong(t *testing.T) {
-	p := newEventPublisherForTest(t)
-	p.handleNotice(capturedNoticePacket(t, bodyBardsongStart))
-
-	e := lastEventOfType[*event.EventBardsong](t, p)
-	if e.Performer != "地獄哞菇" || e.Bonuses["最大攻擊力"] != 35 || e.IsEnd {
-		t.Fatalf("got %+v", e)
-	}
-	if e.Song != "向敵軍演奏非常響亮的戰場上的狂吼" {
-		t.Errorf("Song = %q", e.Song)
-	}
-	if e.Id != "999" {
-		t.Errorf("Id = %q, want ownerId 999 (not the packet's Id)", e.Id)
-	}
-}
-
-func TestHandleNoticeEmitsBardsongEnd(t *testing.T) {
-	p := newEventPublisherForTest(t)
-	p.handleNotice(capturedNoticePacket(t, bodyBardsongEnd))
-
-	if e := lastEventOfType[*event.EventBardsong](t, p); !e.IsEnd {
-		t.Fatalf("got %+v, want IsEnd", e)
+// Song notices are no longer parsed; pulses drive the 戰吼 lane instead.
+func TestHandleNoticeNoBardsongEvent(t *testing.T) {
+	for name, bodyHex := range map[string]string{
+		"start": bodyBardsongStart,
+		"end":   bodyBardsongEnd,
+	} {
+		p := newEventPublisherForTest(t)
+		p.handleNotice(capturedNoticePacket(t, bodyHex))
+		if hasEventOfType[*event.EventBardsong](p) {
+			t.Errorf("%s notice produced a bardsong event", name)
+		}
+		if !hasEventOfType[*event.EventGameMessage](p) {
+			t.Errorf("%s notice produced no EventGameMessage", name)
+		}
 	}
 }
 
@@ -1125,7 +1114,7 @@ func TestHandleNoticeIgnoresMusicSkill(t *testing.T) {
 		if hasEventOfType[*event.EventBardsong](p) {
 			t.Errorf("music-skill %s produced a bardsong event", name)
 		}
-		if !hasEventOfType[*event.EventNotice](p) {
+		if !hasEventOfType[*event.EventGameMessage](p) {
 			t.Errorf("music-skill %s produced no notice event", name)
 		}
 	}
@@ -1136,14 +1125,14 @@ func TestHandleNoticeIgnoresMusicSkill(t *testing.T) {
 func TestHandleNoticeIgnoresOtherCategories(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handleNotice(capturedNoticePacket(t, bodyCraftBroadcast))
-	if !hasEventOfType[*event.EventNotice](p) {
-		t.Fatal("a broadcast notice must still publish EventNotice")
+	if !hasEventOfType[*event.EventGameMessage](p) {
+		t.Fatal("a broadcast notice must still publish EventGameMessage")
 	}
 	if hasEventOfType[*event.EventBardsong](p) {
 		t.Fatal("a broadcast notice produced a bardsong event")
 	}
-	if e := lastEventOfType[*event.EventNotice](t, p); e.Category == noticeCategoryBuff {
-		t.Errorf("Category = %d, want the broadcast category", e.Category)
+	if e := lastEventOfType[*event.EventGameMessage](t, p); e.Type == "4" {
+		t.Errorf("Type = %q, want the broadcast category", e.Type)
 	}
 }
 
@@ -1155,14 +1144,13 @@ func TestHandleNoticeIgnoresUnrelated(t *testing.T) {
 	}
 }
 
-// handleNotice's existing EventNotice publish must survive: bardsong
-// detection is additive, not a replacement.
-func TestHandleNoticeStillEmitsNotice(t *testing.T) {
+// handleNotice publishes the notice as an EventGameMessage.
+func TestHandleNoticeEmitsGameMessage(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handleNotice(capturedNoticePacket(t, bodyBardsongStart))
 
-	if !hasEventOfType[*event.EventNotice](p) {
-		t.Fatal("handleNotice no longer publishes EventNotice")
+	if !hasEventOfType[*event.EventGameMessage](p) {
+		t.Fatal("handleNotice no longer publishes EventGameMessage")
 	}
 }
 
@@ -1171,7 +1159,7 @@ func TestHandleNoticeRejectsWrongShape(t *testing.T) {
 		"empty": {},
 		"stringOnly": {packet.NewMessageElemString(
 			"地獄哞菇 向敵軍演奏非常響亮的戰場上的狂吼.\n最大攻擊力增加了 35% .\n")},
-		"categoryOnly": {packet.NewMessageElemByte(noticeCategoryBuff)},
+		"categoryOnly": {packet.NewMessageElemByte(4)},
 	} {
 		p := newEventPublisherForTest(t)
 		p.handleNotice(&packet.GamePacket{
@@ -1442,24 +1430,6 @@ func TestHandleSkillStopClearsAfterPublishing(t *testing.T) {
 	p.Unlock()
 	if n != 1 {
 		t.Fatalf("EventSkillStop count = %d, want 1 (second stop must not re-publish)", n)
-	}
-}
-
-// The category gate, pinned with text that WOULD parse as a bard song. The
-// captured broadcast has no song marker, so it cannot catch the gate going
-// missing — only a marker-bearing non-buff notice can.
-func TestHandleNoticeGatesBardsongOnCategory(t *testing.T) {
-	const broadcastCategory uint8 = 2
-	p := newEventPublisherForTest(t)
-	p.handleNotice(noticePacketOfCategory(t, broadcastCategory,
-		"地獄哞菇 向敵軍演奏非常響亮的戰場上的狂吼.\n最大攻擊力增加了 35% .\n"))
-
-	if hasEventOfType[*event.EventBardsong](p) {
-		t.Error("a song announcement outside the buff category started a lane")
-	}
-	e := lastEventOfType[*event.EventNotice](t, p)
-	if e.Category != broadcastCategory {
-		t.Errorf("Category = %d, want %d", e.Category, broadcastCategory)
 	}
 }
 
@@ -2087,5 +2057,27 @@ func TestClockGenerationStampsShiftsAndEnables(t *testing.T) {
 		if ev, ok := e.(*event.EventCharacterConditionEnable); ok && ev.ClockGen != 2 {
 			t.Fatalf("snapshot enable ClockGen = %d, want 2", ev.ClockGen)
 		}
+	}
+}
+
+// Replaying the same capture again brings back the same boss ids; the new
+// source must publish their down again, or the fight loses its kill time.
+func TestSourceSwitchForgetsDownedBosses(t *testing.T) {
+	p, _ := newBoundaryPublisher(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	p.ctx = ctx
+	p.packetCh = make(chan *packet.GamePacket, 1)
+	p.bossEntities[9] = "布倫塔納斯"
+	p.handleStatUpdate(statUpdatePublicPacket(9, -1, 1967880064))
+
+	p.switchReader(nil, "replay", true)
+	p.Lock()
+	p.pendingEvents = p.pendingEvents[:0]
+	p.Unlock()
+	p.bossEntities[9] = "布倫塔納斯" // appears again in the new source
+	p.handleStatUpdate(statUpdatePublicPacket(9, -1, 1967880064))
+	if !hasEventOfType[*event.EventEntityDown](p) {
+		t.Fatal("boss down not published after a source switch")
 	}
 }

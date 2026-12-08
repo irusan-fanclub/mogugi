@@ -19,8 +19,13 @@ export interface EventSink {
     /** A new battle segment started at `at` (unix seconds). */
     battleBoundary(at: number, present?: string[]): void;
     /** Whether the local player is inside a dungeon. */
-    zone(inDungeon: boolean): void;
+    zone(inDungeon: boolean, at: number): void;
     battle(e: p.eventBase): void;
+    /** One game message (chat, announcement, system line). */
+    gameMessage(e: p.eventGameMessage): void;
+    /** Chest events (43/44); they also continue on to `battle`. */
+    chestOpened(e: p.eventChestOpened): void;
+    partyChest(e: p.eventPartyChest): void;
 }
 
 /** Routes one WS batch; negative ids without a handler are ignored. */
@@ -48,8 +53,17 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 sink.battleBoundary(event.At, (event as p.eventBattleBoundary).Present);
                 continue;
             case p.eventIdZone:
-                sink.zone((event as p.eventZone).InDungeon);
+                sink.zone((event as p.eventZone).InDungeon, event.At);
                 continue;
+            case p.eventIdGameMessage:
+                sink.gameMessage(event as p.eventGameMessage);
+                continue;
+            case p.eventIdChestOpened:
+                sink.chestOpened(event as p.eventChestOpened);
+                break;
+            case p.eventIdPartyChest:
+                sink.partyChest(event as p.eventPartyChest);
+                break;
             case p.eventIdOwnerEquipment:
                 sink.ownerEquipment((event as p.eventOwnerEquipment).Items);
                 continue;

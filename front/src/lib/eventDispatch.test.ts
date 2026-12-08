@@ -6,7 +6,8 @@ function sink() {
     return {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
         ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
-        historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(),
+        historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
+        chestOpened: vi.fn(), partyChest: vi.fn(),
     } satisfies EventSink;
 }
 
@@ -14,7 +15,7 @@ describe('dispatchEvents', () => {
     it('routes zone events to the zone handler', () => {
         const s = sink();
         dispatchEvents([{ EventId: protocols.eventIdZone, At: 1, Id: '0', InDungeon: true } as protocols.eventZone], s);
-        expect(s.zone).toHaveBeenCalledWith(true);
+        expect(s.zone).toHaveBeenCalledWith(true, 1);
         expect(s.battle).not.toHaveBeenCalled();
     });
 
@@ -92,5 +93,22 @@ describe('dispatchEvents history markers', () => {
         expect(s.historyEvicted).toHaveBeenCalledWith(123, ['1']);
         expect(s.battleBoundary).toHaveBeenCalledWith(456, ['2']);
         expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('routes game messages to gameMessage and never to battle', () => {
+        const s = sink();
+        const e = { EventId: protocols.eventIdGameMessage, At: 1, Id: '1', Message: 'hi' } as protocols.eventBase;
+        dispatchEvents([e], s);
+        expect(s.gameMessage).toHaveBeenCalledWith(e);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+    it('routes chest events to the store hooks and on to battle', () => {
+        const s = sink();
+        const c = { EventId: 43, Id: 'a', At: 1, Items: [] } as unknown as protocols.eventBase;
+        const pc = { EventId: 44, Id: 'a', At: 1, Members: [], Items: [], Done: false } as unknown as protocols.eventBase;
+        dispatchEvents([c, pc], s);
+        expect(s.chestOpened).toHaveBeenCalledWith(c);
+        expect(s.partyChest).toHaveBeenCalledWith(pc);
+        expect(s.battle).toHaveBeenCalledTimes(2);
     });
 });

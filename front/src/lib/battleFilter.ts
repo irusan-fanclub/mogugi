@@ -6,6 +6,12 @@ export type BattlePlayer = {
     ActiveDps?: number;
 }
 
+export type RewardItem = { ItemClass: number; Count: number };
+export type FightRewards = {
+    PartyChest?: { Members: string[]; Items: (RewardItem & { Winner: string })[] };
+    Chests?: { Owner: string; OwnerName: string; Items: RewardItem[] }[];
+}
+
 export type BattleFight = {
     stage: string; bossRace: number; bossName: string; bossMaxLife?: number;
     fightStartAt: number; fightEndAt: number; durationSec: number;
@@ -15,6 +21,8 @@ export type BattleFight = {
     // fight window; both absent when no music buff was active.
     musicCcId?: number; musicPct?: number;
     players: BattlePlayer[];
+    // Absent on records from before chest logging.
+    rewards?: FightRewards;
 }
 
 export type BattleRecord = {
@@ -38,6 +46,7 @@ export type BattleRow = {
     musicCcId?: number; musicPct?: number;
     fightStartAt?: number;
     players?: BattlePlayer[];
+    rewards?: FightRewards;
 }
 
 // flattenBattles expands records into fight rows, keeping records order
@@ -60,7 +69,7 @@ export function flattenBattles(records: BattleRecord[]): BattleRow[] {
                     partySize: f.partySize, ownerDps: f.ownerDps, ownerActiveDps: f.ownerActiveDps,
                     ownerArcana: f.ownerArcana, fightStartAt: f.fightStartAt,
                     musicCcId: f.musicCcId, musicPct: f.musicPct,
-                    players: f.players,
+                    players: f.players, rewards: f.rewards,
                 });
             }
         } else {
@@ -282,11 +291,11 @@ export function toLocalRFC3339(v: string | null): string | undefined {
 // Battle-records table column keys, in their default display order.
 export type BattleColKey =
     | 'startedAt' | 'bossName' | 'duration' | 'cleared' | 'player'
-    | 'dps' | 'activeDps' | 'partySize' | 'arcana' | 'music' | 'client';
+    | 'dps' | 'activeDps' | 'partySize' | 'arcana' | 'music' | 'partyChest' | 'client';
 
 export const DEFAULT_BATTLE_COLS: BattleColKey[] = [
     'startedAt', 'bossName', 'duration', 'cleared', 'player',
-    'dps', 'activeDps', 'partySize', 'arcana', 'music', 'client',
+    'dps', 'activeDps', 'partySize', 'arcana', 'music', 'partyChest', 'client',
 ];
 
 export type BattleColState = { key: BattleColKey; visible: boolean };

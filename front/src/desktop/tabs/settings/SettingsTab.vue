@@ -11,6 +11,7 @@ import { humanReadableBytes } from '@/lib/battleFilter';
 import { emitDesktop } from '@/lib/desktopBridge';
 import DAlert from '../../ui/DAlert.vue';
 import DButton from '../../ui/DButton.vue';
+import DDialog from '../../ui/DDialog.vue';
 import DIconButton from '../../ui/DIconButton.vue';
 import DSegmented from '../../ui/DSegmented.vue';
 import DSwitch from '../../ui/DSwitch.vue';
@@ -157,7 +158,7 @@ const openCfg = () => run(openConfigFile, '開啟失敗');
 const revealCfg = () => run(revealConfigFile, '開啟失敗');
 const openLogs = () => run(openLogsDir, '開啟失敗');
 
-const usage = ref<LogUsage>({ logBytes: 0, pcapBytes: 0 });
+const usage = ref<LogUsage>({ logBytes: 0, pcapBytes: 0, chatBytes: 0 });
 async function refreshUsage() {
     try { usage.value = await getLogUsage(); } catch (e) { guard(e); }
 }
@@ -173,6 +174,15 @@ async function clearKind(kind: LogKind) {
     }
     clearTimeout(armTimer);
     armed.value = null;
+    await doClear(kind);
+}
+// Chat logs are personal, so they ask in a dialog instead of the two-click arm.
+const chatConfirm = ref(false);
+async function confirmChatClear() {
+    chatConfirm.value = false;
+    await doClear('chat');
+}
+async function doClear(kind: LogKind) {
     try {
         const r = await clearLogs(kind);
         toast.show(r.failed.length ? `已清除 ${humanReadableBytes(r.freedBytes)}，${r.failed.length} 個檔案清除失敗` : `已清除 ${humanReadableBytes(r.freedBytes)}`);
@@ -315,6 +325,18 @@ function urlMenu(e: MouseEvent) {
         <span class="usage-val" data-pcap-usage>{{ humanReadableBytes(usage.pcapBytes) }}</span>
         <DButton data-clear-pcap @click="clearKind('pcap')">{{ armed === 'pcap' ? '確認清除' : '清除原始紀錄' }}</DButton>
       </div>
+      <div class="row usage">
+        <span class="usage-label">對話紀錄使用空間</span>
+        <span class="usage-val" data-chat-usage>{{ humanReadableBytes(usage.chatBytes) }}</span>
+        <DButton data-clear-chat @click="chatConfirm = true">清除對話紀錄</DButton>
+      </div>
+      <DDialog v-model="chatConfirm" title="清除對話紀錄">
+        <p class="confirm-text">對話紀錄是你的聊天與公告紀錄，清除後無法復原。</p>
+        <template #actions>
+          <DButton data-chat-cancel @click="chatConfirm = false">取消</DButton>
+          <DButton variant="primary" data-chat-confirm @click="confirmChatClear">清除</DButton>
+        </template>
+      </DDialog>
     </section>
 
     <section v-if="file">
@@ -340,6 +362,7 @@ h2 { margin: 0 0 var(--space-3); font-size: var(--fs-lg); }
 .cfg-row { display: flex; align-items: center; gap: var(--space-2); }
 .cfg-text { flex: 1; min-width: 0; }
 .lan-row { margin-top: var(--space-2); }
+.confirm-text { margin: 0; }
 .usage { margin-top: var(--space-3); }
 .usage-label { min-width: 140px; font-size: var(--fs-md); }
 .usage-val { min-width: 90px; font-family: var(--font-num); font-size: var(--fs-md); }

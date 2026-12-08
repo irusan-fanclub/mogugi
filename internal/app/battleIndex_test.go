@@ -293,3 +293,32 @@ func TestBattleDeleteRemovesFileAndNote(t *testing.T) {
 		t.Fatalf("GET must 405, got %d", rr.Code)
 	}
 }
+
+func TestBattleRecordProjectsRewards(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "dungeon_x_a_20260819_090000.ndjson",
+		`{"Kind":"meta","Code":"x","Tier":"MRD_1S","Player":"p","StartedAtLocal":"2026-08-19T09:00:00+08:00"}`+"\n"+
+			`{"Kind":"summary","SummaryVersion":8,"Fights":[{"Stage":"MRD_1S","Players":[],"Rewards":{`+
+			`"PartyChest":{"Members":["1"],"Items":[{"ItemClass":5,"Count":2,"Winner":"1"}]},`+
+			`"Chests":[{"Owner":"1","OwnerName":"p","Items":[{"ItemClass":7,"Count":3}]}]}}]}`+"\n")
+	got, _ := scanBattleRecords(dir)
+	r := got[0].Fights[0].Rewards
+	if r == nil || r.PartyChest.Items[0].Winner != "1" || r.Chests[0].OwnerName != "p" || r.Chests[0].Items[0].Count != 3 {
+		t.Fatalf("rewards = %+v", r)
+	}
+	b, _ := json.Marshal(got[0].Fights[0])
+	if !strings.Contains(string(b), `"rewards":{"PartyChest"`) {
+		t.Fatalf("json = %s", b)
+	}
+}
+
+func TestBattleRecordOldSummaryNoRewards(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, dir, "dungeon_x_a_20260819_090000.ndjson",
+		`{"Kind":"meta","Code":"x","Tier":"MRD_1S","Player":"p","StartedAtLocal":"2026-08-19T09:00:00+08:00"}`+"\n"+
+			`{"Kind":"summary","SummaryVersion":8,"Fights":[{"Stage":"MRD_1S","Players":[]}]}`+"\n")
+	got, _ := scanBattleRecords(dir)
+	if len(got) != 1 || len(got[0].Fights) != 1 || got[0].Fights[0].Rewards != nil {
+		t.Fatalf("got %+v", got)
+	}
+}

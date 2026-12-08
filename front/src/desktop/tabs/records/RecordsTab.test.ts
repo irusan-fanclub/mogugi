@@ -8,6 +8,8 @@ import { useContextMenu } from '../../ui/useContextMenu';
 import { LICENSE_GUARD_KEY, SESSION_KEY, TAB_SWITCH_KEY } from '../../session';
 import { LicenseRequiredError } from '@/lib/configApi';
 import type { BattleRecord } from '@/lib/battleFilter';
+import { recordsItemFilter } from '@/lib/recordsItemFilter';
+import { itemNameMap } from '@/store';
 
 const rec = (file: string, player: string, boss: string, t: number): BattleRecord => ({
     file, code: 'brileith', tier: '', player, startedAtLocal: '2026-10-21T10:00:00+08:00', sizeBytes: 1,
@@ -222,5 +224,23 @@ describe('RecordsTab', () => {
         await flushPromises();
         expect(bodyRows()).toHaveLength(1);
         expect(document.querySelector('[data-page]')).toBeNull();
+    });
+
+    it('recordsItemFilter keeps matching rows and the chip clears it', async () => {
+        itemNameMap.value = { 100: '證明' };
+        const withR = DATA.map((r, i) => i === 1 ? ({
+            ...r, fights: [{ ...r.fights![0], rewards: { PartyChest: { Members: [], Items: [{ ItemClass: 100, Count: 1, Winner: '' }] } } }],
+        }) : r) as BattleRecord[];
+        fetchMock.mockImplementation(async () => new Response(JSON.stringify({ battles: withR })));
+        recordsItemFilter.value = 100;
+        mountTab();
+        await flushPromises();
+        expect(bodyRows()).toHaveLength(1);
+        const chip = document.querySelector<HTMLElement>('[data-item-chip]')!;
+        expect(chip.textContent).toContain('只看開到 證明 的場次');
+        chip.click();
+        await flushPromises();
+        expect(recordsItemFilter.value).toBeNull();
+        expect(bodyRows()).toHaveLength(3);
     });
 });

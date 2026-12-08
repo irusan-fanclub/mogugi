@@ -1035,3 +1035,127 @@ func TestDungeonLogThrottleLeavesOtherEvents(t *testing.T) {
 		t.Fatalf("damage lines = %d, want 20", dmg)
 	}
 }
+
+// rewardsAccum builds two fights ending at 100 (MRD_1S) and 200 (MRD_2S).
+func rewardsAccum() *runAccum {
+	acc := newRunAccum("MRD_1S")
+	acc.observe(mkAppear("100", 10001, "p", "", 1))
+	acc.observe(mkAppear("900", 7601, "b1", "", 1))
+	acc.observe(mkAppear("901", 7602, "b2", "", 1))
+	acc.observe(mkDamage("100", "900", 1, 10, 50))
+	acc.observe(mkDamage("100", "900", 1, 10, 100))
+	acc.observe(mkDamage("100", "901", 1, 10, 150))
+	acc.observe(mkDamage("100", "901", 1, 10, 200))
+	return acc
+}
+
+func mkChest(owner string, at int64, cls uint32) *event.EventChestOpened {
+	return &event.EventChestOpened{
+		EventBase: event.EventBase{EventId: event.EventIdChestOpened, At: at, Id: owner},
+		Items:     []event.ChestItem{{ItemClass: cls, Count: 1}},
+	}
+}
+
+func mkParty(at int64, done bool, winners ...string) *event.EventPartyChest {
+	items := make([]event.PartyChestItem, len(winners))
+	for i, w := range winners {
+		items[i] = event.PartyChestItem{ItemClass: uint32(500 + i), Count: 1, Winner: w}
+	}
+	return &event.EventPartyChest{
+		EventBase: event.EventBase{EventId: event.EventIdPartyChest, At: at, Id: "100"},
+		Members:   []string{"100"}, Items: items, Done: done,
+	}
+}
+
+func TestSummaryRewardsGoToLastDownedFight(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkChest("100", 150, 11))
+	acc.observe(mkChest("100", 210, 22))
+	acc.observe(mkParty(210, false, "", ""))
+	acc.observe(mkParty(211, false, "a", ""))
+	acc.observe(mkParty(212, true, "a", "b"))
+	fs := acc.buildSummary().Fights
+	if len(fs) != 2 {
+		t.Fatalf("fights = %d", len(fs))
+	}
+	r1, r2 := fs[0].Rewards, fs[1].Rewards
+	if r1 == nil || len(r1.Chests) != 1 || r1.Chests[0].Items[0].ItemClass != 11 || r1.PartyChest != nil {
+		t.Fatalf("fight1 rewards = %+v", r1)
+	}
+	if r1.Chests[0].OwnerName != "p" || r1.Chests[0].Owner != "100" {
+		t.Fatalf("owner = %+v", r1.Chests[0])
+	}
+	if r2 == nil || len(r2.Chests) != 1 || r2.Chests[0].Items[0].ItemClass != 22 {
+		t.Fatalf("fight2 rewards = %+v", r2)
+	}
+	pc := r2.PartyChest
+	if pc == nil || len(pc.Items) != 2 || pc.Items[0].Winner != "a" || pc.Items[1].Winner != "b" {
+		t.Fatalf("party chest = %+v", pc)
+	}
+}
+
+func TestSummaryPartyChestsSplitByEmptyRestart(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkParty(110, false, "", ""))
+	acc.observe(mkParty(111, true, "a", "b"))
+	acc.observe(mkParty(120, false, "", ""))
+	// Two chests on fight 1; the one with the most winners is kept.
+	pc := acc.buildSummary().Fights[0].Rewards.PartyChest
+	if pc == nil || pc.Items[0].Winner != "a" || pc.Items[1].Winner != "b" {
+		t.Fatalf("party chest = %+v", pc)
+	}
+}
+
+func TestSummaryPartyChestDifferentContentsIsNewChest(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkParty(110, false, "", ""))
+	acc.observe(mkParty(120, false, "", "", ""))
+	if n := len(acc.parties); n != 2 {
+		t.Fatalf("parties = %d, want 2", n)
+	}
+	acc.observe(mkParty(121, false, "a", "", ""))
+	if n := len(acc.parties); n != 2 {
+		t.Fatalf("same chest must update in place, parties = %d", n)
+	}
+}
+
+func TestSummaryPartyChestTieKeepsLatest(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkParty(110, false, ""))
+	acc.observe(mkParty(120, false, "", ""))
+	pc := acc.buildSummary().Fights[0].Rewards.PartyChest
+	if len(pc.Items) != 2 {
+		t.Fatalf("party chest = %+v", pc)
+	}
+}
+
+func TestSummaryRewardAtFightEndBelongsToThatFight(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkChest("100", 100, 11))
+	fs := acc.buildSummary().Fights
+	if fs[0].Rewards == nil || len(fs[0].Rewards.Chests) != 1 || fs[1].Rewards != nil {
+		t.Fatalf("rewards = %+v / %+v", fs[0].Rewards, fs[1].Rewards)
+	}
+}
+
+func TestSummaryRewardsDroppedBeforeAnyFight(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkChest("100", 99, 11))
+	acc.observe(mkParty(50, false, ""))
+	for _, f := range acc.buildSummary().Fights {
+		if f.Rewards != nil {
+			t.Fatalf("rewards = %+v", f.Rewards)
+		}
+	}
+}
+
+func TestBackfillDecodesChestEvents(t *testing.T) {
+	c := decodeDungeonEvent([]byte(`{"EventId":43,"At":5,"Id":"1","Items":[{"ItemClass":9,"Count":2}]}`))
+	if v, ok := c.(*event.EventChestOpened); !ok || v.Items[0].ItemClass != 9 {
+		t.Fatalf("chest = %#v", c)
+	}
+	p := decodeDungeonEvent([]byte(`{"EventId":44,"At":5,"Id":"1","Members":["1"],"Items":[],"Done":true}`))
+	if v, ok := p.(*event.EventPartyChest); !ok || !v.Done {
+		t.Fatalf("party = %#v", p)
+	}
+}

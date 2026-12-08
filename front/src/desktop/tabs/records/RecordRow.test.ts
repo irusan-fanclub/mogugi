@@ -42,3 +42,37 @@ describe('RecordRow client cell', () => {
         expect(mount(RecordRow, { props: { row: row(), col: 'client' } }).text()).toBe('-');
     });
 });
+
+describe('RecordRow partyChest cell', () => {
+    it('renders icons for party chest items, or a dash', () => {
+        const rewards = { PartyChest: { Members: [], Items: [{ ItemClass: 100, Count: 3, Winner: '' }, { ItemClass: 101, Count: 1, Winner: '' }] } };
+        const w = mount(RecordRow, { props: { row: row({ rewards }), col: 'partyChest' } });
+        expect(w.findAll('.item-icon')).toHaveLength(2);
+        const none = mount(RecordRow, { props: { row: row(), col: 'partyChest' } });
+        expect(none.text()).toBe('—');
+        expect(none.findAll('.item-icon')).toHaveLength(0);
+    });
+});
+
+describe('RecordDetail rewards', () => {
+    const players = [
+        { EntityId: '1', Name: 'a', Arcana: 0, Damage: 100, Dps: 20 },
+        { EntityId: '2', Name: 'b', Arcana: 0, Damage: 50, Dps: 10 },
+    ];
+    it('marks a player with no chest as 沒看到開箱', () => {
+        const rewards = {
+            PartyChest: { Members: ['1', '2'], Items: [{ ItemClass: 100, Count: 1, Winner: 'a' }] },
+            Chests: [{ Owner: '1', OwnerName: 'a', Items: [{ ItemClass: 101, Count: 1 }] }],
+        };
+        const w = mount(RecordDetail, { props: { row: row({ players, partySize: 2, rewards }) } });
+        const t = w.text();
+        expect(t).toContain('隊伍寶箱');
+        expect(t).toContain('個人寶箱 · 1 / 2 人開了');
+        expect(t.match(/沒看到開箱/g)).toHaveLength(1);
+        expect(t).not.toContain('沒有獎勵紀錄');
+    });
+    it('says 沒有獎勵紀錄 for an old record', () => {
+        const w = mount(RecordDetail, { props: { row: row({ players }) } });
+        expect(w.text()).toContain('沒有獎勵紀錄');
+    });
+});

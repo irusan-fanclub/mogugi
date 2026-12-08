@@ -24,6 +24,7 @@ const ENTRIES: Entry[] = [
     { key: 'itemsColumns', section: 'ui', name: 'itemsColumns', json: true },
     { key: 'equipmentAutoFetch', section: 'ui', name: 'equipmentAutoFetch', json: true },
     { key: 'importBattles', section: 'ui', name: 'importBattles', json: true },
+    { key: 'chatKindVisibility', section: 'ui', name: 'chatKinds', json: true },
 ];
 const byKey = new Map(ENTRIES.map(e => [e.key, e]));
 

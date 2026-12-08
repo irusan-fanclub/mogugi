@@ -28,6 +28,7 @@ type BattleFight struct {
 	MusicCcId      uint32         `json:"musicCcId,omitempty"`
 	MusicPct       float64        `json:"musicPct,omitempty"`
 	Players        []battlePlayer `json:"players"`
+	Rewards        *fightRewards  `json:"rewards,omitempty"`
 }
 
 // BattleRecord summarizes one recorded dungeon run for the battle index.
@@ -156,6 +157,7 @@ func readBattleRecord(dir string, entry os.DirEntry) (BattleRecord, bool) {
 				Cleared:      ft.Cleared,
 				PartySize:    ft.PartySize,
 				Players:      ft.Players,
+				Rewards:      ft.Rewards,
 			}
 			for _, p := range ft.Players {
 				if p.Name == meta.Player {

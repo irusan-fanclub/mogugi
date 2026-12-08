@@ -3,11 +3,13 @@ import { computed } from 'vue';
 import { formatStartedAt, shortStartedAt, splitOwnerArcana, type BattleRow, type PersonalStat } from '@/lib/battleFilter';
 import { arcanaIconUrl, arcanaTitle } from '@/lib/arcana';
 import { formatDuration, formatUnixLocal, humanReadableNumber } from '@/lib/util';
+import ItemIcon from '../../ui/ItemIcon.vue';
 import { musicIconUrl, musicTitle } from '@/lib/battleRecordsView';
 
 // One table cell's content for a battle-record row, chosen by column key.
 const props = defineProps<{ row: BattleRow; col: string; stat?: PersonalStat }>();
 
+const CHECK = 2004;
 const split = computed(() => splitOwnerArcana(props.row.players ?? [], props.row.player));
 const isBest = computed(() => !!props.row.ownerDps && props.stat?.bestFile === props.row.key);
 const dpsTitle = computed(() => {
@@ -56,6 +58,15 @@ const shortTime = computed(() => shortStartedAt(time.value, new Date().getFullYe
     <template v-else>-</template>
   </span>
   <span v-else-if="col === 'client'">{{ row.client || '-' }}</span>
+  <span v-else-if="col === 'partyChest'" class="nowrap chest">
+    <template v-if="row.rewards?.PartyChest?.Items.length">
+      <ItemIcon
+        v-for="(it, i) in row.rewards.PartyChest.Items" :key="i"
+        :item-class="it.ItemClass" :count="it.ItemClass === CHECK ? undefined : it.Count"
+      />
+    </template>
+    <span v-else class="dim">—</span>
+  </span>
   <span v-else-if="col === 'music'" class="nowrap">
     <template v-if="row.musicCcId && row.musicPct">
       <img width="18" height="18" :src="musicIconUrl(row.musicCcId)" :title="musicTitle(row.musicCcId)">{{ row.musicPct.toFixed(1) }}%
@@ -65,6 +76,8 @@ const shortTime = computed(() => shortStartedAt(time.value, new Date().getFullYe
 
 <style scoped>
 .nowrap { white-space: nowrap; }
+.chest { display: inline-flex; align-items: center; gap: 8px; }
+.dim { color: var(--c-text-dim); }
 /* One line per row: long names end in … and show in full on hover. */
 .clip { display: inline-block; vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .boss { max-width: 9em; }
