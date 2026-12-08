@@ -236,13 +236,10 @@ watch(replaying, async r => {
 
 const hitDate = (h: ChatHit) => mmdd(h.date);
 const hitRow = (h: ChatHit): ChatRow => ({ e: h.event, kind: classify(h.event), alsoKinds: [], index: h.index });
-const countText = computed(() => crossSearch.value
-    ? `搜尋結果 ${hits.value.length} 則`
-    : `顯示 ${shown.value.length} / ${allRows.value.length} 則`);
 const liveText = computed(() => {
     if (replaying.value) return '重播中';
     if (curDate.value !== today.value) return '過去的紀錄';
-    return follow.value ? '● 即時跟上' : '⏸ 已暫停跟上（往上捲中）';
+    return follow.value ? '● 即時' : '⏸ 已暫停（往上捲中）';
 });
 </script>
 
@@ -305,7 +302,7 @@ const liveText = computed(() => {
         </template>
       </div>
 
-      <div class="foot"><span>{{ countText }}</span><span>已記錄全部種類；隱藏的種類只是不顯示</span></div>
+      <div class="foot"><span>已記錄全部種類；隱藏的種類只是不顯示</span></div>
     </div>
 
     <ChatKindSettings v-model="settingsOpen" :visibility="visibility" :kind-counts="kindCounts" @toggle="toggleKind" @reset="setVisibility({})" />

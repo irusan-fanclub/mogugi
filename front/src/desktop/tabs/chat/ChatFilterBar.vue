@@ -42,7 +42,7 @@ const pickKind = (id: string) => emit('update:sub', props.sub === id ? '' : id);
         v-for="g in CHAT_GROUPS" :key="g.id" class="chip"
         :class="{ on: group === g.id, hid: allHidden(g.id) }" :data-group="g.id" @click="pickGroup(g.id)"
       >
-        {{ g.label }}<b>{{ allHidden(g.id) ? '隱藏中' : groupCount(g.id) }}</b>
+        {{ g.label }}<b>{{ groupCount(g.id) }}</b>
       </span>
     </div>
     <div v-if="group !== 'all'" class="kinds">
