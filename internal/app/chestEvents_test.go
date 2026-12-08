@@ -299,11 +299,25 @@ func TestChestFixtures(t *testing.T) {
 	for _, c := range chests {
 		wantItems(t, c.Items, event.ChestItem{ItemClass: 5300296, Count: 1}, event.ChestItem{ItemClass: 5100439, Count: 1}, event.ChestItem{ItemClass: 2004, Count: 1})
 	}
-	byHour := map[string]int{}
+	// Local open times: 15:58-15:59 x4, 16:18-16:19 x3, 16:35-16:36 x3.
+	buckets := map[string]int{}
 	for _, c := range chests {
-		byHour[time.Unix(c.At, 0).Format("15:04")[:4]]++
+		tm := time.Unix(c.At, 0)
+		min := tm.Hour()*60 + tm.Minute()
+		switch {
+		case min >= 15*60+58 && min <= 15*60+59:
+			buckets["15:58"]++
+		case min >= 16*60+18 && min <= 16*60+19:
+			buckets["16:18"]++
+		case min >= 16*60+35 && min <= 16*60+36:
+			buckets["16:35"]++
+		default:
+			buckets["other"]++
+		}
 	}
-	t.Logf("chest minute buckets: %v", byHour)
+	if buckets["15:58"] != 4 || buckets["16:18"] != 3 || buckets["16:35"] != 3 || buckets["other"] != 0 {
+		t.Fatalf("chest buckets = %v, want 15:58=4 16:18=3 16:35=3", buckets)
+	}
 	t.Logf("party chest runs: %d", len(order))
 	var winners []string
 	for i := 1; i <= len(order); i++ {

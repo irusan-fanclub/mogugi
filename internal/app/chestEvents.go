@@ -134,12 +134,13 @@ func (t *eventPublisher) handleItemAppear(p *packet.GamePacket) {
 	c.items = append(c.items, event.ChestItem{ItemClass: cls, Count: count})
 }
 
-func (t *eventPublisher) publishParty(p *packet.GamePacket, s *event.EventPartyChest) {
+// partySnapshot copies the state for publishing; the caller holds chest.mu.
+func partySnapshot(at time.Time, s *event.EventPartyChest) *event.EventPartyChest {
 	cp := *s
 	cp.Members = append([]string(nil), s.Members...)
 	cp.Items = append([]event.PartyChestItem(nil), s.Items...)
-	cp.At = p.At.Unix()
-	t.publish(&cp)
+	cp.At = at.Unix()
+	return &cp
 }
 
 // handlePartyLootStart handles 0xAFEF; a new one replaces the previous state.
@@ -181,8 +182,9 @@ func (t *eventPublisher) handlePartyLootStart(p *packet.GamePacket) {
 	}
 	t.chest.mu.Lock()
 	t.chest.party = st
+	cp := partySnapshot(p.At, st)
 	t.chest.mu.Unlock()
-	t.publishParty(p, st)
+	t.publish(cp)
 }
 
 // parseItemClass reads the digits after "id:" in "id:5100310[ attrs]".
@@ -222,8 +224,9 @@ func (t *eventPublisher) handlePartyLootResult(p *packet.GamePacket) {
 	if all {
 		st.Done = true
 	}
+	cp := partySnapshot(p.At, st)
 	t.chest.mu.Unlock()
-	t.publishParty(p, st)
+	t.publish(cp)
 }
 
 // endPartyChest closes the party chest when its owner warps away, so late
@@ -245,6 +248,7 @@ func (t *eventPublisher) handlePartyLootOwn(p *packet.GamePacket) {
 		return
 	}
 	st.Done = true
+	cp := partySnapshot(p.At, st)
 	t.chest.mu.Unlock()
-	t.publishParty(p, st)
+	t.publish(cp)
 }
