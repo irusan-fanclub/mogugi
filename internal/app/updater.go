@@ -28,6 +28,9 @@ var ReleaseBuild = ""
 // ApplyHook is set by the desktop shell. When nil, Start stops at "ready".
 var ApplyHook func(plan update.Plan, stagingDir string) error
 
+// UpdateWorkDirName is the scratch dir next to the exe; only it is ever cleaned.
+const UpdateWorkDirName = ".mogugi-update"
+
 const (
 	defaultFeedURL = "https://cdn.elden-mogu.com/mogugi/update.json"
 	feedReadLimit  = 64<<10 + 1
@@ -348,7 +351,7 @@ func (u *Updater) run(ctx context.Context) {
 	plan := u.plan
 	u.mu.Unlock()
 
-	staging := filepath.Join(u.exeDir, "update", "staging")
+	staging := filepath.Join(u.exeDir, UpdateWorkDirName, "staging")
 	os.RemoveAll(staging)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		logger.Println("update staging:", err)

@@ -103,7 +103,7 @@ func TestUpdaterDownloadVerifies(t *testing.T) {
 	if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
 		t.Fatalf("status = %+v", st)
 	}
-	left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+	left, _ := filepath.Glob(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "*"))
 	if len(left) != 0 {
 		t.Fatalf("staged files remain: %v", left)
 	}
@@ -121,7 +121,7 @@ func TestUpdaterStartWithoutHookStopsReady(t *testing.T) {
 	if st.State != UpdateReady || st.Error != "更新失敗：此模式不支援自動更新" || st.Progress.Done != int64(len(body)) {
 		t.Fatalf("status = %+v", st)
 	}
-	if _, err := os.Stat(filepath.Join(fx.exeDir, "update", "staging", "mogugi_9.9.9.exe")); err != nil {
+	if _, err := os.Stat(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "mogugi_9.9.9.exe")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,7 +136,7 @@ func TestUpdaterApplyHookError(t *testing.T) {
 	u := fx.updater()
 	u.Check(context.Background())
 	st := u.Start(context.Background())
-	if st.State != UpdateError || !strings.HasPrefix(st.Error, "更新失敗：") || gotDir != filepath.Join(fx.exeDir, "update", "staging") {
+	if st.State != UpdateError || !strings.HasPrefix(st.Error, "更新失敗：") || gotDir != filepath.Join(fx.exeDir, ".mogugi-update", "staging") {
 		t.Fatalf("status = %+v dir=%s", st, gotDir)
 	}
 }
@@ -266,7 +266,7 @@ func TestUpdaterWrongLengthDownloadFails(t *testing.T) {
 		if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
 			t.Fatalf("%s: %+v", name, st)
 		}
-		left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+		left, _ := filepath.Glob(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "*"))
 		if len(left) != 0 {
 			t.Fatalf("%s: staged files remain: %v", name, left)
 		}

@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/irusan-fanclub/mogugi/internal/app"
 	"github.com/irusan-fanclub/mogugi/lib/update"
 	"golang.org/x/sys/windows"
 )
@@ -272,7 +273,7 @@ func applyAndRelaunch(exePath, stagingDir, gameDataDir string, plan update.Plan,
 	return nil
 }
 
-// CleanupAfterUpdate removes exe.old, gamedata/*.old and the update dir
+// CleanupAfterUpdate removes exe.old, gamedata/*.old and the scratch dir
 // left by a previous update.
 func CleanupAfterUpdate(exePath, gameDataDir string) {
 	olds, _ := filepath.Glob(filepath.Join(gameDataDir, "*.old"))
@@ -284,7 +285,7 @@ func CleanupAfterUpdate(exePath, gameDataDir string) {
 	if err := os.Remove(exePath + ".old"); err != nil && !os.IsNotExist(err) {
 		logger.Printf("update cleanup: %v", err)
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(exePath), "update")); err != nil {
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(exePath), app.UpdateWorkDirName)); err != nil {
 		logger.Printf("update cleanup: %v", err)
 	}
 }

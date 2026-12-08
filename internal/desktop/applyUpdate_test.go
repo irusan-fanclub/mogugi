@@ -42,7 +42,7 @@ func readFile(t *testing.T, p string) string {
 // newSwapFixture stages a new exe and a new icons.sqlite; mabi_tw.sqlite is unchanged.
 func newSwapFixture(t *testing.T, withApp bool) swapFixture {
 	dir := t.TempDir()
-	f := swapFixture{exe: filepath.Join(dir, "mogugi.exe"), staging: filepath.Join(dir, "update", "staging"), gd: filepath.Join(dir, "gamedata")}
+	f := swapFixture{exe: filepath.Join(dir, "mogugi.exe"), staging: filepath.Join(dir, ".mogugi-update", "staging"), gd: filepath.Join(dir, "gamedata")}
 	for _, d := range []string{f.staging, f.gd} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -291,8 +291,8 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	exe := filepath.Join(dir, "mogugi.exe")
 	writeFile(t, exe, "exe")
 	writeFile(t, exe+".old", "old")
-	os.MkdirAll(filepath.Join(dir, "update", "staging"), 0o755)
-	writeFile(t, filepath.Join(dir, "update", "staging", "a"), "a")
+	os.MkdirAll(filepath.Join(dir, ".mogugi-update", "staging"), 0o755)
+	writeFile(t, filepath.Join(dir, ".mogugi-update", "staging", "a"), "a")
 	gd := filepath.Join(dir, "gamedata")
 	os.MkdirAll(gd, 0o755)
 	writeFile(t, filepath.Join(gd, "icons.sqlite"), "i")
