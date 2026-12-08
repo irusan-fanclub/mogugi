@@ -228,13 +228,22 @@ func TestUpdaterLoopChecksWhenOn(t *testing.T) {
 	}
 }
 
-func TestUpdaterOversizedFeedIsNoUpdate(t *testing.T) {
+func TestUpdaterFeedSizeCap(t *testing.T) {
 	body := []byte("exe-bytes")
 	fx := newUpdFixture(t, body, body, nil)
-	fx.feed = []byte(strings.Repeat(" ", 64<<10+1))
+	valid := fx.feed
 	u := fx.updater()
+	if st := u.check(context.Background(), false); st.State != UpdateAvailable {
+		t.Fatalf("under the cap: %+v", st)
+	}
+	// Trailing whitespace keeps the JSON and signature valid; only the size is wrong.
+	fx.feed = append(append([]byte{}, valid...), []byte(strings.Repeat(" ", 64<<10+1-len(valid)))...)
+	if len(fx.feed) != 64<<10+1 {
+		t.Fatalf("feed is %d bytes", len(fx.feed))
+	}
+	u = fx.updater()
 	if st := u.check(context.Background(), false); st.State != UpdateIdle || st.Available != nil {
-		t.Fatalf("status = %+v", st)
+		t.Fatalf("over the cap: %+v", st)
 	}
 }
 

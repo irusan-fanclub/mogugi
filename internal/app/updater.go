@@ -8,11 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"mime"
 	"net"
 	"net/http"
 	"net/url"
 	"os"
-	"mime"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -111,14 +111,14 @@ func newUpdater(feedURL, version, exeDir, gameDataDir string, client *http.Clien
 	}
 }
 
-// updateEndpoints applies the dev overrides; they only take effect when
-// MOGUGI_UPDATE_FEED is set. nil hosts means the default CDN host.
 // devFeedValid reports whether MOGUGI_UPDATE_FEED is set to a usable URL.
 func devFeedValid() bool {
 	u, err := url.Parse(os.Getenv("MOGUGI_UPDATE_FEED"))
 	return err == nil && u.Hostname() != ""
 }
 
+// updateEndpoints applies the dev overrides; they only take effect when
+// MOGUGI_UPDATE_FEED is set. nil hosts means the default CDN host.
 func updateEndpoints() (feedURL, pubHex string, hosts []string) {
 	feedURL, pubHex = defaultFeedURL, update.PublicKeyHex
 	env := os.Getenv("MOGUGI_UPDATE_FEED")
