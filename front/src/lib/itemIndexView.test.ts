@@ -57,10 +57,10 @@ describe('itemIndexView', () => {
         expect(t('bagPocket')).toBe('物品背包編號');
         expect(t('pocket')).toBe('所在背包編號');
     });
-    it('new default columns are added once for users with a saved list', () => {
+    it('pocket columns are hidden by default and not pushed onto saved lists', () => {
         const old = ['item', 'qty'];
         const first = mergeNewDefaultCols(old, null);
-        expect(first.cols).toEqual(['item', 'qty', 'pocket', 'bagPocket']);
+        expect(first.cols).toEqual(['item', 'qty']);
         expect(first.seen).toEqual(expect.arrayContaining(['pocket', 'bagPocket', 'item', 'metalware']));
         // Hidden later: stays hidden because it is already recorded as seen.
         const second = mergeNewDefaultCols(['item', 'qty'], first.seen);
@@ -87,8 +87,8 @@ describe('itemIndexView', () => {
     });
     it('column state keeps valid keys, falls back to defaults', () => {
         expect(DEFAULT_COLS).not.toContain('metalware');
-        expect(DEFAULT_COLS).toContain('pocket');
-        expect(DEFAULT_COLS).toContain('bagPocket');
+        expect(DEFAULT_COLS).not.toContain('pocket');
+        expect(DEFAULT_COLS).not.toContain('bagPocket');
         expect(parseVisibleCols('["item","bogus"]')).toEqual(['item']);
         expect(parseVisibleCols('["bogus"]')).toEqual(DEFAULT_COLS);
         expect(parseVisibleCols('not json')).toEqual(DEFAULT_COLS);
