@@ -88,6 +88,9 @@ type runAccum struct {
 	hits map[string][]hitRec
 	// deaths[playerId] — death/revive toggles.
 	deaths map[string][]deathToggle
+	// chests/parties: reward events, attached to fights in buildSummary.
+	chests  []*event.EventChestOpened
+	parties []*event.EventPartyChest
 }
 
 func newRunAccum(tier string) *runAccum {
@@ -130,6 +133,10 @@ func (a *runAccum) observe(e event.IEvent) {
 		a.maxLife[v.Id] = v.MaxLife
 	case *event.EventEntityDown:
 		a.downed[v.Id] = true
+	case *event.EventChestOpened:
+		a.chests = append(a.chests, v)
+	case *event.EventPartyChest:
+		a.observeParty(v)
 	case *event.EventEntityDeath:
 		a.deaths[v.Id] = append(a.deaths[v.Id], deathToggle{At: v.At, Dead: v.Dead})
 	case *event.EventEntityInvincible:
@@ -171,6 +178,30 @@ func (a *runAccum) observe(e event.IEvent) {
 		}
 		a.music[v.Id] = append(a.music[v.Id], musicObs{At: v.At, DisableAt: v.DisableAt, CCId: v.CCId, Pct: pct})
 	}
+}
+
+// observeParty keeps only the latest state per party chest. A state with no
+// winners starts a new chest unless it just updates an unresolved one.
+func (a *runAccum) observeParty(v *event.EventPartyChest) {
+	if n := len(a.parties); n > 0 {
+		prev := a.parties[n-1]
+		if !hasWinner(v) && (hasWinner(prev) || prev.Done) {
+			a.parties = append(a.parties, v)
+			return
+		}
+		a.parties[n-1] = v
+		return
+	}
+	a.parties = append(a.parties, v)
+}
+
+func hasWinner(v *event.EventPartyChest) bool {
+	for _, it := range v.Items {
+		if it.Winner != "" {
+			return true
+		}
+	}
+	return false
 }
 
 // bestMusic returns the highest music-buff pct (and its CCId) recorded for
@@ -252,6 +283,23 @@ type bossFight struct {
 	Cleared   *bool          `json:"Cleared,omitempty"`
 	PartySize int            `json:"PartySize"`
 	Players   []battlePlayer `json:"Players"`
+	Rewards   *fightRewards  `json:"Rewards,omitempty"`
+}
+
+type chestReward struct {
+	Owner     string            `json:"Owner"`
+	OwnerName string            `json:"OwnerName"`
+	Items     []event.ChestItem `json:"Items"`
+}
+
+type partyChestReward struct {
+	Members []string               `json:"Members"`
+	Items   []event.PartyChestItem `json:"Items"`
+}
+
+type fightRewards struct {
+	PartyChest *partyChestReward `json:"PartyChest,omitempty"`
+	Chests     []chestReward     `json:"Chests,omitempty"`
 }
 
 // dungeonLogSummary is appended as the file's last line on Close. An empty
@@ -262,6 +310,7 @@ type dungeonLogSummary struct {
 	Fights         []bossFight `json:"Fights,omitempty"`
 }
 
+// v9: per-fight Rewards (personal chests + party chest).
 // v8: the 0x7533 flag is condition 91000, unioned with 494/277 instead of
 // replacing them.
 // v7: ActiveDps also skips the 0x7533 boss-invincible flag.
@@ -271,7 +320,7 @@ type dungeonLogSummary struct {
 // v4: bestMusic now counts an observation whose DisableAt overlaps the
 // fight window, not just enables that landed inside it — a buff enabled
 // well before the fight but still active throughout was being missed.
-const summaryVersion = 8
+const summaryVersion = 9
 
 // buildSummary derives one fight per stage that saw boss damage; nil when
 // no stage did.
@@ -285,7 +334,40 @@ func (a *runAccum) buildSummary() *dungeonLogSummary {
 	if fights == nil {
 		return nil
 	}
+	a.attachRewards(fights)
 	return &dungeonLogSummary{Kind: "summary", SummaryVersion: summaryVersion, Fights: fights}
+}
+
+// attachRewards gives each chest to the fight with the greatest
+// FightEndAt <= its time; earlier ones are dropped. A later party chest
+// replaces an earlier one on the same fight.
+func (a *runAccum) attachRewards(fights []bossFight) {
+	target := func(at int64) *bossFight {
+		var best *bossFight
+		for i := range fights {
+			if fights[i].FightEndAt <= at && (best == nil || fights[i].FightEndAt > best.FightEndAt) {
+				best = &fights[i]
+			}
+		}
+		return best
+	}
+	rewards := func(f *bossFight) *fightRewards {
+		if f.Rewards == nil {
+			f.Rewards = &fightRewards{}
+		}
+		return f.Rewards
+	}
+	for _, c := range a.chests {
+		if f := target(c.At); f != nil {
+			r := rewards(f)
+			r.Chests = append(r.Chests, chestReward{Owner: c.Id, OwnerName: a.names[c.Id], Items: c.Items})
+		}
+	}
+	for _, p := range a.parties {
+		if f := target(p.At); f != nil {
+			rewards(f).PartyChest = &partyChestReward{Members: p.Members, Items: p.Items}
+		}
+	}
 }
 
 func (a *runAccum) buildFight(def stageDef) *bossFight {
