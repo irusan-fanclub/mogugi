@@ -344,3 +344,23 @@ func TestSwapFilesCreatesMissingGameDataDir(t *testing.T) {
 		t.Fatal("icons not written")
 	}
 }
+
+func TestSwapFilesLockedExeGivesAntivirusReason(t *testing.T) {
+	old := exeRetryDelays
+	exeRetryDelays = []time.Duration{time.Millisecond, 2 * time.Millisecond}
+	defer func() { exeRetryDelays = old }()
+	f := newSwapFixture(t, true)
+	h, err := os.Open(filepath.Join(f.staging, "mogugi_0.7.0.exe")) // held for the whole test
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	_, err = swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	var ae *applyError
+	if !errors.As(err, &ae) || ae.reason != reasonExeLock {
+		t.Fatalf("err = %v", err)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not restored: %q", got)
+	}
+}
