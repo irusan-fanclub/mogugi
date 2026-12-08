@@ -77,7 +77,7 @@ func NewShell() *Shell {
 		Assets: application.AssetOptions{DisableLogging: true, Handler: http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				if h := sh.mux.Load(); h != nil {
-					(*h).ServeHTTP(w, r)
+					(*h).ServeHTTP(w, app.MarkDesktopRequest(r))
 					return
 				}
 				http.Error(w, "starting", http.StatusServiceUnavailable)

@@ -548,3 +548,22 @@ func TestUpdateApiPostRejectsForeignHost(t *testing.T) {
 		}
 	}
 }
+
+// The desktop window reaches the mux through Wails' in-process asset handler,
+// which sets RemoteAddr 192.0.2.1 and Host wails.localhost.
+func TestUpdateApiPostAcceptsDesktopWindow(t *testing.T) {
+	h := updateHandler((*Updater).Check)
+	r := httptest.NewRequest(http.MethodPost, "http://wails.localhost/api/update/check", nil)
+	r.RemoteAddr = "192.0.2.1:1234"
+	r.Header.Set("Content-Type", "application/json")
+	w := httptest.NewRecorder()
+	h(w, r)
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("untagged webview request: code %d, want 403", w.Code)
+	}
+	w = httptest.NewRecorder()
+	h(w, MarkDesktopRequest(r))
+	if w.Code != http.StatusOK {
+		t.Fatalf("desktop window request: code %d, want 200", w.Code)
+	}
+}
