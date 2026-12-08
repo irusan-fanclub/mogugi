@@ -12,6 +12,7 @@ import DSegmented from '../../ui/DSegmented.vue';
 import DSelect from '../../ui/DSelect.vue';
 import DTextField from '../../ui/DTextField.vue';
 import DVirtualList from '../../ui/DVirtualList.vue';
+import ChatContribute from './ChatContribute.vue';
 import ChatFilterBar from './ChatFilterBar.vue';
 import ChatKindSettings from './ChatKindSettings.vue';
 import ChatMessageRow from './ChatMessageRow.vue';
@@ -247,15 +248,18 @@ const liveText = computed(() => {
 <template>
   <div class="chat">
     <aside class="side" data-side>
-      <div v-if="replaying" class="replaying">重播中</div>
-      <template v-else>
-        <template v-for="(d, i) in dayList" :key="d.date">
-          <div v-if="i === 0 || monthOf(dayList[i - 1].date) !== monthOf(d.date)" class="m">{{ monthOf(d.date) }}</div>
-          <div class="d" :class="{ on: d.date === curDate }" :data-day="d.date" @click="pickDay(d.date)">
-            <span>{{ mmdd(d.date) }}{{ d.date === today ? '（今天）' : '' }}</span>
-          </div>
+      <div class="days">
+        <div v-if="replaying" class="replaying">重播中</div>
+        <template v-else>
+          <template v-for="(d, i) in dayList" :key="d.date">
+            <div v-if="i === 0 || monthOf(dayList[i - 1].date) !== monthOf(d.date)" class="m">{{ monthOf(d.date) }}</div>
+            <div class="d" :class="{ on: d.date === curDate }" :data-day="d.date" @click="pickDay(d.date)">
+              <span>{{ mmdd(d.date) }}{{ d.date === today ? '（今天）' : '' }}</span>
+            </div>
+          </template>
         </template>
-      </template>
+      </div>
+      <ChatContribute />
     </aside>
 
     <div class="main">
@@ -302,8 +306,6 @@ const liveText = computed(() => {
           </button>
         </template>
       </div>
-
-      <div class="foot"><span>已記錄全部種類；隱藏的種類只是不顯示</span></div>
     </div>
 
     <ChatKindSettings v-model="settingsOpen" :visibility="visibility" :kind-counts="kindCounts" @toggle="toggleKind" @reset="setVisibility({})" />
@@ -312,7 +314,8 @@ const liveText = computed(() => {
 
 <style scoped>
 .chat { display: flex; height: 100%; min-height: 0; }
-.side { width: 160px; flex: none; border-right: 1px solid var(--c-line); background: var(--c-bg-deep); overflow: auto; }
+.side { width: 160px; flex: none; border-right: 1px solid var(--c-line); background: var(--c-bg-deep); display: flex; flex-direction: column; min-height: 0; }
+.days { flex: 1; min-height: 0; overflow: auto; }
 .side .m { padding: 8px 12px 2px; font-size: 11px; color: var(--c-text-dim); }
 .side .d { padding: 6px 12px; font-size: var(--fs-md); color: var(--c-text-dim); cursor: pointer; border-left: 2px solid transparent; }
 .side .d:hover { color: var(--c-text); }
@@ -335,5 +338,4 @@ const liveText = computed(() => {
     position: absolute; right: 24px; bottom: 12px; background: var(--c-accent); color: #1a1205; border: 0;
     border-radius: 14px; padding: 5px 14px; cursor: pointer; font: inherit; font-size: var(--fs-sm); box-shadow: 0 2px 8px #0008;
 }
-.foot { padding: 6px var(--space-4); color: var(--c-text-dim); font-size: var(--fs-sm); border-top: 1px solid var(--c-line); display: flex; gap: 14px; }
 </style>

@@ -8,6 +8,10 @@ const api = vi.hoisted(() => ({
     getChatDays: vi.fn(), getChatDay: vi.fn(), searchChat: vi.fn(),
 }));
 vi.mock('@/lib/chatApi', () => api);
+vi.mock('@/lib/dropsApi', () => ({
+    getDrops: vi.fn().mockResolvedValue({ enabled: false, lastCount: 0, lastAtMs: 0 }),
+    putDrops: vi.fn(),
+}));
 const settings = vi.hoisted(() => ({ saveSetting: vi.fn() }));
 vi.mock('@/lib/settingsStorage', () => ({
     loadSetting: (_k: string, fallback: unknown) => fallback,
@@ -139,14 +143,15 @@ describe('ChatTab', () => {
         expect(texts().join()).toContain('重播內容');
     });
 
-    it('shows 即時 without a count, keeping the explanatory foot line', async () => {
+    it('shows 即時 without a count and no foot status line', async () => {
         api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
         mountTab();
         await flushPromises();
         const text = document.body.textContent ?? '';
         expect(document.querySelector('.live')!.textContent).toBe('● 即時');
         expect(text).not.toMatch(/顯示 \d+ \/ \d+ 則/);
-        expect(text).toContain('已記錄全部種類；隱藏的種類只是不顯示');
+        expect(text).not.toContain('已記錄全部種類');
+        expect(document.querySelector('[data-side] [data-contribute]')).not.toBeNull();
     });
 
     it('a fully hidden group chip stays clickable, faded, and shows its count not 隱藏中', async () => {

@@ -22,6 +22,7 @@ func NewMux(pub *eventPublisher) *http.ServeMux {
 	mux.Handle("/api/chat/days", requireLicense(http.HandlerFunc(httpHandlerChatDays)))
 	mux.Handle("/api/chat/search", requireLicense(http.HandlerFunc(httpHandlerChatSearch)))
 	mux.Handle("/api/chat", requireLicense(http.HandlerFunc(httpHandlerChatDay)))
+	mux.Handle("/api/drops", requireLicense(http.HandlerFunc(httpHandlerDrops)))
 	mux.Handle("/api/config", requireLicense(http.HandlerFunc(httpHandlerConfig)))
 	mux.Handle("/api/ui-settings", requireLicense(http.HandlerFunc(httpHandlerUiSettings)))
 	mux.Handle("/api/files/config/open", requireLicense(http.HandlerFunc(httpHandlerConfigOpen)))

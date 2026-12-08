@@ -45,6 +45,8 @@ type appConfig struct {
 	DpsDisplay string `toml:"dpsDisplay" json:"dpsDisplay"`
 	// MemoryLimitMB caps the battle history kept in memory (0 = default).
 	MemoryLimitMB int `toml:"memoryLimitMB" json:"memoryLimitMB"`
+	// ContributeDrops uploads 全服上廣 to the drops site; applies at once. Default off.
+	ContributeDrops bool `toml:"contributeDrops" json:"contributeDrops"`
 
 	// Desktop-shell internal state; kept out of the /api/config JSON.
 	TrayHintShown bool        `toml:"trayHintShown" json:"-"`
@@ -157,6 +159,7 @@ func parseAppConfig(text string) (appConfig, string) {
 		AutoCheckUpdate *bool                  `toml:"autoCheckUpdate"`
 		DpsDisplay      *string                `toml:"dpsDisplay"`
 		MemoryLimitMB   *int                   `toml:"memoryLimitMB"`
+		ContributeDrops *bool                  `toml:"contributeDrops"`
 		TrayHintShown   *bool                  `toml:"trayHintShown"`
 		Window          *WindowState           `toml:"window"`
 		ChartWindows    map[string]WindowState `toml:"chartWindows"`
@@ -192,6 +195,9 @@ func parseAppConfig(text string) (appConfig, string) {
 	}
 	if raw.AutoCheckUpdate != nil {
 		cfg.AutoCheckUpdate = *raw.AutoCheckUpdate
+	}
+	if raw.ContributeDrops != nil {
+		cfg.ContributeDrops = *raw.ContributeDrops
 	}
 	if raw.TrayHintShown != nil {
 		cfg.TrayHintShown = *raw.TrayHintShown
@@ -281,6 +287,11 @@ memoryLimitMB = %d
 # 是否自動檢查更新（啟動後與每 6 小時一次）。手動檢查不受影響。true 或 false。
 autoCheckUpdate = %t
 
+# 貢獻資料：把收到的全服上廣（副本掉寶、轉蛋、製作、開箱）送到魔古工坊的出貨紀錄。
+# 不送聊天、密語、隊伍、公會訊息，也不送玩家廣播；網頁上名字只顯示第一個字。
+# 平常在「遊戲訊息」分頁左下角切換，立即生效。預設 false。true 或 false。
+contributeDrops = %t
+
 # 以下由 mogugi 自動維護，不需要手動修改。
 trayHintShown = %t
 overlayLayoutVersion = %d
@@ -304,7 +315,7 @@ func memoryLimitOrDefault(mb int) int {
 
 // renderAppConfig prints the file from the template with CRLF line endings.
 func renderAppConfig(c appConfig) string {
-	s := fmt.Sprintf(appConfigTemplate, c.SavePcapng, c.SavePacketLog, c.AutoOpenBrowser, c.AutoPort, c.Port, c.AllowLan, dpsMode(c.DpsDisplay), memoryLimitOrDefault(c.MemoryLimitMB), c.AutoCheckUpdate, c.TrayHintShown, overlayLayoutVersion)
+	s := fmt.Sprintf(appConfigTemplate, c.SavePcapng, c.SavePacketLog, c.AutoOpenBrowser, c.AutoPort, c.Port, c.AllowLan, dpsMode(c.DpsDisplay), memoryLimitOrDefault(c.MemoryLimitMB), c.AutoCheckUpdate, c.ContributeDrops, c.TrayHintShown, overlayLayoutVersion)
 	if w := c.Window; w.Width > 0 {
 		s += fmt.Sprintf("\n[window]\nx = %d\ny = %d\nwidth = %d\nheight = %d\nmaximized = %t\n", w.X, w.Y, w.Width, w.Height, w.Maximized)
 	}
