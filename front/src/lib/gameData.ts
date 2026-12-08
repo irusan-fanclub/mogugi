@@ -3,9 +3,17 @@ import {
     enchantNameMap, enchantInfoMap, metalwareMap, manualFormMap, itemUpgradeMap,
 } from '@/store';
 
-/** Opens the game db and fills the shared name maps. Does not connect the socket. */
-export async function loadNameMaps(): Promise<void> {
-    await db.value.tryOpen();
+/**
+ * Opens the game db and fills the shared name maps. Does not connect the socket.
+ * Returns false when the db can't be opened (gamedata/ missing): the app runs on without names.
+ */
+export async function loadNameMaps(): Promise<boolean> {
+    try {
+        await db.value.tryOpen();
+    } catch (e) {
+        console.warn('game db unavailable (gamedata/ missing?)', e);
+        return false;
+    }
     {
         const list = await db.value.getSortedListData('RaceList');
         for (const v of list) {
@@ -83,4 +91,5 @@ export async function loadNameMaps(): Promise<void> {
     } catch (e) {
         console.warn('item upgrade list unavailable (old bundled db?)', e);
     }
+    return true;
 }

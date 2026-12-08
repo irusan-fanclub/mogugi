@@ -58,6 +58,15 @@ export default defineConfig({
                 target: targetUrl,
                 changeOrigin: true,
             },
+            // Game data lives in the Go server's gamedata/ dir; arcana icons stay in public/.
+            '/db/': {
+                target: targetUrl,
+                changeOrigin: true,
+            },
+            '^/icons/(skill|cc|item|title)/': {
+                target: targetUrl,
+                changeOrigin: true,
+            },
         },
     },
     resolve: {
