@@ -55,12 +55,20 @@ func appendChatEvents(evs []*event.EventGameMessage) error {
 	}
 	var errs []error
 	for _, n := range order {
-		f, err := os.OpenFile(filepath.Join(chatDir(), n), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+		f, err := os.OpenFile(filepath.Join(chatDir(), n), os.O_APPEND|os.O_CREATE|os.O_RDWR, 0o644)
 		if err != nil {
 			errs = append(errs, err)
 			continue
 		}
-		if _, err := f.Write(byFile[n]); err != nil {
+		data := byFile[n]
+		if info, serr := f.Stat(); serr == nil && info.Size() > 0 {
+			// A crash can leave a partial last line; start a fresh one.
+			last := make([]byte, 1)
+			if _, rerr := f.ReadAt(last, info.Size()-1); rerr == nil && last[0] != '\n' {
+				data = append([]byte{'\n'}, data...)
+			}
+		}
+		if _, err := f.Write(data); err != nil {
 			errs = append(errs, err)
 		}
 		if err := f.Close(); err != nil {

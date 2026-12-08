@@ -218,3 +218,18 @@ func TestChatWriterSkipsReadOnly(t *testing.T) {
 	}
 	t.Fatal("live writer wrote nothing")
 }
+
+func TestAppendChatEventsAfterTruncatedTail(t *testing.T) {
+	chatTestDir(t)
+	day := time.Date(2026, 12, 8, 10, 0, 0, 0, time.Local)
+	writeChatDay(t, day, gm(day, "a", "1"), gm(day, "b", "2"))
+	p := filepath.Join(chatDir(), "chat_20261208.ndjson")
+	f, _ := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0o644)
+	f.WriteString(`{"EventId":45,"From":"c","Mess`)
+	f.Close()
+	writeChatDay(t, day, gm(day, "d", "new"))
+	evs, err := readChatDay("20261208")
+	if err != nil || len(evs) != 3 || evs[2].Message != "new" {
+		t.Fatalf("%v %+v", err, evs)
+	}
+}
