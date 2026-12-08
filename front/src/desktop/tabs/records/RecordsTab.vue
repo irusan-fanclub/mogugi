@@ -107,6 +107,7 @@ const sizeText = computed(() => humanReadableBytes(totalSizeBytes(rows.value)));
 
 const pageSize = computed(() => parsePageSize(pageSizeText.value));
 watch(pageSize, () => { page.value = 1; });
+watch(recordsItemFilter, () => { page.value = 1; });
 // The page model is not reset on filter changes, only clamped when slicing.
 const paged = computed(() => paginate(rows.value, pageSize.value, page.value));
 
