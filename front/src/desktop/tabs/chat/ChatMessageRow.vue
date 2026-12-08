@@ -14,7 +14,7 @@ const time = computed(() => {
 const name = computed(() => displayName(props.row));
 const text = computed(() => displayText(props.row));
 const isUnknown = computed(() => props.row.kind.id === 'other.unknown');
-const badgeTitle = computed(() => (isUnknown.value ? `${props.row.e.Opcode} ${props.row.e.Type}` : undefined));
+const badgeTitle = computed(() => (isUnknown.value ? `${props.row.e.Opcode} ${props.row.e.Type}` : props.row.kind.label));
 
 const tone = computed(() => kindTone(props.row.kind));
 
@@ -48,7 +48,7 @@ const parts = computed(() => {
   >
     <span v-if="date" class="dt" data-hit-date>{{ date }}</span>
     <span class="t">{{ time }}</span>
-    <ChatKindBadge :kind="row.kind" :title="badgeTitle" />
+    <ChatKindBadge :kind="row.kind" :title="badgeTitle" compact />
     <span
       class="n" :class="[`c-${tone}`, { none: !row.e.From }]" :title="name"
       @click.stop="onName"

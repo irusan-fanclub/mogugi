@@ -139,6 +139,41 @@ describe('ChatTab', () => {
         expect(texts().join()).toContain('重播內容');
     });
 
+    it('shows 即時 without a count, keeping the explanatory foot line', async () => {
+        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        mountTab();
+        await flushPromises();
+        const text = document.body.textContent ?? '';
+        expect(document.querySelector('.live')!.textContent).toBe('● 即時');
+        expect(text).not.toMatch(/顯示 \d+ \/ \d+ 則/);
+        expect(text).toContain('已記錄全部種類；隱藏的種類只是不顯示');
+    });
+
+    it('a fully hidden group chip stays clickable, faded, and shows its count not 隱藏中', async () => {
+        mountTab();
+        await flushPromises();
+        await click('[data-group="system"]');
+        const ids = Array.from(document.querySelectorAll('[data-kind]'))
+            .filter(k => k.querySelector('.mdi-eye-outline')).map(k => k.getAttribute('data-kind')!);
+        for (const id of ids) await click(`[data-kind="${id}"] [data-eye]`);
+        const chip = document.querySelector<HTMLElement>('[data-group="system"]')!;
+        expect(chip.classList.contains('hid')).toBe(true);
+        expect(chip.textContent).not.toContain('隱藏中');
+        expect(chip.querySelector('b')!.textContent).toBe('0');
+        await click('[data-group="all"]');
+        await click('[data-group="system"]');
+        expect(document.querySelector('[data-kind]')).not.toBeNull();
+    });
+
+    it('message-row badges are narrow and carry the full label in the title', async () => {
+        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        mountTab();
+        await flushPromises();
+        const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;
+        expect(badge.classList.contains('compact')).toBe(true);
+        expect(badge.getAttribute('title')).toContain(badge.textContent!);
+    });
+
     it('an unknown row shows the 未知 badge with Opcode and Type in its title', async () => {
         api.getChatDay.mockResolvedValue([ev('526C', '<NEWTAG>/3', '', 'server', '某種新訊息')]);
         mountTab();

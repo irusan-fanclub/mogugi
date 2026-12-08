@@ -30,6 +30,12 @@ describe('tab registry', () => {
         expect(TABS.find(t => t.id === 'chat')!.label).toBe('遊戲訊息');
     }, SLOW);
 
+    it('labels the overlay tab plainly', async () => {
+        env.desktop = true;
+        const { TABS } = await import('./registry');
+        expect(TABS.find(t => t.id === 'overlay')!.label).toBe('Overlay');
+    }, SLOW);
+
     it('pins settings then about with their icons', async () => {
         env.desktop = true;
         const { PINNED_TABS } = await import('./registry');
