@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/irusan-fanclub/mogugi/lib/update"
 	"github.com/irusan-fanclub/mogugi/lib/util"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -198,6 +199,14 @@ func (sh *Shell) Run(srv *app.Server, stopCapture func()) error {
 			}
 			wapp.Quit()
 		}()
+	}
+	app.ApplyHook = func(plan update.Plan, stagingDir string) error {
+		exe, err := os.Executable()
+		if err != nil {
+			logger.Printf("update apply: %v", err)
+			return fail(reasonRelaunch, err)
+		}
+		return applyAndRelaunch(exe, stagingDir, app.GameDataDir(), plan, app.CloseGameDataIcons, startDetached, quitApp)
 	}
 	setupTray(wapp, win, srv.Port, overlays.ToggleLocked, overlays.ToggleHidden, quitApp)
 	handleInterrupt(quitApp, os.Exit)

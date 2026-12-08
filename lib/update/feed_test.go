@@ -169,6 +169,9 @@ func TestDecideAppAndData(t *testing.T) {
 	if p.DataSource != "tw-v173" || p.Empty() {
 		t.Fatalf("plan = %+v", p)
 	}
+	if p.DataRelease == nil || p.DataRelease.BuildVersion != goodFeed().Data.BuildVersion || len(p.DataRelease.Files) != 2 {
+		t.Fatalf("data release = %+v", p.DataRelease)
+	}
 	if !Decide(goodFeed(), "0.7.0", Manifest{Files: goodFeed().Data.Files}, nil).Empty() {
 		t.Fatal("up to date should be empty")
 	}
@@ -197,8 +200,8 @@ func TestDecideMissingManifest(t *testing.T) {
 func TestDecideNoDataDowngrade(t *testing.T) {
 	m := localManifest()
 	m.BuildVersion = 10
-	if p := Decide(goodFeed(), "0.7.0", m, nil); len(p.Data) != 0 {
-		t.Fatalf("downgrade offered: %+v", p.Data)
+	if p := Decide(goodFeed(), "0.7.0", m, nil); len(p.Data) != 0 || p.DataRelease != nil {
+		t.Fatalf("downgrade offered: %+v", p)
 	}
 }
 

@@ -1,0 +1,239 @@
+package desktop
+
+import (
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"reflect"
+	"strconv"
+	"testing"
+
+	"github.com/irusan-fanclub/mogugi/lib/update"
+	"golang.org/x/sys/windows"
+)
+
+type swapFixture struct {
+	exe, staging, gd string
+	plan             update.Plan
+}
+
+func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func writeFile(t *testing.T, p, s string) {
+	t.Helper()
+	if err := os.WriteFile(p, []byte(s), 0o644); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func readFile(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(b)
+}
+
+// newSwapFixture stages a new exe and a new icons.sqlite; mabi_tw.sqlite is unchanged.
+func newSwapFixture(t *testing.T, withApp bool) swapFixture {
+	dir := t.TempDir()
+	f := swapFixture{exe: filepath.Join(dir, "mogugi.exe"), staging: filepath.Join(dir, "update", "staging"), gd: filepath.Join(dir, "gamedata")}
+	for _, d := range []string{f.staging, f.gd} {
+		if err := os.MkdirAll(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	writeFile(t, f.exe, "old exe")
+	writeFile(t, filepath.Join(f.gd, "mabi_tw.sqlite"), "db")
+	writeFile(t, filepath.Join(f.gd, "icons.sqlite"), "old icons")
+	writeFile(t, filepath.Join(f.gd, "manifest.json"), `{"schema":1,"source":"tw-v172","buildVersion":8,"files":[]}`)
+	writeFile(t, filepath.Join(f.staging, "icons.sqlite"), "new icons")
+	icons := update.File{Name: "icons.sqlite", URL: "https://cdn.elden-mogu.com/x/icons.sqlite", Size: 9, SHA256: sum([]byte("new icons"))}
+	db := update.File{Name: "mabi_tw.sqlite", URL: "https://cdn.elden-mogu.com/x/mabi_tw.sqlite", Size: 2, SHA256: sum([]byte("db"))}
+	rel := &update.DataRelease{Source: "tw-v173", BuildVersion: 9, Files: []update.File{db, icons}}
+	f.plan = update.Plan{Data: []update.File{icons}, DataSource: rel.Source, DataRelease: rel}
+	if withApp {
+		writeFile(t, filepath.Join(f.staging, "mogugi_0.7.0.exe"), "new exe")
+		f.plan.App = &update.AppRelease{Version: "0.7.0", Files: []update.File{{Name: "mogugi_0.7.0.exe", Size: 7, SHA256: sum([]byte("new exe"))}}}
+	}
+	return f
+}
+
+func TestSwapFilesAppAndData(t *testing.T) {
+	f := newSwapFixture(t, true)
+	closed := 0
+	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() { closed++ }); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.exe); got != "new exe" {
+		t.Fatalf("exe = %q", got)
+	}
+	if got := readFile(t, f.exe+".old"); got != "old exe" {
+		t.Fatalf("exe.old = %q", got)
+	}
+	if got := readFile(t, filepath.Join(f.gd, "icons.sqlite")); got != "new icons" {
+		t.Fatalf("icons = %q", got)
+	}
+	if closed == 0 {
+		t.Fatal("icons handle never closed")
+	}
+	if _, err := os.Stat(filepath.Join(f.gd, "icons.sqlite.tmp")); !os.IsNotExist(err) {
+		t.Fatalf("tmp left behind: %v", err)
+	}
+	m, err := update.ReadManifest(f.gd)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Schema != 1 || m.Source != "tw-v173" || m.BuildVersion != 9 || len(m.Files) != 2 {
+		t.Fatalf("manifest = %+v", m)
+	}
+	if m.Files[1].Name != "icons.sqlite" || m.Files[1].SHA256 != sum([]byte("new icons")) || m.Files[1].Size != 9 {
+		t.Fatalf("manifest files = %+v", m.Files)
+	}
+	var raw map[string]any
+	json.Unmarshal([]byte(readFile(t, filepath.Join(f.gd, "manifest.json"))), &raw)
+	for _, fl := range raw["files"].([]any) {
+		if len(fl.(map[string]any)) != 3 {
+			t.Fatalf("manifest file entry not {name,size,sha256}: %v", fl)
+		}
+	}
+}
+
+func TestSwapFilesDataOnly(t *testing.T) {
+	f := newSwapFixture(t, false)
+	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe = %q", got)
+	}
+	if _, err := os.Stat(f.exe + ".old"); !os.IsNotExist(err) {
+		t.Fatal("data-only update touched the exe")
+	}
+	if got := readFile(t, filepath.Join(f.gd, "icons.sqlite")); got != "new icons" {
+		t.Fatalf("icons = %q", got)
+	}
+}
+
+func TestSwapFilesRollsBackExe(t *testing.T) {
+	f := newSwapFixture(t, true)
+	// A regular file where the gamedata dir should be: the data step fails.
+	os.RemoveAll(f.gd)
+	writeFile(t, f.gd, "not a dir")
+	err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	if err == nil || err.Error() != "無法替換遊戲資料" {
+		t.Fatalf("err = %v", err)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not rolled back: %q", got)
+	}
+	if _, err := os.Stat(f.exe + ".old"); !os.IsNotExist(err) {
+		t.Fatal("exe.old left behind after rollback")
+	}
+}
+
+func TestSwapFilesExeRenameFails(t *testing.T) {
+	f := newSwapFixture(t, true)
+	p, _ := windows.UTF16PtrFromString(f.exe)
+	h, err := windows.CreateFile(p, windows.GENERIC_READ, 0, nil, windows.OPEN_EXISTING, windows.FILE_ATTRIBUTE_NORMAL, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer windows.CloseHandle(h)
+	if os.Rename(f.exe, f.exe+".probe") == nil {
+		t.Skip("exclusive handle does not block rename here")
+	}
+	err = swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	if err == nil || err.Error() != "無法寫入 mogugi 資料夾" {
+		t.Fatalf("err = %v", err)
+	}
+	windows.CloseHandle(h)
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe = %q", got)
+	}
+	if got := readFile(t, filepath.Join(f.gd, "icons.sqlite")); got != "old icons" {
+		t.Fatalf("data touched: %q", got)
+	}
+	if m, _ := update.ReadManifest(f.gd); m.BuildVersion != 8 {
+		t.Fatalf("manifest touched: %+v", m)
+	}
+}
+
+func TestSwapFilesRefusesUnknownDataName(t *testing.T) {
+	f := newSwapFixture(t, true)
+	writeFile(t, filepath.Join(f.staging, "evil.dll"), "x")
+	f.plan.Data = append(f.plan.Data, update.File{Name: "evil.dll", Size: 1, SHA256: sum([]byte("x"))})
+	if err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err == nil {
+		t.Fatal("unknown data name accepted")
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe changed: %q", got)
+	}
+	if _, err := os.Stat(filepath.Join(f.gd, "evil.dll")); !os.IsNotExist(err) {
+		t.Fatal("unknown file written")
+	}
+	if got := readFile(t, filepath.Join(f.gd, "icons.sqlite")); got != "old icons" {
+		t.Fatalf("data touched: %q", got)
+	}
+}
+
+func TestApplyAndRelaunchStartFailsRollsBack(t *testing.T) {
+	f := newSwapFixture(t, true)
+	quit := false
+	start := func(exe string, args []string) error { return errors.New("no") }
+	err := applyAndRelaunch(f.exe, f.staging, f.gd, f.plan, func() {}, start, func() { quit = true })
+	if err == nil || err.Error() != "無法重新啟動 mogugi" || quit {
+		t.Fatalf("err = %v quit = %v", err, quit)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not rolled back: %q", got)
+	}
+}
+
+func TestApplyAndRelaunchStartsAndQuits(t *testing.T) {
+	f := newSwapFixture(t, false)
+	var gotExe string
+	var gotArgs []string
+	quit := false
+	start := func(exe string, args []string) error { gotExe, gotArgs = exe, args; return nil }
+	if err := applyAndRelaunch(f.exe, f.staging, f.gd, f.plan, func() {}, start, func() { quit = true }); err != nil {
+		t.Fatal(err)
+	}
+	if gotExe != f.exe || !quit || len(gotArgs) == 0 || gotArgs[len(gotArgs)-1] != waitPidFlag+strconv.Itoa(os.Getpid()) {
+		t.Fatalf("exe=%q args=%q quit=%v", gotExe, gotArgs, quit)
+	}
+}
+
+func TestRelaunchArgs(t *testing.T) {
+	got := relaunchArgs([]string{"--wait-pid=12", "--lan", "x"}, 345)
+	if want := []string{"--lan", "x", "--wait-pid=345"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("got %q", got)
+	}
+	if got := relaunchArgs(nil, 7); !reflect.DeepEqual(got, []string{"--wait-pid=7"}) {
+		t.Fatalf("got %q", got)
+	}
+}
+
+func TestCleanupAfterUpdate(t *testing.T) {
+	dir := t.TempDir()
+	exe := filepath.Join(dir, "mogugi.exe")
+	writeFile(t, exe, "exe")
+	writeFile(t, exe+".old", "old")
+	os.MkdirAll(filepath.Join(dir, "update", "staging"), 0o755)
+	writeFile(t, filepath.Join(dir, "update", "staging", "a"), "a")
+	CleanupAfterUpdate(exe)
+	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
+		t.Fatal(".old not removed")
+	}
+	if _, err := os.Stat(filepath.Join(dir, "update")); !os.IsNotExist(err) {
+		t.Fatal("update dir not removed")
+	}
+	if readFile(t, exe) != "exe" {
+		t.Fatal("exe touched")
+	}
+	CleanupAfterUpdate(exe) // nothing left: must not panic
+}

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -151,6 +152,16 @@ func (g *gameData) close() {
 	if g.icons != nil {
 		g.icons.Close()
 		g.icons = nil
+	}
+}
+
+// liveGameData is the instance the server mux serves from.
+var liveGameData atomic.Pointer[gameData]
+
+// CloseGameDataIcons releases icons.sqlite so an update can replace it.
+func CloseGameDataIcons() {
+	if g := liveGameData.Load(); g != nil {
+		g.close()
 	}
 }
 

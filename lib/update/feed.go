@@ -214,6 +214,8 @@ type Plan struct {
 	App        *AppRelease
 	Data       []File
 	DataSource string
+	// DataRelease is the whole data section, set when Data is non-empty.
+	DataRelease *DataRelease
 }
 
 func (p Plan) Empty() bool { return p.App == nil && len(p.Data) == 0 }
@@ -245,7 +247,7 @@ func Decide(f Feed, curVersion string, local Manifest, localErr error) Plan {
 		}
 	}
 	if len(p.Data) > 0 {
-		p.DataSource = d.Source
+		p.DataSource, p.DataRelease = d.Source, d
 	}
 	return p
 }

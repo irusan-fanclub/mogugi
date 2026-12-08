@@ -15,6 +15,11 @@ func main() {
 	attachParentConsole()
 	// An elevated relaunch waits here for the old instance to exit.
 	args := desktop.WaitForRelaunch(os.Args[1:])
+	if exe, err := os.Executable(); err == nil {
+		desktop.CleanupAfterUpdate(exe)
+	} else {
+		util.NewLogger("mogugi").Printf("update cleanup: %v", err)
+	}
 	proceed, code, ignored := app.ParseStartupLenient(args, os.Stdout)
 	if !proceed {
 		os.Exit(code)
