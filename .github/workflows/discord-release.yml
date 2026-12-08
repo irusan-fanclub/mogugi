@@ -345,6 +345,10 @@ jobs:
           assets=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
             --jq '.assets[].name')
           if ! grep -qx update.json <<< "$assets"; then
+            if [ "$(printf '%s\n%s\n' "${TAG#v}" 0.6.3 | sort -V | head -n1)" = 0.6.3 ]; then
+              echo "::error::$TAG（v0.6.3 之後的 release 缺少 update.json）"
+              exit 1
+            fi
             echo "::notice::$TAG has no update.json asset; skipping the update publish"
             echo "skip=true" >> "$GITHUB_OUTPUT"
             exit 0

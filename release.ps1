@@ -1,4 +1,5 @@
-﻿# Release script for MOGUGI
+﻿#Requires -Version 7
+# Release script for MOGUGI
 #
 # Builds frontend, backend (with version embedded via -ldflags),
 # and packages the result into dist/mogugi_<version>.zip.
