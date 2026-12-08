@@ -1085,31 +1085,20 @@ func TestCapturedNoticeShape(t *testing.T) {
 	}
 }
 
-// Drives a real captured 戰吼 notice, bytes and all, through the handler. The
-// announcement is private, so the event must be keyed by ownerId, not by the
-// packet's Id.
-func TestHandleNoticeEmitsBardsong(t *testing.T) {
-	p := newEventPublisherForTest(t)
-	p.handleNotice(capturedNoticePacket(t, bodyBardsongStart))
-
-	e := lastEventOfType[*event.EventBardsong](t, p)
-	if e.Performer != "地獄哞菇" || e.Bonuses["最大攻擊力"] != 35 || e.IsEnd {
-		t.Fatalf("got %+v", e)
-	}
-	if e.Song != "向敵軍演奏非常響亮的戰場上的狂吼" {
-		t.Errorf("Song = %q", e.Song)
-	}
-	if e.Id != "999" {
-		t.Errorf("Id = %q, want ownerId 999 (not the packet's Id)", e.Id)
-	}
-}
-
-func TestHandleNoticeEmitsBardsongEnd(t *testing.T) {
-	p := newEventPublisherForTest(t)
-	p.handleNotice(capturedNoticePacket(t, bodyBardsongEnd))
-
-	if e := lastEventOfType[*event.EventBardsong](t, p); !e.IsEnd {
-		t.Fatalf("got %+v, want IsEnd", e)
+// Song notices are no longer parsed; pulses drive the 戰吼 lane instead.
+func TestHandleNoticeNoBardsongEvent(t *testing.T) {
+	for name, bodyHex := range map[string]string{
+		"start": bodyBardsongStart,
+		"end":   bodyBardsongEnd,
+	} {
+		p := newEventPublisherForTest(t)
+		p.handleNotice(capturedNoticePacket(t, bodyHex))
+		if hasEventOfType[*event.EventBardsong](p) {
+			t.Errorf("%s notice produced a bardsong event", name)
+		}
+		if !hasEventOfType[*event.EventNotice](p) {
+			t.Errorf("%s notice produced no EventNotice", name)
+		}
 	}
 }
 
@@ -1442,24 +1431,6 @@ func TestHandleSkillStopClearsAfterPublishing(t *testing.T) {
 	p.Unlock()
 	if n != 1 {
 		t.Fatalf("EventSkillStop count = %d, want 1 (second stop must not re-publish)", n)
-	}
-}
-
-// The category gate, pinned with text that WOULD parse as a bard song. The
-// captured broadcast has no song marker, so it cannot catch the gate going
-// missing — only a marker-bearing non-buff notice can.
-func TestHandleNoticeGatesBardsongOnCategory(t *testing.T) {
-	const broadcastCategory uint8 = 2
-	p := newEventPublisherForTest(t)
-	p.handleNotice(noticePacketOfCategory(t, broadcastCategory,
-		"地獄哞菇 向敵軍演奏非常響亮的戰場上的狂吼.\n最大攻擊力增加了 35% .\n"))
-
-	if hasEventOfType[*event.EventBardsong](p) {
-		t.Error("a song announcement outside the buff category started a lane")
-	}
-	e := lastEventOfType[*event.EventNotice](t, p)
-	if e.Category != broadcastCategory {
-		t.Errorf("Category = %d, want %d", e.Category, broadcastCategory)
 	}
 }
 

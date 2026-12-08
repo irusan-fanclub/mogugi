@@ -117,7 +117,7 @@ func TestBardsongExpiryDisablesAtExpiryTime(t *testing.T) {
 	}
 }
 
-func TestBardsongEndNoticeDisablesOwner(t *testing.T) {
+func TestBardsongEndNoticeIgnored(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	at := time.UnixMilli(1_700_000_000_000)
 	p.handlePacket(bardsongPulseAt(at, 5, 7, 999, 11))
@@ -125,9 +125,8 @@ func TestBardsongEndNoticeDisablesOwner(t *testing.T) {
 	n.At = at.Add(4 * time.Second)
 	p.handleNotice(n)
 
-	ds := condEvents[*event.EventCharacterConditionDisable](p)
-	if len(ds) != 1 || ds[0].Id != "999" || ds[0].At != 1_700_000_004 {
-		t.Fatalf("got %+v", ds)
+	if ds := condEvents[*event.EventCharacterConditionDisable](p); len(ds) != 0 {
+		t.Fatalf("end notice disabled the buff: %+v", ds)
 	}
 }
 

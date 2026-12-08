@@ -198,8 +198,8 @@ type EventSkillCast struct {
 	SkillId uint16
 }
 
-// EventBardsong carries a bard-song announcement's magnitudes. Id is always
-// the local player: the announcement is private and never names anyone else.
+// EventBardsong carries a bard-song announcement's magnitudes.
+// Only found in old records; no longer produced.
 type EventBardsong struct {
 	EventBase
 	Performer string

@@ -1656,36 +1656,6 @@ func (t *eventPublisher) handleNotice(p *packet.GamePacket) {
 		Category: category,
 		Message:  text,
 	})
-
-	// Only the self/buff category carries song announcements; 2 and 3 are
-	// server-wide and world-event broadcasts.
-	if category != noticeCategoryBuff {
-		return
-	}
-
-	// A bard-song announcement is private, so its subject is always the
-	// local player — never the packet's Id.
-	if n, ok := packet.ParseBardsongNotice(text); ok {
-		t.Lock()
-		ownerId := t.ownerId
-		t.Unlock()
-
-		t.publish(&event.EventBardsong{
-			EventBase: event.EventBase{
-				EventId: event.EventIdBardsong,
-				At:      p.At.Unix(),
-				Id:      strconv.FormatUint(ownerId, 10),
-			},
-			Performer: n.Performer,
-			Song:      n.Song,
-			Bonuses:   n.Bonuses,
-			IsEnd:     n.IsEnd,
-		})
-		if n.IsEnd {
-			t.endOwnerBardsong(p.At.Unix())
-		}
-		return
-	}
 }
 
 // handleDeath publishes a player's death or revive; a repeat of the

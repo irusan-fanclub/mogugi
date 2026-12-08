@@ -98,18 +98,6 @@ func (t *eventPublisher) applyBardsongPulse(p *packet.GamePacket, targets []stri
 	}
 }
 
-// endOwnerBardsong disables the owner's buff on a bardsong end notice.
-func (t *eventPublisher) endOwnerBardsong(at int64) {
-	t.Lock()
-	id := t.ownerId
-	b, ok := t.bardsongBuffs[id]
-	delete(t.bardsongBuffs, id)
-	t.Unlock()
-	if ok {
-		t.publish(t.bardsongCondEvent(id, b, at, false))
-	}
-}
-
 // bardsongSnapshotEventsLocked lists active buffs of a cached entity for an
 // F5 snapshot. Caller holds the lock.
 func (t *eventPublisher) bardsongSnapshotEventsLocked(id uint64, at int64) []event.IEvent {
