@@ -8,11 +8,14 @@
 #   .\release.ps1 -Version 0.2.1   # build & package as 0.2.1
 #   .\release.ps1 -SkipTest        # skip lint + both test suites
 #   .\release.ps1 -Force           # override the working-tree and tag guards
+#   .\release.ps1 -Notes F.md      # release notes for the update feed
+#                                  # (default dist/notes-<version>.md)
 
 param(
     [string]$Version = "",
     [switch]$SkipTest,
-    [switch]$Force
+    [switch]$Force,
+    [string]$Notes = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -85,6 +88,20 @@ if (-not $hasGit) {
             exit 1
         }
     }
+}
+
+# The update feed embeds the notes and is signed at the end; check the file
+# now so a missing one does not cost a full build.
+if ([string]::IsNullOrWhiteSpace($Notes)) { $Notes = "dist/notes-$Version.md" }
+if (-not (Test-Path $Notes)) {
+    Write-Host "Release notes file not found: $Notes" -ForegroundColor Red
+    Write-Host "Write the player-facing notes (see docs/release-notes-guide.md) to that path," -ForegroundColor Red
+    Write-Host "or pass -Notes <path>, then run this script again." -ForegroundColor Red
+    exit 1
+}
+if (-not (Test-Path "update-sign.key")) {
+    Write-Host "update-sign.key not found in the repo root (the update feed signing seed)." -ForegroundColor Red
+    exit 1
 }
 
 Write-Host "=== MOGUGI Release v$Version ===" -ForegroundColor Cyan
@@ -249,7 +266,7 @@ try {
 $binDir = "bin"
 if (-not (Test-Path $binDir)) { New-Item -ItemType Directory -Path $binDir | Out-Null }
 
-$ldflags = "-s -w -H windowsgui -X github.com/irusan-fanclub/mogugi/internal/app.Version=$Version $($lic.LDFlag)"
+$ldflags = "-s -w -H windowsgui -X github.com/irusan-fanclub/mogugi/internal/app.Version=$Version -X github.com/irusan-fanclub/mogugi/internal/app.ReleaseBuild=1 $($lic.LDFlag)"
 $apiBin  = "$binDir/mogugi.exe"
 
 go build -ldflags $ldflags -trimpath -o $apiBin ./cmd/mogugi
@@ -313,11 +330,18 @@ try {
 $zipInfo = Get-Item $releaseZip
 Write-Host "Packaged $releaseZip ($([math]::Round($zipInfo.Length / 1MB, 2)) MB)" -ForegroundColor Green
 
+# Sign the update feed with the local seed; CI only verifies it.
+$feedFile = "$distDir/update.json"
+go run ./cmd/updatefeed build --version $Version --notes $Notes --exe $apiBin --gamedata $gameDataDir --out $feedFile
+if ($LASTEXITCODE -ne 0) { Write-Host "update feed signing failed" -ForegroundColor Red; exit 1 }
+Write-Host "Signed $feedFile" -ForegroundColor Green
+
 Write-Host "`n=== Release v$Version ready ===" -ForegroundColor Green
 Write-Host "Artifacts:" -ForegroundColor Cyan
 Write-Host "  $releaseZip" -ForegroundColor Cyan
+Write-Host "  $feedFile" -ForegroundColor Cyan
 Write-Host "Next steps (manual):" -ForegroundColor Cyan
 Write-Host "  git tag v$Version" -ForegroundColor Gray
 Write-Host "  git push github master" -ForegroundColor Gray
 Write-Host "  git push github v$Version" -ForegroundColor Gray
-Write-Host "  gh release create v$Version $releaseZip --title `"v$Version`" --notes `"...`"" -ForegroundColor Gray
+Write-Host "  gh release create v$Version $releaseZip $feedFile --title `"v$Version`" --notes-file $Notes" -ForegroundColor Gray

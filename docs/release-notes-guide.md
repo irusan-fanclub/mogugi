@@ -52,16 +52,50 @@ MOGUGI 的 release note 是寫給**一般玩家**看的，不是給開發者。�
 
 ## 發布流程（參考）
 
-1. `release.ps1` 只產生 `dist/mogugi_<version>.zip`（內含 exe 與 `gamedata/` 資料夾）。
+1. `release.ps1` 產生 `dist/mogugi_<version>.zip`（內含 exe 與 `gamedata/` 資料夾）與簽好章的 `dist/update.json`（見下方「自動更新」）。
 2. **先把 release note 草稿貼給使用者確認。**
 3. `git tag vX.Y.Z` → `git push github master` → `git push github vX.Y.Z`。
-4. `gh release create vX.Y.Z <zip> --title "vX.Y.Z" --notes-file <note>`。
+4. `gh release create vX.Y.Z <zip> dist/update.json --title "vX.Y.Z" --notes-file <note>`。
 5. GitHub release published 會觸發 Discord 公告 workflow（`discord-release.yml`），由 supermogugi bot 發到社群（每個版本只發一次）。
    - 同一個 workflow 會把 zip 鏡像到 `cdn.elden-mogu.com/mogugi/<tag>/`（只有版本號路徑，不提供 latest），公告給的是鏡像連結，
      GitHub release 當備用（GitHub 附件從台灣抓很慢）。
    - 公告不附檔，只放下載連結。
    - 發布後編輯 GitHub release（標題或內文），Discord 上的公告會跟著更新，不會再通知一次。
 6. 需要手動補傳鏡像時用 `python tools/r2-upload.py release <version>`（見該檔開頭的說明）。
+
+## 自動更新
+
+程式啟動後會讀 `cdn.elden-mogu.com/mogugi/update.json`，有新版就提示玩家更新。這個檔案由本機簽章、CI 驗證後才上線。
+
+**release note 檔**
+- `release.ps1` 需要一份 note 檔，預設是 `dist/notes-<version>.md`，也可用 `-Notes <路徑>` 指定。內容就是發布用的 release note（格式見上），同一份會顯示在玩家的更新提示裡。
+- 找不到這個檔時，腳本會在建置前就停下並說明該怎麼寫，不會做到一半才失敗。
+
+**第一個帶自動更新的版本**
+- v0.6.x 沒有自動更新功能，所以第一個帶自動更新的版本，公告一定要明講：v0.6.x 的玩家要自己下載 zip、手動更新一次。
+- 之後的版本都會由 mogugi 自己提示並更新，不用再手動下載。
+
+**遊戲資料更新**
+- 遊戲資料不會單獨發布。資料有變動時，一樣升一個 patch 版本，走 `release.ps1`，以正常的 `vX.Y.Z` release 發布，附 zip 與 `dist/update.json`，也會發 Discord 公告。
+- 公告內文要明講這次有遊戲資料更新，例如「遊戲資料更新至 <source>」。
+- 玩家端只會下載內容有變動的資料檔。
+
+**CI 會檢查什麼**（`discord-release.yml` 的 `publish-update`，只在正式 release 發布後執行）
+- `update.json` 的簽章正確，且 zip 裡每個檔案的大小與 sha256 都和它寫的一致。
+- 不會倒退：程式版本不得低於線上版本，資料的 `buildVersion` 不得低於線上版本。
+- 檔案先上傳到 CDN（版本號路徑，永久快取），再從 CDN 讀回來比對 sha256。
+- 全部檔案都對了之後才換掉 `mogugi/update.json`，換完會清快取並再讀回確認。任何一步失敗，線上的 `update.json` 都維持原樣，玩家不會看到壞掉的更新；失敗時會通知維運頻道。
+- 第一次發布（線上還沒有 `update.json`）會略過「不倒退」的比對，之後一律比對。
+
+**簽章金鑰 `update-sign.key`**
+- 放在 repo 根目錄，只有一行私鑰，已被 git 忽略；它只留在本機，不放進 CI、GitHub 或 supermogugi。
+- 一定要另外備份（例如密碼管理員，加上離線備份一份），不要只留一份在這台電腦上。
+- 遺失就無法再簽出玩家程式信任的 `update.json`：必須換一把新金鑰、把新的公鑰寫進程式、發一個新版，而且**每位玩家要手動重新安裝一次**才能繼續收到自動更新。
+- 遺失後的復原步驟：
+  1. 產生一把新的 Ed25519 金鑰，存成新的 `update-sign.key`，並備份。
+  2. 把新的公鑰 commit 進 `lib/update/pubkey.go`。
+  3. 刪除 R2 上的 `mogugi/update.json`，讓 CI 的 `--live` 驗證走「第一次發布」的路徑（舊簽章與新金鑰對不上，不刪會被擋下）。
+  4. 發一個新版。發布後，每位玩家都要手動下載安裝一次，之後才恢復自動更新。
 
 ## 範本（v0.4.0，符合本準則）
 

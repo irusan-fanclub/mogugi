@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/irusan-fanclub/mogugi/lib/update"
 	"github.com/irusan-fanclub/mogugi/lib/util"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -76,7 +77,7 @@ func NewShell() *Shell {
 		Assets: application.AssetOptions{DisableLogging: true, Handler: http.HandlerFunc(
 			func(w http.ResponseWriter, r *http.Request) {
 				if h := sh.mux.Load(); h != nil {
-					(*h).ServeHTTP(w, r)
+					(*h).ServeHTTP(w, app.MarkDesktopRequest(r))
 					return
 				}
 				http.Error(w, "starting", http.StatusServiceUnavailable)
@@ -198,6 +199,18 @@ func (sh *Shell) Run(srv *app.Server, stopCapture func()) error {
 			}
 			wapp.Quit()
 		}()
+	}
+	app.ApplyHook = func(plan update.Plan, stagingDir string) error {
+		exe, err := os.Executable()
+		if err != nil {
+			logger.Printf("update apply: %v", err)
+			return fail(reasonRelaunch, err)
+		}
+		err = applyAndRelaunch(exe, stagingDir, app.GameDataDir(), plan, app.CloseGameDataIcons, startDetached, quitApp)
+		if err != nil {
+			app.ReopenGameDataIcons()
+		}
+		return err
 	}
 	setupTray(wapp, win, srv.Port, overlays.ToggleLocked, overlays.ToggleHidden, quitApp)
 	handleInterrupt(quitApp, os.Exit)

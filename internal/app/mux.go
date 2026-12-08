@@ -30,6 +30,7 @@ func NewMux(pub *eventPublisher) *http.ServeMux {
 	mux.Handle("/api/logs/usage", requireLicense(http.HandlerFunc(httpHandlerLogsUsage)))
 	mux.Handle("/api/logs/clear", requireLicense(http.HandlerFunc(httpHandlerLogsClear)))
 	mux.Handle("/api/logs/pack", requireLicense(http.HandlerFunc(httpHandlerLogsPack)))
+	registerUpdateRoutes(mux)
 	mux.HandleFunc("/api/license/status", httpHandlerLicenseStatus)
 	mux.HandleFunc("/api/license/oauth/start", httpHandlerLicenseOAuthStart)
 	mux.HandleFunc("/api/status", httpHandlerStatus)
@@ -37,6 +38,7 @@ func NewMux(pub *eventPublisher) *http.ServeMux {
 
 	// Before "/": game data lives next to the exe, not in the embed.
 	gd := newGameData(GameDataDir())
+	liveGameData.Store(gd)
 	gd.checkAtStartup()
 	gd.register(mux)
 

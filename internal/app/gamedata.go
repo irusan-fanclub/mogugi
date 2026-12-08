@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -45,7 +46,9 @@ type gameData struct {
 	mu      sync.Mutex
 	icons   *sql.DB
 	iconsAt time.Time
-	logged  map[string]bool
+	// updating keeps icons.sqlite closed while an update replaces it.
+	updating bool
+	logged   map[string]bool
 }
 
 func newGameData(dir string) *gameData {
@@ -111,11 +114,16 @@ func (g *gameData) serveDb(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, gameDataDbFile, st.ModTime(), f)
 }
 
+var errIconsUpdating = errors.New("icons.sqlite is being updated")
+
 // openIcons opens icons.sqlite read-only on first use and keeps it open.
 // A missing file is retried on the next request, so dropping it in later works.
 func (g *gameData) openIcons() (*sql.DB, time.Time, error) {
 	g.mu.Lock()
 	defer g.mu.Unlock()
+	if g.updating {
+		return nil, time.Time{}, errIconsUpdating
+	}
 	if g.icons != nil {
 		return g.icons, g.iconsAt, nil
 	}
@@ -128,9 +136,8 @@ func (g *gameData) openIcons() (*sql.DB, time.Time, error) {
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	// immutable: never written while mogugi runs. The handle stays open for the process
-	// lifetime, so on Windows icons.sqlite can't be replaced while the app runs;
-	// an updater must swap it before launch.
+	// immutable: never written in place. The handle stays open until
+	// CloseGameDataIcons, which an update calls before replacing the file.
 	u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/"), RawQuery: "mode=ro&immutable=1"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
@@ -154,6 +161,29 @@ func (g *gameData) close() {
 	}
 }
 
+// liveGameData is the instance the server mux serves from.
+var liveGameData atomic.Pointer[gameData]
+
+// CloseGameDataIcons releases icons.sqlite and keeps it closed (icon
+// requests get 503) until ReopenGameDataIcons, so an update can replace it.
+func CloseGameDataIcons() {
+	if g := liveGameData.Load(); g != nil {
+		g.mu.Lock()
+		g.updating = true
+		g.mu.Unlock()
+		g.close()
+	}
+}
+
+// ReopenGameDataIcons lets icon requests open icons.sqlite again after a failed update.
+func ReopenGameDataIcons() {
+	if g := liveGameData.Load(); g != nil {
+		g.mu.Lock()
+		g.updating = false
+		g.mu.Unlock()
+	}
+}
+
 // iconNameRe is canonical decimal ids only: no sign, no leading zero.
 var iconNameRe = regexp.MustCompile(`^[1-9][0-9]*\.png$`)
 
@@ -171,6 +201,10 @@ func (g *gameData) iconHandler(kind string) http.Handler {
 			return
 		}
 		db, modTime, err := g.openIcons()
+		if errors.Is(err, errIconsUpdating) {
+			http.Error(w, "updating", http.StatusServiceUnavailable)
+			return
+		}
 		if err != nil {
 			g.logMissing(gameDataIconsFile, err)
 			http.NotFound(w, r)

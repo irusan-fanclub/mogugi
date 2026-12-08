@@ -42,3 +42,6 @@ mogugi-config.toml*.tmp
 
 # controller scratch
 .superpowers/
+
+# release signing seed (never commit)
+update-sign.key

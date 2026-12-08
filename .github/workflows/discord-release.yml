@@ -7,7 +7,7 @@ on:
     inputs:
       tag:
         # No default: a stray run with one would re-announce that old version.
-        description: 'Release tag to announce, e.g. v0.6.2'
+        description: 'Release tag, e.g. v0.6.2'
         required: true
       json_only:
         description: 'Only rebuild mogugi/releases.json, no announcement'
@@ -303,6 +303,152 @@ jobs:
           [ -n "$ALERT_KEY" ] || { echo "MOGUGI_ALERT_KEY not set; skipping alert"; exit 0; }
           body=$(jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
             '{title: "mogugi releases.json 更新失敗", description: ("發佈頁可能停在舊版。版本：" + $tag), url: $url}')
+          curl -fsS -m 15 -X POST https://mabinogi.elden-mogu.com/mogugi/ops/alert \
+            -H "X-Alert-Key: $ALERT_KEY" -H 'Content-Type: application/json' -d "$body" \
+            || echo "::warning::alert endpoint unreachable"
+
+  # Publishes the signed update feed (mogugi/update.json) that the app checks.
+  # update.json is swapped last, only after every file it names is on the CDN
+  # and reads back with the right sha256, so a failure leaves the old feed live.
+  publish-update:
+    runs-on: ubuntu-latest
+    # The no-downgrade check compares against the live feed, so runs go one at a time.
+    concurrency:
+      group: publish-update
+      cancel-in-progress: false
+    if: >-
+      ${{ (github.event_name == 'workflow_dispatch' && !inputs.json_only) ||
+          (github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false &&
+           startsWith(github.event.release.tag_name, 'v')) }}
+    env:
+      R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      FEED_URL: https://cdn.elden-mogu.com/mogugi/update.json
+    steps:
+      - uses: actions/checkout@v4
+        if: ${{ env.R2_KEY_ID != '' }}
+
+      - uses: actions/setup-go@v5
+        if: ${{ env.R2_KEY_ID != '' }}
+        with:
+          go-version-file: go.mod
+
+      - name: Download the release files
+        if: ${{ env.R2_KEY_ID != '' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          set -euo pipefail
+          case "$TAG" in v*) ;; *) echo "::error::unexpected tag $TAG"; exit 1 ;; esac
+          mkdir -p _rel _files
+          gh release download "$TAG" --repo "${{ github.repository }}" --dir _rel \
+            --pattern '*.zip' --pattern update.json
+          [ "$(ls _rel/*.zip | wc -l)" = 1 ] || { echo "::error::expected exactly one zip"; exit 1; }
+          cp _rel/update.json update.json
+          unzip -q _rel/*.zip -d _files
+
+      # The live feed is 404 only before the very first publish; then there is
+      # nothing to compare with. Any other status stops the run.
+      - name: Verify the feed against the files and the live feed
+        if: ${{ env.R2_KEY_ID != '' }}
+        run: |
+          set -euo pipefail
+          code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Cache-Control: no-cache' "$FEED_URL")
+          case "$code" in
+            200) go run ./cmd/updatefeed verify --feed update.json --files _files \
+                   --live "$FEED_URL" > uploads.tsv ;;
+            404) echo "::warning::no live feed yet (first publish)"
+                 go run ./cmd/updatefeed verify --feed update.json --files _files > uploads.tsv ;;
+            *) echo "::error::live feed returned HTTP $code"; exit 1 ;;
+          esac
+          cat uploads.tsv
+
+      - name: Upload files, read each back, then swap update.json
+        if: ${{ env.R2_KEY_ID != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          ENDPOINT: https://${{ secrets.CLOUDFLARE_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          CF_ZONE_ID: ${{ vars.CF_ZONE_ID }}
+          CF_PURGE_TOKEN: ${{ secrets.CF_PURGE_TOKEN }}
+        run: |
+          set -euo pipefail
+          put() {
+            aws s3api put-object --endpoint-url "$ENDPOINT" \
+              --bucket "$R2_BUCKET" --key "$1" --body "$2" \
+              --content-type "$3" --cache-control "$4" >/dev/null
+          }
+          remote_size() {
+            if out=$(aws s3api head-object --endpoint-url "$ENDPOINT" --bucket "$R2_BUCKET" \
+                --key "$1" --query ContentLength --output text 2>head.err); then
+              echo "$out"
+            elif grep -qE '404|Not Found|NoSuchKey' head.err; then
+              echo none
+            else
+              cat head.err >&2; return 1
+            fi
+          }
+
+          while IFS=$'\t' read -r file key; do
+            [ -n "$key" ] || continue
+            want=$(stat -c %s "$file")
+            have=$(remote_size "$key")
+            if [ "$have" = none ]; then
+              case "$key" in
+                *.exe) ct=application/vnd.microsoft.portable-executable ;;
+                *) ct=application/octet-stream ;;
+              esac
+              put "$key" "$file" "$ct" "public, max-age=31536000, immutable"
+              echo "uploaded $key"
+            elif [ "$have" = "$want" ]; then
+              echo "exists   $key"
+            else
+              echo "::error::$key already exists with size $have, expected $want"
+              exit 1
+            fi
+          done < uploads.tsv
+
+          # Every file must be served by the CDN with the bytes we hold.
+          while IFS=$'\t' read -r file key; do
+            [ -n "$key" ] || continue
+            ok=0
+            for i in 1 2 3; do
+              got=$(curl -fsS "$DL_BASE/$key" | sha256sum | cut -d' ' -f1) || got=
+              if [ "$got" = "$(sha256sum "$file" | cut -d' ' -f1)" ]; then ok=1; break; fi
+              sleep 5
+            done
+            [ "$ok" = 1 ] || { echo "::error::CDN copy of $key does not match"; exit 1; }
+            echo "verified $key"
+          done < uploads.tsv
+
+          # Only now does the feed change: put, purge exactly its URL, read back.
+          put "$R2_PREFIX/update.json" update.json 'application/json; charset=utf-8' 'public, max-age=300'
+          curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
+            -H "Authorization: Bearer $CF_PURGE_TOKEN" -H 'Content-Type: application/json' \
+            --data "{\"files\":[\"$FEED_URL\"]}" > purge.json
+          [ "$(jq -r .success purge.json)" = "true" ] || { cat purge.json; exit 1; }
+          for i in 1 2 3; do
+            if curl -fsS -H 'Cache-Control: no-cache' "$FEED_URL" -o live-after.json \
+                && cmp -s live-after.json update.json; then
+              echo "update.json published"; exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::live update.json does not match this release's feed"
+          exit 1
+
+      - name: Alert the ops channel
+        if: ${{ failure() }}
+        env:
+          ALERT_KEY: ${{ secrets.MOGUGI_ALERT_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: |
+          [ -n "$ALERT_KEY" ] || { echo "MOGUGI_ALERT_KEY not set; skipping alert"; exit 0; }
+          body=$(jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
+            '{title: "mogugi 更新檔發佈失敗", description: ("自動更新的 update.json 沒有更新，玩家仍看到舊版。版本：" + $tag), url: $url}')
           curl -fsS -m 15 -X POST https://mabinogi.elden-mogu.com/mogugi/ops/alert \
             -H "X-Alert-Key: $ALERT_KEY" -H 'Content-Type: application/json' -d "$body" \
             || echo "::warning::alert endpoint unreachable"

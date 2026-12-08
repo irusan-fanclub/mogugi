@@ -35,7 +35,7 @@ type effectiveConfig struct {
 
 // effectiveAppConfig reports the values this process is actually running with.
 func effectiveAppConfig() appConfig {
-	return appConfig{SavePcapng: !noPcapFile, SavePacketLog: savePacketLogRun, AutoOpenBrowser: !noBrowser, AutoPort: autoPort, Port: port, AllowLan: allowLan, DpsDisplay: dpsMode(appCfg.DpsDisplay), MemoryLimitMB: memoryLimitOrDefault(appCfg.MemoryLimitMB)}
+	return appConfig{SavePcapng: !noPcapFile, SavePacketLog: savePacketLogRun, AutoOpenBrowser: !noBrowser, AutoPort: autoPort, Port: port, AllowLan: allowLan, AutoCheckUpdate: appCfg.AutoCheckUpdate, DpsDisplay: dpsMode(appCfg.DpsDisplay), MemoryLimitMB: memoryLimitOrDefault(appCfg.MemoryLimitMB)}
 }
 
 func currentAppConfigView() appConfigView {
@@ -66,6 +66,7 @@ func httpHandlerConfig(w http.ResponseWriter, r *http.Request) {
 			AllowLan        *bool   `json:"allowLan"`
 			DpsDisplay      *string `json:"dpsDisplay"`
 			MemoryLimitMB   *int    `json:"memoryLimitMB"`
+			AutoCheckUpdate *bool   `json:"autoCheckUpdate"`
 		}
 		b, err := io.ReadAll(io.LimitReader(r.Body, 64*1024))
 		if err != nil || json.Unmarshal(b, &body) != nil || body.SavePcapng == nil || body.AutoOpenBrowser == nil || body.AutoPort == nil || body.Port == nil {
@@ -90,6 +91,11 @@ func httpHandlerConfig(w http.ResponseWriter, r *http.Request) {
 			c.AllowLan = *body.AllowLan
 		} else {
 			c.AllowLan = appCfg.AllowLan // omitted (e.g. a stale cached page): keep the stored value
+		}
+		if body.AutoCheckUpdate != nil {
+			c.AutoCheckUpdate = *body.AutoCheckUpdate
+		} else {
+			c.AutoCheckUpdate = appCfg.AutoCheckUpdate
 		}
 		if body.DpsDisplay != nil {
 			c.DpsDisplay = *body.DpsDisplay

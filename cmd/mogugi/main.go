@@ -25,6 +25,12 @@ func main() {
 	// A second instance exits inside NewShell, before any file is written.
 	shell := desktop.NewShell()
 	app.InitRuntime()
+	// Past the single-instance lock: no other instance is mid-update.
+	if exe, err := os.Executable(); err == nil {
+		desktop.CleanupAfterUpdate(exe, app.GameDataDir())
+	} else {
+		util.NewLogger("mogugi").Printf("update cleanup: %v", err)
+	}
 	if len(ignored) > 0 {
 		util.NewLogger("mogugi").Printf("ignoring unknown arguments: %q", ignored)
 	}

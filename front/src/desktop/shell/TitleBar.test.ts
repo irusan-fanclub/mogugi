@@ -13,10 +13,15 @@ vi.mock('@/lib/runtimeEnv', () => ({ isDesktop: () => env.desktop }));
 vi.mock('@/lib/desktopBridge', () => ({ desktopWindow: async () => win, emitDesktop: vi.fn(async () => {}) }));
 
 import TitleBar from './TitleBar.vue';
+import { resetUpdateStatus } from '@/lib/updateStatus';
 
 let w: VueWrapper | null = null;
-beforeEach(() => { env.desktop = true; Object.values(win).forEach(f => f.mockClear()); });
-afterEach(() => { w?.unmount(); w = null; });
+// The update control polls /api/update; answer idle so it stays hidden.
+beforeEach(() => {
+    env.desktop = true; Object.values(win).forEach(f => f.mockClear());
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ state: 'idle' }) })));
+});
+afterEach(() => { w?.unmount(); w = null; resetUpdateStatus(); vi.unstubAllGlobals(); });
 
 const base = { variant: 'main' as const, connected: true, ownerName: '', licenseUser: '', source: null };
 

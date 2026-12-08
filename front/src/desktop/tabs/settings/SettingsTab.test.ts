@@ -89,6 +89,15 @@ describe('SettingsTab application section', () => {
         expect(putConfig).toHaveBeenCalledWith(expect.objectContaining({ allowLan: true }));
         expect(q('[data-saved]').textContent).toContain('重啟後生效');
     });
+    it('autoCheckUpdate defaults on, is sent on save, and has no restart hint', async () => {
+        await mountTab();
+        expect(q('[data-autoupdate]').getAttribute('aria-checked')).toBe('true');
+        expect(q('[data-autoupdate]').textContent).toContain('自動檢查更新');
+        q('[data-autoupdate]').click(); await flushPromises();
+        saveBtn().click(); await flushPromises();
+        expect(putConfig).toHaveBeenCalledWith(expect.objectContaining({ autoCheckUpdate: false }));
+        expect(q('[data-saved]')?.textContent ?? '').not.toContain('自動檢查更新');
+    });
     it('dps switch saves at once without unsaved draft edits', async () => {
         await mountTab();
         await setPort('9000');

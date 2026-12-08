@@ -179,3 +179,29 @@ func TestGameDataIconQueryErrorLoggedOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestCloseGameDataIconsHoldsUntilReopen(t *testing.T) {
+	dir := t.TempDir()
+	writeIconsDb(t, dir)
+	t.Setenv("MOGUGI_GAMEDATA_DIR", dir)
+	mux := NewMux(newEventPublisher(t.Context(), nil))
+	gd := liveGameData.Load()
+	t.Cleanup(func() { ReopenGameDataIcons(); gd.close() })
+	if rec := get(mux, "/icons/skill/1.png"); rec.Code != http.StatusOK {
+		t.Fatalf("before close: %d", rec.Code)
+	}
+	CloseGameDataIcons()
+	if rec := get(mux, "/icons/skill/1.png"); rec.Code != http.StatusServiceUnavailable {
+		t.Fatalf("during update: want 503, got %d", rec.Code)
+	}
+	gd.mu.Lock()
+	reopened := gd.icons != nil
+	gd.mu.Unlock()
+	if reopened {
+		t.Fatal("icons.sqlite reopened during update")
+	}
+	ReopenGameDataIcons()
+	if rec := get(mux, "/icons/skill/1.png"); rec.Code != http.StatusOK {
+		t.Fatalf("after reopen: %d", rec.Code)
+	}
+}

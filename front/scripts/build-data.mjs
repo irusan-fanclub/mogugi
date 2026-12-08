@@ -33,7 +33,7 @@ const LOCAL_SQLITE = process.env.MABITSEQUAL_SQLITE;
 const OUT_GAMEDATA = path.join(FRONT, '..', 'bin', 'gamedata');
 const OUT_DB = path.join(OUT_GAMEDATA, `mabi_${REGION}.sqlite`);
 const OUT_ICONS_DB = path.join(OUT_GAMEDATA, 'icons.sqlite');
-// For a future updater: tells a data-only change apart and verifies downloads.
+// For a future updater: tells a data change apart and verifies downloads.
 const OUT_MANIFEST = path.join(OUT_GAMEDATA, 'manifest.json');
 const MANIFEST_SCHEMA = 1;
 const PUBLIC = path.join(FRONT, 'public');
