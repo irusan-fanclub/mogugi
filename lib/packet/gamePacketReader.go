@@ -42,7 +42,12 @@ type GameServerPacketReader struct {
 
 	logHandle *pcapgo.NgWriter
 	logFd     *os.File
-	linkType  layers.LinkType
+	// logMu serialises capture writes, flushes and the final close: the
+	// reader goroutine writes, Close() may run on any goroutine.
+	logMu      sync.Mutex
+	logClosed  bool
+	logFlushAt time.Time
+	linkType   layers.LinkType
 	// sourceName identifies the pcapng this reader is tied to (basename):
 	// the capture it writes in live mode, or the input it replays. Guarded
 	// by sourceMu — openLog runs on the reader goroutine.
@@ -619,7 +624,7 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 			// Record only accepted streams (after the vet, so foreign
 			// traffic never lands in the pcapng).
 			if logHandle != nil {
-				_ = logHandle.WritePacket(ci, b)
+				t.writeLog(logHandle, ci, b)
 			}
 
 			st.push(tcp.Seq, tcp.Payload, ci.Timestamp, send)
@@ -637,7 +642,12 @@ func (t *GameServerPacketReader) readPacketLoop(ch chan<- gamePacketPayload) {
 		}
 	}
 
-	// Loop ended: flush any remaining pending segments of every stream.
+	// Loop ended: put the buffered tail of the capture on disk (app quit
+	// only cancels ctx, it never calls Close).
+	if logHandle != nil {
+		t.flushLog(logHandle)
+	}
+	// Flush any remaining pending segments of every stream.
 	for _, st := range streams {
 		st.flush(send)
 	}
@@ -680,13 +690,42 @@ func (t *GameServerPacketReader) Close() {
 		if t.fd != nil {
 			t.fd.Close()
 		}
+		t.logMu.Lock()
 		if t.logHandle != nil {
 			t.logHandle.Flush()
 		}
 		if t.logFd != nil {
 			t.logFd.Close()
 		}
+		t.logClosed = true
+		t.logMu.Unlock()
 	})
+}
+
+// logFlushEvery bounds what a crash or kill loses from the capture file.
+const logFlushEvery = time.Second
+
+// writeLog appends one packet to the capture and flushes about once a second,
+// so the file on disk is never more than a second behind.
+func (t *GameServerPacketReader) writeLog(w *pcapgo.NgWriter, ci gopacket.CaptureInfo, b []byte) {
+	t.logMu.Lock()
+	defer t.logMu.Unlock()
+	if t.logClosed {
+		return
+	}
+	_ = w.WritePacket(ci, b)
+	if now := time.Now(); now.Sub(t.logFlushAt) >= logFlushEvery {
+		_ = w.Flush()
+		t.logFlushAt = now
+	}
+}
+
+func (t *GameServerPacketReader) flushLog(w *pcapgo.NgWriter) {
+	t.logMu.Lock()
+	defer t.logMu.Unlock()
+	if !t.logClosed {
+		_ = w.Flush()
+	}
 }
 
 func (t *GameServerPacketReader) PacketCh() <-chan *GamePacket {

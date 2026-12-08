@@ -7,6 +7,7 @@ import (
 	"net"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -309,7 +310,9 @@ func TestReplayEventsSkipPacketWriterClient(t *testing.T) {
 	}
 }
 
-func TestReplayTruncatedFileReportsError(t *testing.T) {
+// A capture closed mid-write ends in a broken block; the replay keeps what
+// it read and says the tail was skipped instead of dropping everything.
+func TestReplayTruncatedFileKeepsReadPart(t *testing.T) {
 	c, _, _ := sourceFixture(t)
 	file := filepath.Join(t.TempDir(), "cap.pcapng")
 	synthPcapng(t, file, snapshotPacket(), snapshotPacket(), snapshotPacket())
@@ -324,9 +327,19 @@ func TestReplayTruncatedFileReportsError(t *testing.T) {
 	if err := c.StartReplay(file, ReplayOptions{}); err != nil {
 		t.Fatal(err)
 	}
-	st := waitReturnedLive(t, c)
-	if st.File != "cap.pcapng" {
-		t.Fatalf("file name lost: %+v", st)
+	waitFinished(t, c)
+	st := c.State()
+	if st.Mode != "replay" || st.Err != "" || !strings.Contains(st.Notice, "已略過") {
+		t.Fatalf("state=%+v", st)
+	}
+}
+
+func TestTruncatedNotice(t *testing.T) {
+	if got := truncatedNotice(995, 1000); got != "封包檔結尾不完整，最後一小段已略過。" {
+		t.Fatalf("tail: %q", got)
+	}
+	if got := truncatedNotice(400, 1000); got != "封包檔在 40% 處讀取中斷，後面的部分已略過。" {
+		t.Fatalf("mid: %q", got)
 	}
 }
 

@@ -82,7 +82,9 @@ func TestImportBattlesOnce(t *testing.T) {
 	}
 }
 
-func TestImportFailureNotRegistered(t *testing.T) {
+// A truncated capture imports what it read, so it is registered: replaying
+// it again must not import the same battles twice.
+func TestImportTruncatedRegistered(t *testing.T) {
 	c, dir := importFixture(t)
 	file := filepath.Join(t.TempDir(), "cap.pcapng")
 	battleFixturePcapng(t, file)
@@ -93,11 +95,11 @@ func TestImportFailureNotRegistered(t *testing.T) {
 	if err := c.StartReplay(file, ReplayOptions{ImportBattles: true}); err != nil {
 		t.Fatal(err)
 	}
-	waitReturnedLive(t, c)
+	waitFinished(t, c)
 	reg, _ := loadImportRegistry(filepath.Join(dir, "imported.json"))
 	sum, _ := hashFile(file)
-	if reg.Has(sum) {
-		t.Fatal("failed replay was registered")
+	if !reg.Has(sum) {
+		t.Fatal("truncated replay was not registered")
 	}
 }
 
