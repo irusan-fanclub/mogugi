@@ -604,7 +604,7 @@ func TestUpdaterDevDirsCheckButNeverApply(t *testing.T) {
 				t.Fatalf("check: %+v", st)
 			}
 			st := u.Start(context.Background())
-			if st.State != UpdateError || st.Error != "開發模式不套用更新" || called {
+			if st.State != UpdateError || st.Error != "更新失敗：開發模式不套用更新" || called {
 				t.Fatalf("apply: %+v called=%v", st, called)
 			}
 			if _, err := os.Stat(filepath.Join(fx.exeDir, UpdateWorkDirName)); err == nil {

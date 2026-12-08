@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -367,5 +368,15 @@ func TestSwapFilesLockedExeGivesAntivirusReason(t *testing.T) {
 	}
 	if got := readFile(t, f.exe); got != "old exe" {
 		t.Fatalf("exe not restored: %q", got)
+	}
+}
+
+func TestExeMoveReason(t *testing.T) {
+	missing := &os.LinkError{Op: "rename", Err: os.ErrNotExist}
+	if got := exeMoveReason(missing); got != reasonExeDir {
+		t.Fatalf("missing staged exe: %q", got)
+	}
+	if got := exeMoveReason(&os.LinkError{Op: "rename", Err: syscall.Errno(32)}); got != reasonExeLock {
+		t.Fatalf("sharing violation: %q", got)
 	}
 }

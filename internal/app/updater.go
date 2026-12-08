@@ -318,7 +318,7 @@ func (u *Updater) begin() bool {
 		return false
 	}
 	if devDirsSet() {
-		u.state, u.errMsg = UpdateError, "開發模式不套用更新"
+		u.state, u.errMsg = UpdateError, "更新失敗：開發模式不套用更新"
 		return false
 	}
 	u.state, u.errMsg, u.progress = UpdateDownloading, "", UpdateProgress{}

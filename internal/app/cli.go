@@ -45,6 +45,7 @@ func UsageText() string {
 環境變數：
   MOGUGI_DATA_DIR     資料目錄（預設為 mogugi.exe 所在目錄），
                       存放 logs、items_log、license.dat、mogugi-config.toml
+                      （設定後不自動套用更新）
 `, Version)
 }
 

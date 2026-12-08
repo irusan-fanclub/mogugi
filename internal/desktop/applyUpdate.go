@@ -38,6 +38,15 @@ const (
 	reasonBadPlan  = "更新內容不正確"
 )
 
+// exeMoveReason blames a scanner only for Windows ERROR_SHARING_VIOLATION (32)
+// or ERROR_ACCESS_DENIED (5); anything else is a folder problem.
+func exeMoveReason(err error) string {
+	if errors.Is(err, syscall.Errno(32)) || errors.Is(err, syscall.Errno(5)) {
+		return reasonExeLock
+	}
+	return reasonExeDir
+}
+
 func fail(reason string, err error) error { return &applyError{reason, err} }
 
 // renameRetry renames, retrying briefly while a reader still holds a file;
@@ -156,7 +165,7 @@ func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeI
 		sw.exe = true
 		if err := renameRetryWith(filepath.Join(stagingDir, exeName), exePath, noop, exeRetryDelays); err != nil {
 			sw.rollback(closeIcons)
-			return nil, fail(reasonExeLock, err)
+			return nil, fail(exeMoveReason(err), err)
 		}
 	}
 	if len(plan.Data) == 0 {
