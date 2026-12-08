@@ -83,7 +83,7 @@ const hiddenWhy = computed(() => {
 
 const TABS = [
     { id: 'battle', label: '戰鬥' }, { id: 'records', label: '紀錄' }, { id: 'characters', label: '角色' },
-    { id: 'items', label: '物品' }, { id: 'equipment', label: '裝備（開發中）' }, { id: 'overlay', label: 'Overlay（測試中）' },
+    { id: 'items', label: '物品' }, { id: 'equipment', label: '裝備（開發中）' }, { id: 'overlay', label: 'Overlay' },
 ];
 const PINNED = [
     { id: 'settings', label: '設定', icon: 'mdi-cog-outline' },
