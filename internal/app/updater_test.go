@@ -200,19 +200,183 @@ func TestUpdaterLoopSkipsWhenOff(t *testing.T) {
 		t.Fatal("checked while off")
 	}
 	u.version = "dev"
-	u.Loop(context.Background(), func() bool { return true }) // returns at once
+	done := make(chan struct{})
+	go func() { u.Loop(context.Background(), func() bool { return true }); close(done) }()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		t.Fatal("dev Loop did not return")
+	}
+	if u.Status().CheckedAt != 0 {
+		t.Fatal("dev build checked")
+	}
+}
+
+func TestUpdaterLoopChecksWhenOn(t *testing.T) {
+	body := []byte("exe-bytes")
+	u := newUpdFixture(t, body, body, nil).updater()
+	u.firstDelay, u.interval = time.Millisecond, time.Hour
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go u.Loop(ctx, func() bool { return true })
+	deadline := time.Now().Add(3 * time.Second)
+	for u.Status().State != UpdateAvailable && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if u.Status().State != UpdateAvailable {
+		t.Fatalf("loop never checked: %+v", u.Status())
+	}
+}
+
+func TestUpdaterOversizedFeedIsNoUpdate(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	fx.feed = []byte(strings.Repeat(" ", 64<<10+1))
+	u := fx.updater()
+	if st := u.check(context.Background(), false); st.State != UpdateIdle || st.Available != nil {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestUpdaterWrongLengthDownloadFails(t *testing.T) {
+	body := []byte("exe-bytes")
+	for name, served := range map[string][]byte{"short": body[:4], "long": append(append([]byte{}, body...), "more"...)} {
+		fx := newUpdFixture(t, body, served, nil)
+		old := ApplyHook
+		ApplyHook = func(update.Plan, string) error { t.Error("hook called"); return nil }
+		u := fx.updater()
+		u.Check(context.Background())
+		st := u.Start(context.Background())
+		ApplyHook = old
+		if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
+			t.Fatalf("%s: %+v", name, st)
+		}
+		left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+		if len(left) != 0 {
+			t.Fatalf("%s: staged files remain: %v", name, left)
+		}
+	}
+}
+
+func waitState(u *Updater, want UpdateState) UpdateStatus {
+	deadline := time.Now().Add(3 * time.Second)
+	for u.Status().State != want && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	return u.Status()
+}
+
+func TestUpdaterStartAsyncReachesReady(t *testing.T) {
+	body := []byte("exe-bytes")
+	old := ApplyHook
+	ApplyHook = nil
+	defer func() { ApplyHook = old }()
+	u := newUpdFixture(t, body, body, nil).updater()
+	u.Check(context.Background())
+	if st := u.StartAsync(context.Background()); st.State != UpdateDownloading {
+		t.Fatalf("immediate state = %s", st.State)
+	}
+	if st := waitState(u, UpdateReady); st.State != UpdateReady {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestUpdaterStartAsyncCallsHook(t *testing.T) {
+	body := []byte("exe-bytes")
+	called := make(chan struct{})
+	old := ApplyHook
+	ApplyHook = func(update.Plan, string) error { close(called); return nil }
+	defer func() { ApplyHook = old }()
+	u := newUpdFixture(t, body, body, nil).updater()
+	u.Check(context.Background())
+	u.StartAsync(context.Background())
+	select {
+	case <-called:
+	case <-time.After(3 * time.Second):
+		t.Fatal("hook not called")
+	}
+}
+
+func TestUpdaterEnabledRules(t *testing.T) {
+	old := ReleaseBuild
+	defer func() { ReleaseBuild = old }()
+	for _, tc := range []struct {
+		rb, feed string
+		want     bool
+	}{
+		{"", "", false}, {"1", "", true}, {"", "http://127.0.0.1:1/u.json", true},
+		{"1", "http://127.0.0.1:1/u.json", true}, {"", "://bad", false}, {"", "nohost", false},
+	} {
+		ReleaseBuild = tc.rb
+		t.Setenv("MOGUGI_UPDATE_FEED", tc.feed)
+		if got := newUpdater(defaultFeedURL, "1.0.0", "", "", nil).enabled; got != tc.want {
+			t.Errorf("rb=%q feed=%q: enabled=%v, want %v", tc.rb, tc.feed, got, tc.want)
+		}
+	}
+}
+
+func TestRedirectPolicy(t *testing.T) {
+	p := redirectPolicy([]string{"cdn.elden-mogu.com", "127.0.0.1"})
+	req := func(u string) *http.Request { r, _ := http.NewRequest("GET", u, nil); return r }
+	cases := []struct {
+		url string
+		via int
+		ok  bool
+	}{
+		{"https://CDN.elden-mogu.com/x", 1, true},
+		{"http://cdn.elden-mogu.com/x", 1, false},
+		{"https://evil.example/x", 1, false},
+		{"http://127.0.0.1:80/x", 1, true},
+		{"https://cdn.elden-mogu.com/x", 10, false},
+		{"https://cdn.elden-mogu.com/x", 9, true},
+	}
+	for _, c := range cases {
+		if err := p(req(c.url), make([]*http.Request, c.via)); (err == nil) != c.ok {
+			t.Errorf("%s via=%d: err=%v, want ok=%v", c.url, c.via, err, c.ok)
+		}
+	}
+}
+
+func TestUpdaterRejectsForeignRedirect(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	foreign := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write(fx.feed) }))
+	defer foreign.Close()
+	redir := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, strings.Replace(foreign.URL, "127.0.0.1", "localhost", 1), http.StatusFound)
+	}))
+	defer redir.Close()
+	u := fx.updater()
+	u.client = newUpdateClient([]string{"127.0.0.1"})
+	u.feedURL = redir.URL
+	if st := u.Check(context.Background()); st.State != UpdateError {
+		t.Fatalf("redirect to foreign host was followed: %+v", st)
+	}
 }
 
 func TestUpdateApiPostRejectsNonLoopback(t *testing.T) {
 	h := updateHandler((*Updater).Check)
+	mk := func(addr, ct string) *http.Request {
+		r := httptest.NewRequest(http.MethodPost, "/api/update/check", nil)
+		r.RemoteAddr = addr
+		if ct != "" {
+			r.Header.Set("Content-Type", ct)
+		}
+		return r
+	}
+	for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data"} {
+		w := httptest.NewRecorder()
+		h(w, mk("127.0.0.1:1", ct))
+		if w.Code != http.StatusUnsupportedMediaType {
+			t.Errorf("content-type %q: code %d, want 415", ct, w.Code)
+		}
+	}
 	for _, tc := range []struct {
 		addr string
 		want int
 	}{{"192.168.1.5:5555", http.StatusForbidden}, {"[::1]:5555", http.StatusOK}, {"127.0.0.1:5555", http.StatusOK}} {
-		r := httptest.NewRequest(http.MethodPost, "/api/update/check", nil)
-		r.RemoteAddr = tc.addr
 		w := httptest.NewRecorder()
-		h(w, r)
+		h(w, mk(tc.addr, "application/json; charset=utf-8"))
 		if w.Code != tc.want {
 			t.Errorf("%s: code %d, want %d", tc.addr, w.Code, tc.want)
 		}

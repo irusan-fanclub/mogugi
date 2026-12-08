@@ -12,7 +12,9 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"mime"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 
@@ -104,13 +106,19 @@ func newUpdater(feedURL, version, exeDir, gameDataDir string, client *http.Clien
 	}
 	return &Updater{
 		feedURL: feedURL, version: version, exeDir: exeDir, gameDir: gameDataDir, client: client,
-		pubHex: update.PublicKeyHex, enabled: ReleaseBuild == "1" || os.Getenv("MOGUGI_UPDATE_FEED") != "",
+		pubHex: update.PublicKeyHex, enabled: ReleaseBuild == "1" || devFeedValid(),
 		firstDelay: 10 * time.Second, interval: 6 * time.Hour, state: UpdateIdle,
 	}
 }
 
 // updateEndpoints applies the dev overrides; they only take effect when
 // MOGUGI_UPDATE_FEED is set. nil hosts means the default CDN host.
+// devFeedValid reports whether MOGUGI_UPDATE_FEED is set to a usable URL.
+func devFeedValid() bool {
+	u, err := url.Parse(os.Getenv("MOGUGI_UPDATE_FEED"))
+	return err == nil && u.Hostname() != ""
+}
+
 func updateEndpoints() (feedURL, pubHex string, hosts []string) {
 	feedURL, pubHex = defaultFeedURL, update.PublicKeyHex
 	env := os.Getenv("MOGUGI_UPDATE_FEED")
@@ -137,6 +145,30 @@ func (t uaTransport) RoundTrip(r *http.Request) (*http.Response, error) {
 	return http.DefaultTransport.RoundTrip(r)
 }
 
+func newUpdateClient(allowed []string) *http.Client {
+	return &http.Client{Transport: uaTransport{ua: "mogugi/" + Version}, CheckRedirect: redirectPolicy(allowed)}
+}
+
+// redirectPolicy follows at most 10 redirects, only to allowed hosts, over
+// https (plain http only for loopback).
+func redirectPolicy(allowed []string) func(*http.Request, []*http.Request) error {
+	return func(r *http.Request, via []*http.Request) error {
+		if len(via) >= 10 {
+			return errors.New("too many redirects")
+		}
+		host := r.URL.Hostname()
+		for _, h := range allowed {
+			if strings.EqualFold(host, h) {
+				if r.URL.Scheme == "https" || (r.URL.Scheme == "http" && isLoopbackHost(host)) {
+					return nil
+				}
+				break
+			}
+		}
+		return errors.New("redirect to a disallowed target")
+	}
+}
+
 // newDefaultUpdater builds the production updater next to the running exe.
 func newDefaultUpdater() *Updater {
 	feed, pub, hosts := updateEndpoints()
@@ -145,17 +177,7 @@ func newDefaultUpdater() *Updater {
 	if allowed == nil {
 		allowed = []string{"cdn.elden-mogu.com"}
 	}
-	client := &http.Client{
-		Transport: uaTransport{ua: "mogugi/" + Version},
-		CheckRedirect: func(r *http.Request, _ []*http.Request) error {
-			for _, h := range allowed {
-				if r.URL.Hostname() == h {
-					return nil
-				}
-			}
-			return errors.New("redirect to a foreign host")
-		},
-	}
+	client := newUpdateClient(allowed)
 	u := newUpdater(feed, Version, filepath.Dir(exe), GameDataDir(), client)
 	u.pubHex, u.hosts = pub, hosts
 	return u
@@ -164,14 +186,20 @@ func newDefaultUpdater() *Updater {
 // updaterInst is nil in replay mode, which never updates.
 var updaterInst *Updater
 
-func (u *Updater) statusLocked() UpdateStatus {
+// snapshotLocked copies the state; the manifest is added by withCurrent
+// after the lock is released.
+func (u *Updater) snapshotLocked() UpdateStatus {
 	st := UpdateStatus{State: u.state, Available: u.available, Progress: u.progress, Error: u.errMsg, CheckedAt: u.checkedAt}
 	st.Current.App = u.version
-	if m, err := update.ReadManifest(u.gameDir); err == nil {
-		st.Current.DataSource, st.Current.DataBuild = m.Source, m.BuildVersion
-	}
 	if !u.enabled {
 		st.State = UpdateDisabled
+	}
+	return st
+}
+
+func (u *Updater) withCurrent(st UpdateStatus) UpdateStatus {
+	if m, err := update.ReadManifest(u.gameDir); err == nil {
+		st.Current.DataSource, st.Current.DataBuild = m.Source, m.BuildVersion
 	}
 	return st
 }
@@ -181,8 +209,9 @@ func (u *Updater) Status() UpdateStatus {
 		return UpdateStatus{State: UpdateDisabled, Current: UpdateCurrent{App: Version}}
 	}
 	u.mu.Lock()
-	defer u.mu.Unlock()
-	return u.statusLocked()
+	st := u.snapshotLocked()
+	u.mu.Unlock()
+	return u.withCurrent(st)
 }
 
 func (u *Updater) busy() bool {
@@ -198,8 +227,8 @@ func (u *Updater) check(ctx context.Context, manual bool) UpdateStatus {
 	}
 	u.mu.Lock()
 	if u.busy() {
-		defer u.mu.Unlock()
-		return u.statusLocked()
+		u.mu.Unlock()
+		return u.Status()
 	}
 	prev := u.state
 	u.state = UpdateChecking
@@ -208,7 +237,12 @@ func (u *Updater) check(ctx context.Context, manual bool) UpdateStatus {
 	plan, err := u.fetchPlan(ctx)
 
 	u.mu.Lock()
-	defer u.mu.Unlock()
+	u.applyCheck(plan, err, manual, prev)
+	u.mu.Unlock()
+	return u.Status()
+}
+
+func (u *Updater) applyCheck(plan update.Plan, err error, manual bool, prev UpdateState) {
 	u.checkedAt = time.Now().Unix()
 	if err != nil {
 		logger.Println("update check failed:", err)
@@ -217,12 +251,12 @@ func (u *Updater) check(ctx context.Context, manual bool) UpdateStatus {
 		} else {
 			u.state = prev
 		}
-		return u.statusLocked()
+		return
 	}
 	u.errMsg, u.progress, u.plan = "", UpdateProgress{}, plan
 	if plan.Empty() {
 		u.state, u.available = UpdateIdle, nil
-		return u.statusLocked()
+		return
 	}
 	u.state = UpdateAvailable
 	u.available = &UpdateAvailableInfo{}
@@ -232,7 +266,6 @@ func (u *Updater) check(ctx context.Context, manual bool) UpdateStatus {
 	if len(plan.Data) > 0 {
 		u.available.Data = &UpdateDataInfo{Source: plan.DataSource}
 	}
-	return u.statusLocked()
 }
 
 func (u *Updater) fetchPlan(ctx context.Context) (update.Plan, error) {
@@ -423,6 +456,11 @@ func (u *Updater) Loop(ctx context.Context, enabled func() bool) {
 	}
 }
 
+func isLoopbackHost(h string) bool {
+	ip := net.ParseIP(h)
+	return strings.EqualFold(h, "localhost") || (ip != nil && ip.IsLoopback())
+}
+
 func isLoopbackRequest(r *http.Request) bool {
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err != nil {
@@ -442,6 +480,11 @@ func updateHandler(post func(*Updater, context.Context) UpdateStatus) http.Handl
 		case post != nil && r.Method == http.MethodPost:
 			if !isLoopbackRequest(r) {
 				http.Error(w, "forbidden", http.StatusForbidden)
+				return
+			}
+			// Blocks cross-site simple POSTs, which cannot set this type.
+			if mt, _, err := mime.ParseMediaType(r.Header.Get("Content-Type")); err != nil || mt != "application/json" {
+				http.Error(w, "content type must be application/json", http.StatusUnsupportedMediaType)
 				return
 			}
 			st = post(updaterInst, r.Context())
