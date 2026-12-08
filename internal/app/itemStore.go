@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/irusan-fanclub/mogugi/lib/packet"
@@ -50,6 +51,7 @@ CREATE TABLE IF NOT EXISTS items (
   injury_min INTEGER NOT NULL DEFAULT 0, injury_max INTEGER NOT NULL DEFAULT 0,
   balance INTEGER NOT NULL DEFAULT 0, critical INTEGER NOT NULL DEFAULT 0,
   bag_item_id INTEGER NOT NULL DEFAULT 0, pocket INTEGER NOT NULL DEFAULT 0,
+  bag_pocket INTEGER NOT NULL DEFAULT 0,
   bag_name TEXT NOT NULL DEFAULT '',
   colors TEXT NOT NULL DEFAULT '',
   metalware TEXT NOT NULL DEFAULT '',
@@ -86,6 +88,10 @@ func openItemStore(path string) (*itemStore, error) {
 		db.Close()
 		return nil, err
 	}
+	if err := migrateBagPocket(db); err != nil {
+		db.Close()
+		return nil, err
+	}
 	if err := migrateAccountHashes(db); err != nil {
 		db.Close()
 		return nil, err
@@ -111,9 +117,9 @@ func insertItemsTx(tx *sql.Tx, entityId int64, storage, bagName string, items []
 		entity_id, storage, item_id, qty, container, pos_x, pos_y,
 		enchant_prefix, enchant_suffix, durability, durability_max,
 		defense, protection, attack_min, attack_max, injury_min, injury_max,
-		balance, critical, bag_item_id, pocket, bag_name, colors, metalware,
+		balance, critical, bag_item_id, pocket, bag_pocket, bag_name, colors, metalware,
 		prefix_effects, suffix_effects, bless_effects, relic_effects, metadata
-	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return err
 	}
@@ -123,7 +129,7 @@ func insertItemsTx(tx *sql.Tx, entityId int64, storage, bagName string, items []
 			entityId, storage, it.ItemID, it.Qty, it.Container, it.PosX, it.PosY,
 			it.EnchantPrefix, it.EnchantSuffix, it.Durability, it.DurabilityMax,
 			it.Defense, it.Protection, it.AttackMin, it.AttackMax, it.InjuryMin, it.InjuryMax,
-			it.Balance, it.Critical, it.BagItemID, it.Pocket, bagName,
+			it.Balance, it.Critical, it.BagItemID, it.Pocket, it.BagPocket, bagName,
 			encodeColors(it.Colors), encodeMetalware(it.Metalware),
 			encodeEffects(it.PrefixEffects), encodeEffects(it.SuffixEffects),
 			encodeEffects(it.BlessEffects), encodeEffects(it.RelicEffects), it.Metadata,
@@ -197,7 +203,7 @@ func (s *itemStore) ReadIndex() ([]IndexEntity, error) {
 		i.storage, i.item_id, i.qty, i.container, i.pos_x, i.pos_y,
 		i.enchant_prefix, i.enchant_suffix, i.durability, i.durability_max,
 		i.defense, i.protection, i.attack_min, i.attack_max, i.injury_min, i.injury_max,
-		i.balance, i.critical, i.bag_item_id, i.pocket, i.bag_name, i.colors, i.metalware,
+		i.balance, i.critical, i.bag_item_id, i.pocket, i.bag_pocket, i.bag_name, i.colors, i.metalware,
 		i.prefix_effects, i.suffix_effects, i.bless_effects, i.relic_effects, i.metadata
 		FROM entities e LEFT JOIN items i ON i.entity_id = e.id
 		ORDER BY e.name, i.storage, i.container, i.pos_y, i.pos_x`)
@@ -214,11 +220,11 @@ func (s *itemStore) ReadIndex() ([]IndexEntity, error) {
 		var storage, container, bagName, colors, metalware sql.NullString
 		var pfx, sfx, bless, relic, metadata sql.NullString
 		var itemId, qty, posX, posY, ep, es, dur, durMax sql.NullInt64
-		var def, prot, aMin, aMax, iMin, iMax, bal, crit, bagId, pocket sql.NullInt64
+		var def, prot, aMin, aMax, iMin, iMax, bal, crit, bagId, pocket, bagPocket sql.NullInt64
 		if err := rows.Scan(&id, &name, &master, &account,
 			&storage, &itemId, &qty, &container, &posX, &posY,
 			&ep, &es, &dur, &durMax, &def, &prot, &aMin, &aMax, &iMin, &iMax,
-			&bal, &crit, &bagId, &pocket, &bagName, &colors, &metalware,
+			&bal, &crit, &bagId, &pocket, &bagPocket, &bagName, &colors, &metalware,
 			&pfx, &sfx, &bless, &relic, &metadata); err != nil {
 			return nil, err
 		}
@@ -242,6 +248,7 @@ func (s *itemStore) ReadIndex() ([]IndexEntity, error) {
 			InjuryMin: uint32(iMin.Int64), InjuryMax: uint32(iMax.Int64),
 			Balance: uint32(bal.Int64), Critical: uint32(crit.Int64),
 			BagItemID: uint32(bagId.Int64), Pocket: uint32(pocket.Int64),
+			BagPocket: uint32(bagPocket.Int64),
 			BagName: bagName.String, Colors: decodeColors(colors.String),
 			Metalware: decodeMetalware(metalware.String),
 			PrefixEffects: decodeEffects(pfx.String), SuffixEffects: decodeEffects(sfx.String),
@@ -286,6 +293,41 @@ func isAccountHash(s string) bool {
 
 func bankEntityName(account string) string {
 	return "bank_" + accountHash(account)
+}
+
+// migrateBagPocket adds items.bag_pocket to databases created before it
+// existed; a no-op when the column is already there.
+func migrateBagPocket(db *sql.DB) error {
+	rows, err := db.Query(`PRAGMA table_info(items)`)
+	if err != nil {
+		return err
+	}
+	found := false
+	for rows.Next() {
+		var cid, notnull, pk int
+		var name, typ string
+		var dflt sql.NullString
+		if err := rows.Scan(&cid, &name, &typ, &notnull, &dflt, &pk); err != nil {
+			rows.Close()
+			return err
+		}
+		if name == "bag_pocket" {
+			found = true
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil || found {
+		return err
+	}
+	_, err = db.Exec(`ALTER TABLE items ADD COLUMN bag_pocket INTEGER NOT NULL DEFAULT 0`)
+	if isDuplicateColumn(err) {
+		return nil // another process migrated first
+	}
+	return err
+}
+
+func isDuplicateColumn(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "duplicate column name")
 }
 
 // migrateAccountHashes rewrites raw account ids left by older builds into

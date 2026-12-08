@@ -18,6 +18,7 @@ export type ItemRow = {
     storage: string;
     container: string;
     pocket: number | '';
+    bagPocket: number | '';
     qty: number;
     pos: string;
     metalware: string;
@@ -33,12 +34,23 @@ export const ITEM_COLUMNS = [
     { title: 'Owner', key: 'master' },
     { title: '存放處', key: 'storage' },
     { title: '背包', key: 'container' },
-    { title: '背包編號', key: 'pocket' },
+    { title: '所在背包編號', key: 'pocket' },
+    { title: '物品背包編號', key: 'bagPocket' },
     { title: '數量', key: 'qty' },
     { title: '座標', key: 'pos' },
 ];
-// Metalware and bag-number columns start hidden.
-export const DEFAULT_COLS = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'metalware' && k !== 'pocket');
+// Metalware starts hidden.
+export const DEFAULT_COLS = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'metalware');
+
+// Columns that existed before the seen-list was introduced.
+const LEGACY_SEEN = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'pocket' && k !== 'bagPocket');
+
+// Adds default-visible columns the user has not seen yet (once), and records them as seen.
+export function mergeNewDefaultCols(cols: string[], seen: string[] | null): { cols: string[]; seen: string[] } {
+    const known = new Set(seen ?? LEGACY_SEEN);
+    const add = DEFAULT_COLS.filter(k => !known.has(k) && !cols.includes(k));
+    return { cols: [...cols, ...add], seen: ITEM_COLUMNS.map(c => c.key) };
+}
 
 // Keeps still-existing keys; nothing valid (or bad JSON) falls back to the defaults.
 export function parseVisibleCols(raw: string | null): string[] {
@@ -139,6 +151,7 @@ export function buildRows(holders: Holder[], o: BuildRowsOptions): ItemRow[] {
         storage: storageText(h),
         container: containerText(h, o.deps),
         pocket: h.pocket ?? '',
+        bagPocket: h.bagPocket || '',
         qty: h.qty,
         pos: `(${h.x},${h.y})`,
         metalware: metalwareText(h, o.deps),

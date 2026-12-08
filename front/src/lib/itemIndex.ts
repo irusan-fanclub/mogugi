@@ -13,6 +13,7 @@ interface ItemExtra {
     bagItemId?: number;  // 所在袋子的 item id（0/undefined = 非袋內）
     bagName?: string;    // display name for named containers such as bank tabs
     pocket?: number;     // 原始 pocket id
+    bagPocket?: number;  // 本身是背包時,內容物所在的 pocket id（0/undefined = 非背包）
     colors?: string[];   // 六色 rrggbb hex
     metadata?: string;   // MetaData1 原始 KV 字串
 }

@@ -65,8 +65,8 @@ func ParseEntitySnapshot(msg Message) (*EntitySnapshot, error) {
 	// items' leftover @12 values.
 	bagByPocket := map[uint32]uint32{}
 	for _, it := range snap.Items {
-		if _, isBag := metaIntValue(it.Metadata, "IBOR"); isBag && it.bagContentPocket != 0 {
-			bagByPocket[it.bagContentPocket] = it.ItemID
+		if _, isBag := metaIntValue(it.Metadata, "IBOR"); isBag && it.BagPocket != 0 {
+			bagByPocket[it.BagPocket] = it.ItemID
 		}
 	}
 	for i := range snap.Items {
@@ -176,6 +176,10 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 				}
 			}
 		}
+	}
+	// @12 is only a content pocket for bags (IBOR); other items hold junk.
+	if _, isBag := metaIntValue(it.Metadata, "IBOR"); !isBag {
+		it.BagPocket = 0
 	}
 	return it, end, true
 }
