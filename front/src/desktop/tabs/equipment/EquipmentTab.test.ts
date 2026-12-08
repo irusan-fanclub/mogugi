@@ -51,6 +51,11 @@ describe('EquipmentTab', () => {
         expect(slot(8).textContent).toContain('無');
         expect(document.body.textContent).toContain('尚未收到角色數值');
     });
+    it('shows a 開發中 notice in the top bar', () => {
+        mountTab();
+        expect(document.querySelector('.toolbar [data-wip]')!.textContent).toBe('開發中');
+    });
+
     it('renders worn items with a brief line', () => {
         ownerEquipment.value = [worn(8, 1)];
         mountTab();

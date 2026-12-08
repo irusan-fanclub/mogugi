@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSkillRows, limitRows, type SkillRow } from './skillRows';
+import { activeCounts, buildSkillRows, fightUses, limitRows, type SkillRow } from './skillRows';
 
 const hit = (SkillId: number, At: number, Damage: number, o: Record<string, unknown> = {}) =>
     ({ SkillId, At, Damage, IsCritical: false, IsDelayed: false, PetId: '', ...o } as never);
@@ -58,9 +58,8 @@ describe('buildSkillRows', () => {
         const d = buildSkillRows({ ...base, damages: [hit(1, 0, 10, { IsDelayed: true })] })[0].cells;
         expect([d.avg, d.min, d.max]).toEqual(['-', '-', '-']);
     });
-    it('uses - for unseen casts and zero span', () => {
+    it('uses - for hits per minute on a zero span', () => {
         const rows = buildSkillRows({ ...base, damages: [hit(1, 0, 10)], playerSpanSec: 0 });
-        expect(rows[0].cells.castCount).toBe('-');
         expect(rows[0].cells.hitsPerMin).toBe('-');
     });
     it('share uses totalDamage when given', () => {
@@ -108,3 +107,53 @@ describe('buildSkillRows activeDps', () => {
     });
 });
 
+
+describe('activeCounts', () => {
+    const uses = [1, 6, 20].map(At => ({ At }));
+    it('excludes hits and casts inside excluded spans', () => {
+        const hits = [1.2, 6.1, 6.3, 20.5].map(At => hit(1, At, 10));
+        expect(activeCounts(hits, uses, [[0, 5]])).toEqual({ casts: 2, hits: 3, rate: 1.5 });
+    });
+    it('with no casts gives null rate', () => {
+        const r = activeCounts([hit(1, 6, 10)], [], []);
+        expect(r.casts).toBe(0);
+        expect(r.rate).toBeNull();
+    });
+});
+
+describe('buildSkillRows active cells', () => {
+    it('fills active cast/hit cells within the range', () => {
+        const rows = buildSkillRows({
+            ...base,
+            damages: [1.2, 6.1, 6.3, 20.5].map(At => hit(1, At, 10)),
+            skillUses: [1, 6, 20, 99].map(At => ({ SkillId: 1, At })),
+            minAt: 0, maxAt: 50, excluded: [[0, 5]],
+        });
+        const c = rows[0].cells;
+        expect([c.activeCastCount, c.activeHitCount, c.activeHitRate]).toEqual(['2', '3', '150%']);
+    });
+    it('counts each hit as a cast for a skill without use records', () => {
+        const c = buildSkillRows({ ...base, damages: [hit(1, 6, 10), hit(1, 8, 10), hit(1, 20, 10)], excluded: [[0, 7]] })[0].cells;
+        expect([c.castCount, c.activeCastCount, c.activeHitCount, c.activeHitRate]).toEqual(['3', '2', '2', '100%']);
+    });
+    it('leaves a skill that has use records unchanged', () => {
+        const c = buildSkillRows({ ...base, damages: [hit(1, 6, 10), hit(1, 8, 10)], skillUses: [{ SkillId: 1, At: 5 }] })[0].cells;
+        expect([c.castCount, c.activeCastCount, c.activeHitCount, c.activeHitRate]).toEqual(['1', '1', '2', '200%']);
+    });
+});
+
+describe('fight-scoped casts', () => {
+    const uses = [1, 5, 10, 20].map(At => ({ SkillId: 1, At }));
+    const span = { start: 4, end: 12 };
+    it('fightUses drops casts outside the span, inclusive', () => {
+        expect(fightUses(uses, span).map(u => u.At)).toEqual([5, 10]);
+        expect(fightUses(uses, null)).toBe(uses);
+    });
+    it('the table counts only casts in the fight, and a manual range still narrows', () => {
+        const damages = [hit(1, 5, 10)];
+        const cast = (skillUses: typeof uses, o = {}) =>
+            buildSkillRows({ ...base, damages, skillUses, ...o })[0].cells.castCount;
+        expect(cast(fightUses(uses, span))).toBe('2');
+        expect(cast(fightUses(uses, span), { minAt: 6, maxAt: 12 })).toBe('1');
+    });
+});

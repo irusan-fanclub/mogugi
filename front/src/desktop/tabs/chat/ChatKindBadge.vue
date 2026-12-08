@@ -12,12 +12,11 @@ const tone = computed(() => kindTone(props.kind));
 </template>
 
 <style scoped>
-/* Fixed width so the settings table lines up; message rows use .compact instead. */
+/* --badge-w is set by the list/table owner so every badge shares the widest label's width. */
 .b {
-    display: inline-block; width: 7.4em; flex: none; padding: 0 4px; border-radius: 3px;
+    display: inline-block; width: var(--badge-w, 7.4em); flex: none; padding: 0 4px; border-radius: 3px;
     font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
-.b.compact { width: auto; min-width: 4em; max-width: 6em; }
 .k-say { background: #2b2f37; color: #d6d9df; }
 .k-party { background: #1f3a2a; color: #7fd39a; }
 .k-wh { background: #3a2440; color: #e0a3f0; }

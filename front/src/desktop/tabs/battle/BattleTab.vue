@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect } from 'vue';
 import {
     actorManager, dcManager, appEvent, raceNameMap, skillNameMap,
     timeRangeMin, timeRangeMax, hiddenSkillColumns, skillColumnOrder, skillRowLimit,
@@ -14,13 +14,14 @@ import { ccValueSummaries, type CcValueSummary } from '@/lib/ccValues';
 import { buildDpsEntities, fightOwner, fightSpan, playerSelfHistory } from '@/lib/effectTimeline';
 import { activeDps, activeSeconds, deathSpans, excludedSpans, invincibleOf, type Span } from '@/lib/activeDps';
 import { DETAIL_COLUMNS, mergeColumnOrder, visibleColumns } from '@/lib/skillColumns';
-import type { SkillRow } from '@/lib/skillRows';
+import { fightUses, type SkillRow } from '@/lib/skillRows';
 import {
     buildTargetList, hideTarget as hideTargetIn, pickNewBoss, targetLabel, targetShortLabel,
 } from '@/lib/targets';
 import { computeGroupedStats, filterByTimeRange } from '@/lib/timeRangeFilter';
 import { deriveMusicBuffCell, type MusicBuffCell } from '@/lib/musicBuff';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
+import { attributedSkillUses } from '@/lib/attribution';
 import { ccSeenIn } from '@/lib/skillCcCoverage';
 import { buildSkillCcSeen, EMPTY_SKILL_CC_SEEN } from '@/lib/skillCcSeen';
 import { aliasOf, clearAlias, clearAllAliases, hasAnyAlias, randomAlias, randomizeAll } from '@/lib/entityAlias';
@@ -47,6 +48,8 @@ import CcResetPrompt from './CcResetPrompt.vue';
 import { captureBattle, SHOT_TEXT, SHOT_WIDTH, shotContextText } from './screenshot';
 import type { PlayerVM } from './battleTypes';
 import { selectedTargetId } from './battleSelection';
+import { laneColorOrder } from './ccSettings';
+import { EMPTY_FIGHT, fightContext, type TargetFight } from '../../windows/fightContext';
 
 const session = useSession();
 const toast = useToast();
@@ -185,6 +188,7 @@ const players = computed((): PlayerVM[] => {
     const all = rows.reduce((s, r) => s + r.totalDamage, 0);
     // Whole-fight exclusions, not range-narrowed; deaths are per player.
     const span = fightSpan(chartEntities.value);
+    const allActors = Object.values(actorManager.value.entityMap);
     const invincible = span ? invincibleOf(chartTarget.value?.conditionHistory, span.end) : [];
     return rows.map(r => {
         const d = r.damages;
@@ -212,22 +216,23 @@ const players = computed((): PlayerVM[] => {
             music,
             hasCondition: r.actor.conditionHistory.length > 0,
             damages: d,
-            skillUses: r.actor.skillUses,
+            skillUses: fightUses(attributedSkillUses(r.actor.id, allActors), span),
         };
     });
 });
 // Chart input: every PC's hits on the selected target. Not narrowed by the time
 // range, because zooming the chart is what sets that range.
-const chartEntities = computed(() => {
+const entitiesFor = (tid: string) => {
     const grouped: Record<string, EntityDamage[]> = {};
     for (const a of Object.values(actorManager.value.entityMap)) {
         if (a.isPC) grouped[a.id] = dcOf(a.id).damages;
     }
     return buildDpsEntities({
         grouped, actorOf, nameOf: (a, id) => prettyName(a as EntityActor) ?? id,
-        targetId: targetId.value, minAt: null, maxAt: null,
+        targetId: tid, minAt: null, maxAt: null,
     });
-});
+};
+const chartEntities = computed(() => entitiesFor(targetId.value));
 // Same order and palette as the chart's lines (dpsTimelineOption colours entity i with series i).
 const seriesColorById = computed(() => new Map(chartEntities.value.map((e, i) =>
     [e.id, `var(--c-series-${(i % SERIES_COUNT) + 1})`])));
@@ -382,13 +387,13 @@ function open(spec: ChartSpec, title: string) {
     openChart(spec, title);
 }
 function openTimeline(p: PlayerVM) {
-    if (p.hasCondition) open({ kind: 'condition', attackerId: p.id }, `CC - ${p.name}`);
+    if (p.hasCondition) open({ kind: 'condition', attackerId: p.id }, `狀態時間軸 - ${p.name}`);
 }
 function openPlayerHits(p: PlayerVM) {
     open({ kind: 'hitlog', attackerId: p.id, targetId: targetId.value }, `${p.name} → All`);
 }
 function openSkillHits(p: PlayerVM, skillId: number) {
-    open({ kind: 'hitlog', attackerId: p.id, targetId: targetId.value, skillId }, `${p.name} → ${skillName(skillId)}`);
+    open({ kind: 'skill', attackerId: p.id, targetId: targetId.value, skillId }, `單一技能分析（${p.name}：${skillName(skillId)}）`);
 }
 
 // --- context menus ---
@@ -500,7 +505,51 @@ onMounted(() => {
         ro.observe(root.value);
     }
 });
+// Publish the values above for the chart windows; they must not recompute them.
+const stopPublish = watchEffect(() => {
+    const am = actorManager.value;
+    const rows = new Map(players.value.map(p => [p.id, p]));
+    const span = fightSpan(chartEntities.value);
+    // Per-target view for windows frozen on a target; built lazily, once per update.
+    const perTarget = new Map<string, TargetFight>();
+    const forTarget = (tid: string): TargetFight => {
+        let tf = perTarget.get(tid);
+        if (tf) return tf;
+        const sp = fightSpan(entitiesFor(tid));
+        const inv = sp ? invincibleOf(actorOf(tid)?.conditionHistory, sp.end) : [];
+        const minAt = timeRangeMin.value, maxAt = timeRangeMax.value;
+        const exclOf = (id: string): Span[] => sp
+            ? excludedSpans(sp.start, [...inv, ...deathSpans(actorOf(id)?.deathHistory ?? [], sp.end)])
+            : [];
+        tf = {
+            span: sp,
+            invincible: inv,
+            excluded: exclOf,
+            activeSec: id => {
+                const base = tid ? dcOf(id).groupedDamages[tid] ?? [] : dcOf(id).damages;
+                const d = filterByTimeRange(base, minAt, maxAt);
+                if (d.length < 2) return null;
+                const sec = activeSeconds([[d[0].At, d[d.length - 1].At]], exclOf(id));
+                return sec > 0 ? sec : null;
+            },
+        };
+        perTarget.set(tid, tf);
+        return tf;
+    };
+    fightContext.value = {
+        span,
+        invincible: span ? invincibleOf(chartTarget.value?.conditionHistory, span.end) : [],
+        excluded: id => rows.get(id)?.excluded ?? [],
+        activeSec: id => rows.get(id)?.activeSec ?? null,
+        forTarget,
+        arcana: id => { const a = am.entityMap[id]; return a ? arcanaOf(a) : null; },
+        statusHistory: selfHistoryById.value,
+        laneColorOrder: laneColorOrder(),
+    };
+});
 onBeforeUnmount(() => {
+    stopPublish();
+    fightContext.value = EMPTY_FIGHT;
     appEvent.value.removeEventListener('clear', onClear);
     ro?.disconnect();
     for (const c of Object.values(collectors)) dcManager.value.removeDamageCollector(c);

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { CHAT_GROUPS, CHAT_KINDS, isKindVisible, type KindVisibility } from '@/lib/chatKinds';
+import { badgeWidth } from '@/lib/chatDisplay';
 import DDialog from '../../ui/DDialog.vue';
 import ChatKindBadge from './ChatKindBadge.vue';
 
@@ -7,6 +8,7 @@ const open = defineModel<boolean>({ default: false });
 const props = defineProps<{ visibility: KindVisibility; kindCounts: Record<string, number> }>();
 const emit = defineEmits<{ toggle: [id: string]; reset: [] }>();
 
+const badgeW = badgeWidth(CHAT_KINDS.filter(k => !k.unsupported));
 const vis = (id: string) => isKindVisible(id, props.visibility);
 const SENDER: Record<string, string> = { server: '伺服器', self: '自己', player: '玩家', npc: 'NPC、怪物' };
 const senders = (s?: string[]) => (s ?? []).map(x => SENDER[x]).join('、');
@@ -14,7 +16,7 @@ const senders = (s?: string[]) => (s ?? []).map(x => SENDER[x]).join('、');
 
 <template>
   <DDialog v-model="open" title="遊戲訊息：分類一覽" :width="760">
-    <table class="tbl" data-kind-table>
+    <table class="tbl" data-kind-table :style="{ '--badge-w': badgeW }">
       <thead>
         <tr><th /><th>類別</th><th>標籤</th><th class="op">Opcode</th><th class="op">Type</th><th class="op">發送者</th><th class="num">當天數量</th></tr>
       </thead>

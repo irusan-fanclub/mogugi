@@ -165,13 +165,22 @@ describe('ChatTab', () => {
         expect(document.querySelector('[data-kind]')).not.toBeNull();
     });
 
-    it('message-row badges are narrow and carry the full label in the title', async () => {
+    it('message-row badges carry the full label in the title', async () => {
         api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
         mountTab();
         await flushPromises();
         const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;
         expect(badge.classList.contains('compact')).toBe(true);
         expect(badge.getAttribute('title')).toContain(badge.textContent!);
+    });
+
+    it('the badge width var follows the longest visible label', async () => {
+        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        mountTab();
+        await flushPromises();
+        const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;
+        const body = document.querySelector<HTMLElement>('[data-body]')!;
+        expect(body.style.getPropertyValue('--badge-w')).toBe(`calc(${badge.textContent!.length}em + 12px)`);
     });
 
     it('an unknown row shows the 未知 badge with Opcode and Type in its title', async () => {

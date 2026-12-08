@@ -20,6 +20,8 @@ const (
 	minChartHeight     = 240
 	defaultChartWidth  = 640
 	defaultChartHeight = 420
+	defaultSkillWidth  = 880
+	defaultSkillHeight = 640
 	// Part of the window that must stay on some screen to be reachable.
 	minVisibleW = 120
 	minVisibleH = 40
@@ -38,6 +40,14 @@ var (
 	mainLimits  = sizeLimits{minWinWidth, minWinHeight, defaultWinWidth, defaultWinHeight}
 	chartLimits = sizeLimits{minChartWidth, minChartHeight, defaultChartWidth, defaultChartHeight}
 )
+
+// limitsFor returns the chart size limits of a kind; skill analysis opens larger.
+func limitsFor(kind string) sizeLimits {
+	if kind == "skill" {
+		return sizeLimits{minChartWidth, minChartHeight, defaultSkillWidth, defaultSkillHeight}
+	}
+	return chartLimits
+}
 
 // clampToScreens makes a remembered main window state safe to apply.
 func clampToScreens(s windowState, screens []rect) windowState {

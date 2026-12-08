@@ -46,7 +46,7 @@ const bossSeen = computed(() => (props.target ? seenCCIds(props.target.condition
 const selfSeen = computed(() => seenCCIds(props.selfHistory ?? props.self?.conditionHistory ?? []));
 
 // --- skill tab ---
-const labelOf = new Map(DETAIL_COLUMNS.map(c => [c.key, c.label]));
+const labelOf = new Map(DETAIL_COLUMNS.map(c => [c.key, c.name ?? c.label]));
 const columnItems = computed(() => mergeColumnOrder(skillColumnOrder.value).map(key => ({
     key,
     label: labelOf.get(key) ?? key,
