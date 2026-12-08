@@ -1,8 +1,8 @@
 // logsApi.ts — LOG folder, usage, clear and pack endpoints (/api/logs/*).
 import { LicenseRequiredError } from './configApi';
 
-export type LogKind = 'log' | 'pcap';
-export interface LogUsage { logBytes: number; pcapBytes: number }
+export type LogKind = 'log' | 'pcap' | 'chat';
+export interface LogUsage { logBytes: number; pcapBytes: number; chatBytes: number }
 export interface ClearResult { freedBytes: number; failed: string[] }
 
 // 207 (partial clear) is a 2xx, so r.ok covers it and the body carries the failures.

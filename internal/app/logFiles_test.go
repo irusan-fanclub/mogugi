@@ -49,7 +49,7 @@ func logsFixture(t *testing.T) string {
 
 func TestLogUsageSumsOnlyMatchingPatterns(t *testing.T) {
 	logsFixture(t)
-	logB, pcapB := logUsage()
+	logB, pcapB, _ := logUsage()
 	if logB != 10+20+100+200+1000 {
 		t.Fatalf("logBytes=%d", logB)
 	}
@@ -102,7 +102,7 @@ func TestUsageIgnoresLookalikesAndBracketDirs(t *testing.T) {
 	writeSized(t, filepath.Join(l, "mogugi_notes.log"), 7777)
 	writeSized(t, filepath.Join(l, "debug_mine.zip"), 7777)
 	writeSized(t, filepath.Join(l, "packet_capture_mine.pcapng"), 7777)
-	if lb, pb := logUsage(); lb != 1330 || pb != 12000 {
+	if lb, pb, _ := logUsage(); lb != 1330 || pb != 12000 {
 		t.Fatalf("lookalikes counted: %d %d", lb, pb)
 	}
 }
@@ -112,7 +112,7 @@ func TestUsageInBracketedInstallDir(t *testing.T) {
 	t.Cleanup(func() { dataDirOverride = old })
 	dataDirOverride = filepath.Join(t.TempDir(), "a[x] b[1]")
 	writeSized(t, filepath.Join(dataDirOverride, "logs", "mogugi_20200101_000001.log"), 42)
-	if lb, _ := logUsage(); lb != 42 {
+	if lb, _, _ := logUsage(); lb != 42 {
 		t.Fatalf("bracket path broke matching: %d", lb)
 	}
 }
@@ -278,7 +278,7 @@ func TestLogEndpoints(t *testing.T) {
 
 	rr := httptest.NewRecorder()
 	httpHandlerLogsUsage(rr, httptest.NewRequest("GET", "/api/logs/usage", nil))
-	if strings.TrimSpace(rr.Body.String()) != `{"logBytes":1330,"pcapBytes":12000}` {
+	if strings.TrimSpace(rr.Body.String()) != `{"chatBytes":0,"logBytes":1330,"pcapBytes":12000}` {
 		t.Fatal(rr.Body.String())
 	}
 	rr = httptest.NewRecorder()
@@ -343,5 +343,74 @@ func TestClearLogsRecyclesInChunks(t *testing.T) {
 	}
 	if len(calls) != 3 || calls[0] != recycleChunk || calls[2] != 5 {
 		t.Fatalf("chunks = %v", calls)
+	}
+}
+
+func chatFixture(t *testing.T) string {
+	dir := logsFixture(t)
+	writeSized(t, filepath.Join(dir, "logs", "chat", "chat_20261207.ndjson"), 300)
+	writeSized(t, filepath.Join(dir, "logs", "chat", "chat_20261208.ndjson"), 400)
+	writeSized(t, filepath.Join(dir, "logs", "chat", "notes.txt"), 99999)
+	return dir
+}
+
+func TestLogUsageCountsChatSeparately(t *testing.T) {
+	chatFixture(t)
+	logB, pcapB, chatB := logUsage()
+	if logB != 1330 || pcapB != 12000 || chatB != 700 {
+		t.Fatalf("usage %d %d %d", logB, pcapB, chatB)
+	}
+}
+
+func TestClearLogKindLogKeepsChat(t *testing.T) {
+	dir := chatFixture(t)
+	stubRecycle(t)
+	if _, _, err := clearLogs("log"); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, c := logUsage(); c != 700 {
+		t.Fatalf("chat bytes after clearing log: %d", c)
+	}
+	_ = dir
+}
+
+func TestClearLogKindChat(t *testing.T) {
+	dir := chatFixture(t)
+	stubRecycle(t)
+	freed, failed, err := clearLogs("chat")
+	if err != nil || freed != 700 || len(failed) != 0 {
+		t.Fatalf("freed=%d failed=%v err=%v", freed, failed, err)
+	}
+	if l, p, c := logUsage(); l != 1330 || p != 12000 || c != 0 {
+		t.Fatalf("after clear: %d %d %d", l, p, c)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "logs", "chat", "notes.txt")); err != nil {
+		t.Fatal("foreign file removed")
+	}
+	rr := httptest.NewRecorder()
+	httpHandlerLogsClear(rr, httptest.NewRequest("POST", "/api/logs/clear?kind=bogus", nil))
+	if rr.Code != 400 || !strings.Contains(rr.Body.String(), "kind 只能是 log、pcap 或 chat") {
+		t.Fatal(rr.Code, rr.Body.String())
+	}
+}
+
+func TestPackLogsExcludesChat(t *testing.T) {
+	dir := chatFixture(t)
+	orig := revealFile
+	t.Cleanup(func() { revealFile = orig })
+	revealFile = func(string) error { return nil }
+	name, err := packLogs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	zr, err := zip.OpenReader(filepath.Join(dir, "logs", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer zr.Close()
+	for _, f := range zr.File {
+		if strings.Contains(f.Name, "chat") {
+			t.Fatalf("chat file packed: %s", f.Name)
+		}
 	}
 }

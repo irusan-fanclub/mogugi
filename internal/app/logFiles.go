@@ -52,15 +52,26 @@ func logKindGlobs(kind string) []string {
 		return []string{"mogugi_????????_??????.log", "packet_log_????????_??????.ndjson", "debug_????????_??????*.zip"}
 	case "pcap":
 		return []string{"packet_capture_????????_??????*.pcapng"}
+	case "chat":
+		return []string{"chat_????????.ndjson"}
 	}
 	return nil
 }
 
-// kindFiles lists regular files in logs/ whose base name matches the kind.
+// logKindDir is the directory a kind lives in; chat has its own subfolder.
+func logKindDir(kind string) string {
+	if kind == "chat" {
+		return chatDir()
+	}
+	return logsDir()
+}
+
+// kindFiles lists regular files in the kind's directory whose base name matches the kind.
 // Matching is on the base name only, so brackets in the install path are safe.
 func kindFiles(kind string) map[string]int64 {
 	out := map[string]int64{}
-	entries, err := os.ReadDir(logsDir())
+	dir := logKindDir(kind)
+	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return out
 	}
@@ -73,7 +84,7 @@ func kindFiles(kind string) map[string]int64 {
 				continue
 			}
 			if fi, err := e.Info(); err == nil {
-				out[filepath.Join(logsDir(), e.Name())] = fi.Size()
+				out[filepath.Join(dir, e.Name())] = fi.Size()
 			}
 			break
 		}
@@ -88,9 +99,9 @@ func sumSizes(m map[string]int64) (n int64) {
 	return n
 }
 
-// logUsage returns the bytes held by text logs and by raw pcapng records.
-func logUsage() (logBytes, pcapBytes int64) {
-	return sumSizes(kindFiles("log")), sumSizes(kindFiles("pcap"))
+// logUsage returns the bytes held by text logs, raw pcapng records and chat logs.
+func logUsage() (logBytes, pcapBytes, chatBytes int64) {
+	return sumSizes(kindFiles("log")), sumSizes(kindFiles("pcap")), sumSizes(kindFiles("chat"))
 }
 
 // isCurrentSessionFile reports files the running process still writes.
@@ -266,8 +277,8 @@ func httpHandlerLogsUsage(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
 		return
 	}
-	l, p := logUsage()
-	writeLicenseJSON(w, http.StatusOK, map[string]int64{"logBytes": l, "pcapBytes": p})
+	l, p, c := logUsage()
+	writeLicenseJSON(w, http.StatusOK, map[string]int64{"logBytes": l, "pcapBytes": p, "chatBytes": c})
 }
 
 func httpHandlerLogsClear(w http.ResponseWriter, r *http.Request) {
@@ -276,7 +287,7 @@ func httpHandlerLogsClear(w http.ResponseWriter, r *http.Request) {
 	}
 	kind := r.URL.Query().Get("kind")
 	if logKindGlobs(kind) == nil {
-		writeConfigError(w, http.StatusBadRequest, "kind 只能是 log 或 pcap")
+		writeConfigError(w, http.StatusBadRequest, "kind 只能是 log、pcap 或 chat")
 		return
 	}
 	freed, failed, err := clearLogs(kind)
