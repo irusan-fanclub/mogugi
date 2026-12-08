@@ -103,7 +103,7 @@ func TestSwapFilesAppAndData(t *testing.T) {
 	}
 }
 
-func TestSwapFilesDataOnly(t *testing.T) {
+func TestSwapFilesWithoutApp(t *testing.T) {
 	f := newSwapFixture(t, false)
 	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestSwapFilesDataOnly(t *testing.T) {
 		t.Fatalf("exe = %q", got)
 	}
 	if _, err := os.Stat(f.exe + ".old"); !os.IsNotExist(err) {
-		t.Fatal("data-only update touched the exe")
+		t.Fatal("update without an app touched the exe")
 	}
 	if got := readFile(t, filepath.Join(f.gd, "icons.sqlite")); got != "new icons" {
 		t.Fatalf("icons = %q", got)

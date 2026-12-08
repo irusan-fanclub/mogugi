@@ -63,7 +63,7 @@ func TestBuildFeedKeys(t *testing.T) {
 		t.Fatalf("bad app meta %+v", f.App)
 	}
 	d := f.Data
-	if d.Source != "tw-v173" || d.BuildVersion != 9 || d.MinApp != "0.7.0" || len(d.Files) != 2 {
+	if d.Source != "tw-v173" || d.BuildVersion != 9 || len(d.Files) != 2 {
 		t.Fatalf("bad data %+v", d)
 	}
 	want := "https://cdn.elden-mogu.com/mogugi-data/" + sum(a)[:16] + "/mabi_tw.sqlite"
@@ -72,31 +72,6 @@ func TestBuildFeedKeys(t *testing.T) {
 	}
 	if KeyFor(want) != "mogugi-data/"+sum(a)[:16]+"/mabi_tw.sqlite" {
 		t.Fatal("KeyFor")
-	}
-}
-
-func TestBuildFeedDataOnlyKeepsApp(t *testing.T) {
-	in, _, _ := fixture(t)
-	base, err := BuildFeed(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	in2 := in
-	in2.AppVersion, in2.ExePath, in2.NotesPath = "", "", ""
-	in2.DataOnly, in2.Base = true, &base
-	f, err := BuildFeed(in2)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if f.App == nil || f.App.Version != "0.7.0" || f.App.Files[0] != base.App.Files[0] || f.App.Notes != base.App.Notes {
-		t.Fatalf("app not kept: %+v", f.App)
-	}
-	if f.Data.MinApp != "0.7.0" {
-		t.Fatalf("minApp %q", f.Data.MinApp)
-	}
-	in2.Base = nil
-	if _, err := BuildFeed(in2); err == nil {
-		t.Fatal("data-only without base must fail")
 	}
 }
 
@@ -156,7 +131,7 @@ func TestVerifyRefusesDowngrade(t *testing.T) {
 		t.Fatal("data downgrade must fail")
 	}
 	if err := CheckNoDowngrade(feedWith("0.7.0", 9), feedWith("0.7.0", 10)); err != nil {
-		t.Fatalf("data-only release: %v", err)
+		t.Fatalf("data upgrade: %v", err)
 	}
 	if err := CheckNoDowngrade(live, feedWith("0.7.0", 10)); err != nil {
 		t.Fatalf("identical: %v", err)
@@ -169,11 +144,11 @@ func TestVerifyMissingOrWrongFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "mogugi_0.7.0.exe"), []byte("MZ-fake-exe"))
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data"))
-	if _, err := VerifyFiles(f, dir, nil); err == nil {
+	if _, err := VerifyFiles(f, dir); err == nil {
 		t.Fatal("missing icons must fail")
 	}
 	writeFile(t, filepath.Join(dir, "icons.sqlite"), []byte("bbbbbb-icons")) // root fallback
-	ups, err := VerifyFiles(f, dir, nil)
+	ups, err := VerifyFiles(f, dir)
 	if err != nil || len(ups) != 3 {
 		t.Fatalf("ok case: %v %v", ups, err)
 	}
@@ -181,47 +156,19 @@ func TestVerifyMissingOrWrongFile(t *testing.T) {
 		t.Fatalf("key %q", ups[0].Key)
 	}
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-DATA"))
-	if _, err := VerifyFiles(f, dir, nil); err == nil {
+	if _, err := VerifyFiles(f, dir); err == nil {
 		t.Fatal("wrong sha must fail")
 	}
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data-longer"))
-	if _, err := VerifyFiles(f, dir, nil); err == nil {
+	if _, err := VerifyFiles(f, dir); err == nil {
 		t.Fatal("wrong size must fail")
-	}
-}
-
-func TestVerifyDataOnlyUsesLiveApp(t *testing.T) {
-	in, _, _ := fixture(t)
-	live, _ := BuildFeed(in)
-	in.DataOnly, in.Base = true, &live
-	f, err := BuildFeed(in)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dir := t.TempDir()
-	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data"))
-	writeFile(t, filepath.Join(dir, "gamedata", "icons.sqlite"), []byte("bbbbbb-icons"))
-	ups, err := VerifyFiles(f, dir, &live)
-	if err != nil || len(ups) != 2 {
-		t.Fatalf("want 2 data uploads: %v %v", ups, err)
-	}
-	if _, err := VerifyFiles(f, dir, nil); err == nil {
-		t.Fatal("no live feed must fail")
-	}
-	other := live
-	app := *live.App
-	app.Files = []File{app.Files[0]}
-	app.Files[0].SHA256 = strings.Repeat("c", 64)
-	other.App = &app
-	if _, err := VerifyFiles(f, dir, &other); err == nil {
-		t.Fatal("different live exe must fail")
 	}
 }
 
 func TestVerifyRejectsPathName(t *testing.T) {
 	f := goodFeed()
 	f.Data.Files[0].Name = "sub/x.sqlite"
-	if _, err := VerifyFiles(f, t.TempDir(), nil); err == nil {
+	if _, err := VerifyFiles(f, t.TempDir()); err == nil {
 		t.Fatal("path name must fail")
 	}
 }

@@ -177,19 +177,6 @@ func TestDecideAppAndData(t *testing.T) {
 	}
 }
 
-func TestDecideMinApp(t *testing.T) {
-	f := goodFeed()
-	f.Data.MinApp = "0.8.0"
-	f.App.Version = "0.7.0"
-	if p := Decide(f, "0.7.0", localManifest(), nil); len(p.Data) != 0 {
-		t.Fatalf("data should be skipped: %+v", p.Data)
-	}
-	f.App.Version = "0.8.0"
-	if p := Decide(f, "0.7.0", localManifest(), nil); len(p.Data) == 0 || p.App == nil {
-		t.Fatalf("data expected with app update: %+v", p)
-	}
-}
-
 func TestDecideMissingManifest(t *testing.T) {
 	p := Decide(goodFeed(), "0.7.0", Manifest{}, os.ErrNotExist)
 	if len(p.Data) != 2 {
@@ -276,15 +263,5 @@ func TestValidateRejectsBadVersions(t *testing.T) {
 	f.App.Version = "latest"
 	if f.Validate() == nil {
 		t.Fatal("bad app version must fail")
-	}
-	g := goodFeed()
-	g.Data.MinApp = "x.y"
-	if g.Validate() == nil {
-		t.Fatal("bad minApp must fail")
-	}
-	h := goodFeed()
-	h.Data.MinApp = "0.6.0"
-	if err := h.Validate(); err != nil {
-		t.Fatal(err)
 	}
 }

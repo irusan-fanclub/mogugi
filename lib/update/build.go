@@ -21,8 +21,6 @@ const cdnBase = "https://" + defaultHost + "/"
 // BuildInput describes one release to turn into a feed.
 type BuildInput struct {
 	AppVersion, NotesPath, ExePath, GameDataDir string
-	Base                                        *Feed
-	DataOnly                                    bool
 	Now                                         time.Time
 }
 
@@ -55,43 +53,32 @@ func hashFile(p string) (int64, string, error) {
 // BuildFeed assembles an unsigned feed from local release inputs.
 func BuildFeed(in BuildInput) (Feed, error) {
 	f := Feed{Schema: 1}
-	minApp := in.AppVersion
-	if in.DataOnly {
-		if in.Base == nil || in.Base.App == nil {
-			return Feed{}, errors.New("data-only release needs a base feed with an app section")
-		}
-		app := *in.Base.App
-		app.Files = append([]File(nil), app.Files...)
-		f.App = &app
-		minApp = app.Version
-	} else {
-		if CompareVersions(in.AppVersion, "0.0.0") < 0 {
-			return Feed{}, fmt.Errorf("bad app version %q", in.AppVersion)
-		}
-		size, sha, err := hashFile(in.ExePath)
-		if err != nil {
-			return Feed{}, err
-		}
-		name := "mogugi_" + in.AppVersion + ".exe"
-		notes, err := os.ReadFile(in.NotesPath)
-		if err != nil {
-			return Feed{}, err
-		}
-		f.App = &AppRelease{
-			Version:     in.AppVersion,
-			Notes:       strings.TrimSpace(string(notes)),
-			PublishedAt: in.Now.UTC().Format(time.RFC3339),
-			Files: []File{{
-				Name: name, URL: cdnBase + "mogugi/v" + in.AppVersion + "/" + name,
-				Size: size, SHA256: sha,
-			}},
-		}
+	if CompareVersions(in.AppVersion, "0.0.0") < 0 {
+		return Feed{}, fmt.Errorf("bad app version %q", in.AppVersion)
+	}
+	size, sha, err := hashFile(in.ExePath)
+	if err != nil {
+		return Feed{}, err
+	}
+	name := "mogugi_" + in.AppVersion + ".exe"
+	notes, err := os.ReadFile(in.NotesPath)
+	if err != nil {
+		return Feed{}, err
+	}
+	f.App = &AppRelease{
+		Version:     in.AppVersion,
+		Notes:       strings.TrimSpace(string(notes)),
+		PublishedAt: in.Now.UTC().Format(time.RFC3339),
+		Files: []File{{
+			Name: name, URL: cdnBase + "mogugi/v" + in.AppVersion + "/" + name,
+			Size: size, SHA256: sha,
+		}},
 	}
 	m, err := ReadManifest(in.GameDataDir)
 	if err != nil {
 		return Feed{}, err
 	}
-	d := &DataRelease{Source: m.Source, BuildVersion: m.BuildVersion, MinApp: minApp}
+	d := &DataRelease{Source: m.Source, BuildVersion: m.BuildVersion}
 	for _, mf := range m.Files {
 		size, sha, err := hashFile(filepath.Join(in.GameDataDir, mf.Name))
 		if err != nil {
@@ -143,8 +130,7 @@ func CheckNoDowngrade(live, next Feed) error {
 
 // VerifyFiles checks every feed file under dir and lists the uploads.
 // Exes live at the root; data files under gamedata/, falling back to the root.
-// An app file absent from dir is fine if live lists the identical file.
-func VerifyFiles(f Feed, dir string, live *Feed) ([]Upload, error) {
+func VerifyFiles(f Feed, dir string) ([]Upload, error) {
 	var ups []Upload
 	check := func(fl File, exe bool) error {
 		if filepath.Base(fl.Name) != fl.Name {
@@ -164,13 +150,6 @@ func VerifyFiles(f Feed, dir string, live *Feed) ([]Upload, error) {
 			}
 			ups = append(ups, Upload{Local: p, Key: KeyFor(fl.URL)})
 			return nil
-		}
-		if exe && live != nil && live.App != nil {
-			for _, lf := range live.App.Files {
-				if lf == fl {
-					return nil
-				}
-			}
 		}
 		return fmt.Errorf("%s: not found under %s", fl.Name, dir)
 	}

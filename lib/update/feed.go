@@ -38,7 +38,6 @@ type AppRelease struct {
 type DataRelease struct {
 	Source       string `json:"source"`
 	BuildVersion int    `json:"buildVersion"`
-	MinApp       string `json:"minApp,omitempty"`
 	Files        []File `json:"files"`
 }
 
@@ -115,9 +114,6 @@ func (f Feed) validate(hosts []string) error {
 		}
 	}
 	if f.Data != nil {
-		if _, ok := parseVersion(f.Data.MinApp); !ok && f.Data.MinApp != "" {
-			return fmt.Errorf("feed: bad minApp %q", f.Data.MinApp)
-		}
 		if err := validateFiles(f.Data.Files, hosts); err != nil {
 			return err
 		}
@@ -223,13 +219,11 @@ func (p Plan) Empty() bool { return p.App == nil && len(p.Data) == 0 }
 // Decide compares the feed with the running app and local gamedata.
 func Decide(f Feed, curVersion string, local Manifest, localErr error) Plan {
 	var p Plan
-	effective := curVersion
 	if f.App != nil && CompareVersions(f.App.Version, curVersion) > 0 {
 		p.App = f.App
-		effective = f.App.Version
 	}
 	d := f.Data
-	if d == nil || CompareVersions(effective, d.MinApp) < 0 {
+	if d == nil {
 		return p
 	}
 	if localErr == nil && d.BuildVersion < local.BuildVersion {

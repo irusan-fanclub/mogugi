@@ -8,10 +8,9 @@
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-// data-* tags carry update data only; the release page lists app versions.
-const published = (r) => !r.draft && !r.prerelease && !!r.published_at && /^v/.test(r.tag_name ?? '');
+const published = (r) => !r.draft && !r.prerelease && !!r.published_at;
 
-export function sortedPublished(ghReleases) {
+function sortedPublished(ghReleases) {
   return ghReleases.filter(published)
     .sort((a, b) => Date.parse(b.published_at) - Date.parse(a.published_at));
 }

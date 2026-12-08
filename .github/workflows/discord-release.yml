@@ -7,7 +7,7 @@ on:
     inputs:
       tag:
         # No default: a stray run with one would re-announce that old version.
-        description: 'Release tag, e.g. v0.6.2 or data-tw-v173-b9'
+        description: 'Release tag, e.g. v0.6.2'
         required: true
       json_only:
         description: 'Only rebuild mogugi/releases.json, no announcement'
@@ -34,11 +34,9 @@ jobs:
     runs-on: ubuntu-latest
     # Release edits go through announce-edit; json_only runs only refresh
     # releases.json (job below).
-    # data-* releases only feed the updater: no announcement.
     if: >-
-      ${{ (github.event_name == 'workflow_dispatch' && !inputs.json_only && !startsWith(inputs.tag, 'data-')) ||
-          (github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false &&
-           !startsWith(github.event.release.tag_name, 'data-')) }}
+      ${{ (github.event_name == 'workflow_dispatch' && !inputs.json_only) ||
+          (github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false) }}
     env:
       R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
     steps:
@@ -182,8 +180,7 @@ jobs:
   announce-edit:
     runs-on: ubuntu-latest
     if: >-
-      ${{ github.event_name == 'release' && github.event.action == 'edited' && github.event.release.prerelease == false &&
-          !startsWith(github.event.release.tag_name, 'data-') }}
+      ${{ github.event_name == 'release' && github.event.action == 'edited' && github.event.release.prerelease == false }}
     concurrency:
       group: announce-edit-${{ github.event.release.tag_name }}
       cancel-in-progress: false
@@ -322,7 +319,7 @@ jobs:
     if: >-
       ${{ (github.event_name == 'workflow_dispatch' && !inputs.json_only) ||
           (github.event_name == 'release' && github.event.action == 'published' && github.event.release.prerelease == false &&
-           (startsWith(github.event.release.tag_name, 'v') || startsWith(github.event.release.tag_name, 'data-'))) }}
+           startsWith(github.event.release.tag_name, 'v')) }}
     env:
       R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       FEED_URL: https://cdn.elden-mogu.com/mogugi/update.json
@@ -342,7 +339,7 @@ jobs:
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
           set -euo pipefail
-          case "$TAG" in v*|data-*) ;; *) echo "::error::unexpected tag $TAG"; exit 1 ;; esac
+          case "$TAG" in v*) ;; *) echo "::error::unexpected tag $TAG"; exit 1 ;; esac
           mkdir -p _rel _files
           gh release download "$TAG" --repo "${{ github.repository }}" --dir _rel \
             --pattern '*.zip' --pattern update.json

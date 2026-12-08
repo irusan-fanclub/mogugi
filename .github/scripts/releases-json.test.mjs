@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReleases, latestTag, sortedPublished } from './releases-json.mjs';
+import { buildReleases, latestTag } from './releases-json.mjs';
 
 const opts = { dlBase: 'https://cdn.elden-mogu.com', prefix: 'mogugi', now: new Date('2026-11-07T00:00:00Z') };
 
@@ -75,11 +75,4 @@ test('zip-only release: zip link present, exe null', () => {
   const out = buildReleases([r], new Set(['mogugi/v0.7.0/mogugi_0.7.0.zip']), opts);
   assert.equal(out.releases[0].exe, null);
   assert.equal(out.releases[0].zip.url, 'https://cdn.elden-mogu.com/mogugi/v0.7.0/mogugi_0.7.0.zip');
-});
-
-test('ignores data-* tags', () => {
-  const data = gh('data-tw-b5', '2026-11-08T00:00:00Z');
-  const out = buildReleases([gh('v0.6.1', '2026-11-05T16:57:54Z'), data], keysFor('v0.6.1'), opts);
-  assert.deepEqual(out.releases.map((r) => r.tag), ['v0.6.1']);
-  assert.equal(sortedPublished([data, gh('v0.6.1', '2026-11-05T16:57:54Z')])[0].tag_name, 'v0.6.1');
 });

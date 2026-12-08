@@ -71,12 +71,10 @@ MOGUGI 的 release note 是寫給**一般玩家**看的，不是給開發者。�
 - `release.ps1` 需要一份 note 檔，預設是 `dist/notes-<version>.md`，也可用 `-Notes <路徑>` 指定。內容就是發布用的 release note（格式見上），同一份會顯示在玩家的更新提示裡。
 - 找不到這個檔時，腳本會在建置前就停下並說明該怎麼寫，不會做到一半才失敗。
 
-**兩種 release**
-- 程式版本：`release.ps1`。tag `vX.Y.Z`，附 zip 與 `dist/update.json`，會發 Discord 公告。
-- 遊戲資料：`release-data.ps1`。只換遊戲資料、不換 exe，tag `data-<source>-b<N>`，附 `mogugi-data_<source>-b<N>.zip` 與 `dist/update.json`。
-  - 腳本會以線上現有的 `update.json` 為底，只換資料的部分。
-  - 這種 release 不發 Discord 公告，也不會出現在發佈頁清單。
-  - 標題用「遊戲資料 <source>」，內文簡單寫「遊戲資料更新至 <source>」即可。
+**遊戲資料更新**
+- 遊戲資料不會單獨發布。資料有變動時，一樣升一個 patch 版本，走 `release.ps1`，以正常的 `vX.Y.Z` release 發布，附 zip 與 `dist/update.json`，也會發 Discord 公告。
+- 公告內文要明講這次有遊戲資料更新，例如「遊戲資料更新至 <source>」。
+- 玩家端只會下載內容有變動的資料檔。
 
 **CI 會檢查什麼**（`discord-release.yml` 的 `publish-update`，只在正式 release 發布後執行）
 - `update.json` 的簽章正確，且 zip 裡每個檔案的大小與 sha256 都和它寫的一致。

@@ -22,7 +22,7 @@ const keyFile = "update-sign.key"
 const usage = `usage:
   updatefeed keygen
   updatefeed build --version X --notes F --exe P --gamedata D --out FILE
-                   [--data-only --base URL_OR_FILE] [--key update-sign.key]
+                   [--key update-sign.key]
   updatefeed verify --feed FILE --files DIR [--live URL_OR_FILE]
 
 verify prints "<local path><TAB><r2 key>" lines for the upload step.
@@ -112,8 +112,6 @@ func build(args []string) error {
 	exe := fs.String("exe", "", "app exe")
 	gd := fs.String("gamedata", "", "gamedata dir")
 	out := fs.String("out", "", "output update.json")
-	dataOnly := fs.Bool("data-only", false, "data-only release")
-	base := fs.String("base", "", "live feed URL or file (data-only)")
 	key := fs.String("key", keyFile, "signing seed file")
 	if err := fs.Parse(args); err != nil {
 		return err
@@ -122,17 +120,7 @@ func build(args []string) error {
 		return errors.New("--out and --gamedata are required")
 	}
 	in := update.BuildInput{AppVersion: *ver, NotesPath: *notes, ExePath: *exe, GameDataDir: *gd,
-		DataOnly: *dataOnly, Now: time.Now()}
-	if *dataOnly {
-		if *base == "" {
-			return errors.New("--data-only needs --base")
-		}
-		b, err := loadFeed(*base)
-		if err != nil {
-			return fmt.Errorf("base: %w", err)
-		}
-		in.Base = &b
-	}
+		Now: time.Now()}
 	feed, err := update.BuildFeed(in)
 	if err != nil {
 		return err
@@ -170,7 +158,6 @@ func verify(args []string) error {
 	if err != nil {
 		return err
 	}
-	var lf *update.Feed
 	if *live != "" {
 		l, err := loadFeed(*live)
 		if err != nil {
@@ -179,9 +166,8 @@ func verify(args []string) error {
 		if err := update.CheckNoDowngrade(l, f); err != nil {
 			return err
 		}
-		lf = &l
 	}
-	ups, err := update.VerifyFiles(f, *dir, lf)
+	ups, err := update.VerifyFiles(f, *dir)
 	if err != nil {
 		return err
 	}
