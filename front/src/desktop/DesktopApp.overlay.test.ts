@@ -14,7 +14,7 @@ vi.mock('@/lib/backendSession', () => ({
         notice: ref(null), messageBox: ref(null), connect: vi.fn(),
     }),
 }));
-vi.mock('@/lib/gameData', () => ({ loadNameMaps: async () => {} }));
+vi.mock('@/lib/gameData', () => ({ loadNameMaps: async () => true }));
 vi.mock('@/lib/iconFallback', () => ({ installIconFallback: () => () => {} }));
 vi.mock('@/lib/runtimeEnv', () => ({ wsUrl: () => 'ws://x/ws', isDesktop: () => true }));
 vi.mock('./windows/chartHub', () => ({ startChartHub: vi.fn(async () => () => {}) }));

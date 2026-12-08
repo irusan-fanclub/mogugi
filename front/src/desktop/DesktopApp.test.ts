@@ -15,7 +15,7 @@ const sessionMock = vi.hoisted(() => ({
     createBackendSession: vi.fn(),
 }));
 vi.mock('@/lib/backendSession', () => sessionMock);
-const loadNameMaps = vi.hoisted(() => vi.fn(async () => {}));
+const loadNameMaps = vi.hoisted(() => vi.fn(async () => true));
 vi.mock('@/lib/gameData', () => ({ loadNameMaps }));
 vi.mock('@/lib/iconFallback', () => ({ installIconFallback: vi.fn(() => () => {}) }));
 vi.mock('@/lib/runtimeEnv', () => ({ wsUrl: () => 'ws://127.0.0.1:1/ws', isDesktop: () => false }));
@@ -91,6 +91,17 @@ describe('DesktopApp', () => {
         expect(w.find('[data-license-screen]').exists()).toBe(false);
         expect(w.find('[data-boot-error]').text()).toContain('maps broke');
         expect(sessionMock.createBackendSession).not.toHaveBeenCalled();
+    });
+
+    it('missing game data still boots, with a notice', async () => {
+        stubStatus(true);
+        sessionMock.createBackendSession.mockReturnValue(fakeSession());
+        loadNameMaps.mockResolvedValueOnce(false);
+        w = mount(DesktopApp);
+        await flushPromises();
+        expect(w.find('[data-boot-error]').exists()).toBe(false);
+        expect(w.find('[role=tablist]').exists()).toBe(true);
+        expect(document.body.textContent).toContain('遊戲資料缺少，名稱與圖示無法顯示');
     });
 
     it('a failing session creation shows the error', async () => {

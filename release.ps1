@@ -263,36 +263,61 @@ Write-Step "Packaging..."
 $distDir = "dist"
 if (-not (Test-Path $distDir)) { New-Item -ItemType Directory -Path $distDir | Out-Null }
 
-$releaseExe = "$distDir/mogugi_$Version.exe"
+$releaseExe = "mogugi_$Version.exe"
 $releaseZip = "$distDir/mogugi_$Version.zip"
 
-# A previously packaged build left running holds a lock on its own exe, and
-# the raw Access-denied that surfaces here is unhelpfully far from the cause.
-foreach ($stale in @($releaseExe, $releaseZip)) {
+# Drop the previous zip, and any standalone exe left by older releases (zip only now).
+foreach ($stale in @($releaseZip, "$distDir/$releaseExe")) {
     if (-not (Test-Path $stale)) { continue }
     try {
         Remove-Item $stale -Force
     } catch {
-        Write-Host "Cannot replace $stale — the file is in use." -ForegroundColor Red
-        Write-Host "A previously packaged mogugi is probably still running; close it and re-run." -ForegroundColor Red
+        Write-Host "Cannot replace $stale - the file is in use." -ForegroundColor Red
         exit 1
     }
 }
 
-Copy-Item $apiBin $releaseExe
-$exeInfo = Get-Item $releaseExe
-Write-Host "Packaged $releaseExe ($([math]::Round($exeInfo.Length / 1MB, 2)) MB)" -ForegroundColor Green
+# Names and icons ship as files next to the exe (build-data.mjs wrote them).
+$gameDataDir = "$binDir/gamedata"
+foreach ($f in @("mabi_tw.sqlite", "icons.sqlite", "manifest.json")) {
+    if (-not (Test-Path "$gameDataDir/$f")) { Write-Host "missing $gameDataDir/$f - the frontend build should have written it" -ForegroundColor Red; exit 1 }
+}
+# Every shipped data file must match manifest.json (size and sha256).
+$manifest = Get-Content "$gameDataDir/manifest.json" -Raw | ConvertFrom-Json
+if (-not $manifest.files -or @($manifest.files).Count -eq 0) {
+    Write-Host "manifest.json lists no files" -ForegroundColor Red; exit 1
+}
+foreach ($mf in @($manifest.files)) {
+    $fp = Join-Path $gameDataDir $mf.name
+    if (-not (Test-Path $fp)) { Write-Host "manifest.json lists $($mf.name) but it is missing" -ForegroundColor Red; exit 1 }
+    $size = (Get-Item $fp).Length
+    $hash = (Get-FileHash -Algorithm SHA256 $fp).Hash.ToLower()
+    if ($size -ne $mf.size -or $hash -ne "$($mf.sha256)".ToLower()) {
+        Write-Host "$($mf.name) does not match manifest.json (size $size vs $($mf.size), sha256 $hash vs $($mf.sha256))" -ForegroundColor Red
+        exit 1
+    }
+}
+Write-Host "gamedata matches manifest.json" -ForegroundColor Green
 
-Compress-Archive -Path $releaseExe -DestinationPath $releaseZip -CompressionLevel Optimal
+# Stage exe + gamedata/ so the zip is the only artifact left in dist/.
+$stage = Join-Path ([System.IO.Path]::GetTempPath()) "mogugi_stage_$Version"
+if (Test-Path $stage) { Remove-Item $stage -Recurse -Force }
+New-Item -ItemType Directory -Path $stage | Out-Null
+try {
+    Copy-Item $apiBin (Join-Path $stage $releaseExe)
+    Copy-Item $gameDataDir (Join-Path $stage "gamedata") -Recurse
+    Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $releaseZip -CompressionLevel Optimal
+} finally {
+    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
+}
 $zipInfo = Get-Item $releaseZip
 Write-Host "Packaged $releaseZip ($([math]::Round($zipInfo.Length / 1MB, 2)) MB)" -ForegroundColor Green
 
 Write-Host "`n=== Release v$Version ready ===" -ForegroundColor Green
 Write-Host "Artifacts:" -ForegroundColor Cyan
-Write-Host "  $releaseExe" -ForegroundColor Cyan
 Write-Host "  $releaseZip" -ForegroundColor Cyan
 Write-Host "Next steps (manual):" -ForegroundColor Cyan
 Write-Host "  git tag v$Version" -ForegroundColor Gray
 Write-Host "  git push github master" -ForegroundColor Gray
 Write-Host "  git push github v$Version" -ForegroundColor Gray
-Write-Host "  gh release create v$Version $releaseExe $releaseZip --title `"v$Version`" --notes `"...`"" -ForegroundColor Gray
+Write-Host "  gh release create v$Version $releaseZip --title `"v$Version`" --notes `"...`"" -ForegroundColor Gray

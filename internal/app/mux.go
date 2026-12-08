@@ -35,6 +35,11 @@ func NewMux(pub *eventPublisher) *http.ServeMux {
 	mux.HandleFunc("/api/status", httpHandlerStatus)
 	mux.HandleFunc("/api/instance", httpHandlerInstance)
 
+	// Before "/": game data lives next to the exe, not in the embed.
+	gd := newGameData(GameDataDir())
+	gd.checkAtStartup()
+	gd.register(mux)
+
 	htmlContent, err := fs.Sub(fs.FS(staticFiles), "static")
 	if err != nil {
 		logger.Fatal(err)

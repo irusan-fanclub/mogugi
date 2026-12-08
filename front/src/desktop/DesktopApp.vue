@@ -43,13 +43,15 @@ provide(LICENSE_GUARD_KEY, licenseGuard);
 provide(TAB_SWITCH_KEY, (id: string) => { if (ids.includes(id)) tab.value = id; });
 
 async function enter() {
-    await loadNameMaps();
+    if (!await loadNameMaps()) toast.show(GAMEDATA_MISSING, 10000);
     if (!session.value) {
         session.value = createBackendSession({ url: wsUrl() + '?history=1', history: true });
         session.value.connect();
     }
     phase.value = 'ready';
 }
+
+const GAMEDATA_MISSING = '遊戲資料缺少，名稱與圖示無法顯示';
 
 const msgOf = (e: unknown) => (e instanceof Error ? e.message : String(e));
 

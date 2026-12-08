@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Pull mabitsequal SQLite from GitHub release, extract icons to public/icons,
-// emit a lean SQLite (id + name only) to public/db.
+// Pull mabitsequal SQLite from GitHub release and write bin/gamedata/ (the exe
+// serves it from <exe dir>/gamedata): a lean SQLite plus icons.sqlite. Arcana
+// icons come from the repo into public/icons/arcana (embedded).
 //
 // Cached by upstream sha256 + this script's BUILD_VERSION. Skips work when
 // outputs are already current.
@@ -11,10 +12,10 @@ import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
 
-const BUILD_VERSION = 8;
+const BUILD_VERSION = 9;
 
 const REGION = 'tw';
-const VER = 'v168';
+const VER = 'v173';
 const TAG = `${REGION}-${VER}`;
 const REPO = 'irusan-fanclub/mabitsequal-builds';
 const ASSET = `mabi_${REGION}_${VER}.sqlite`;
@@ -28,9 +29,18 @@ const META_PATH = path.join(FRONT, '.cache', 'build-data-meta.json');
 // Set to a local mabitsequal build (e.g. an unpublished version) to skip gh.
 const LOCAL_SQLITE = process.env.MABITSEQUAL_SQLITE;
 
+// bin/ is where build.ps1 puts the exe; gamedata/ sits next to it.
+const OUT_GAMEDATA = path.join(FRONT, '..', 'bin', 'gamedata');
+const OUT_DB = path.join(OUT_GAMEDATA, `mabi_${REGION}.sqlite`);
+const OUT_ICONS_DB = path.join(OUT_GAMEDATA, 'icons.sqlite');
+// For a future updater: tells a data-only change apart and verifies downloads.
+const OUT_MANIFEST = path.join(OUT_GAMEDATA, 'manifest.json');
+const MANIFEST_SCHEMA = 1;
 const PUBLIC = path.join(FRONT, 'public');
-const OUT_DB = path.join(PUBLIC, 'db', `mabi_${REGION}.sqlite`);
-const OUT_ICONS = path.join(PUBLIC, 'icons');
+const OUT_ARCANA = path.join(PUBLIC, 'icons', 'arcana');
+// Left over from builds before gamedata/: remove so Vite stops embedding them.
+const LEGACY_PUBLIC = [path.join(PUBLIC, 'db'),
+    ...['skill', 'cc', 'item', 'title'].map(k => path.join(PUBLIC, 'icons', k))];
 
 // Arcana icons aren't in the upstream sqlite; they ship in the repo's own
 // assets/ dir one directory above front/.
@@ -146,62 +156,126 @@ async function ensureSourceSqlite() {
     return { sha: upstreamSha, path: FULL_SQLITE, fetched: true };
 }
 
-async function extractIcons(src) {
-    await fs.rm(OUT_ICONS, { recursive: true, force: true });
-    await fs.mkdir(OUT_ICONS, { recursive: true });
-
-    for (const { kind, table, id } of ICON_SOURCES) {
-        const dir = path.join(OUT_ICONS, kind);
-        await fs.mkdir(dir, { recursive: true });
-
-        const rows = src.prepare(
-            `SELECT t.${id} AS id, i.image_png AS png
-             FROM ${table} t
-             JOIN icon i ON t.icon_id = i.icon_id`
-        ).all();
-
-        for (const row of rows) {
-            await fs.writeFile(path.join(dir, `${row.id}.png`), row.png);
-        }
-        console.log(`[build-data] wrote ${rows.length} ${kind} icons.`);
+// Writes to a temp file and renames, so a failed build never leaves a torn file.
+async function writeSqlite(out, build) {
+    await fs.mkdir(path.dirname(out), { recursive: true });
+    const tmp = `${out}.tmp`;
+    await fs.rm(tmp, { force: true });
+    const dst = new Database(tmp);
+    try {
+        dst.pragma('journal_mode = OFF');
+        dst.pragma('synchronous = OFF');
+        build(dst);
+    } finally {
+        dst.close();
     }
-
-    // Not from ICON_SOURCES — copied after both cc/ and skill/ exist. A
-    // missing source icon must fail the build: a silent skip leaves the
-    // synthetic lane rendering a broken image with nothing to catch the drift.
-    for (const { ccId, from: src } of SYNTHETIC_CC_ICONS) {
-        const from = path.join(OUT_ICONS, src.kind, `${src.id}.png`);
-        const to = path.join(OUT_ICONS, 'cc', `${ccId}.png`);
-        if (!await exists(from)) {
-            throw new Error(`synthetic cc icon: source ${src.kind} ${src.id}.png for cc ${ccId} not found at ${from}`);
-        }
-        await fs.copyFile(from, to);
-        console.log(`[build-data] wrote synthetic cc icon ${ccId}.png (from ${src.kind} ${src.id}).`);
+    try {
+        await fs.rename(tmp, out);
+    } catch (err) {
+        throw new Error(`cannot replace ${out} (is a running mogugi holding it open?): ${err.message}`);
     }
+    const size = (await fs.stat(out)).size;
+    console.log(`[build-data] ${path.basename(out)}: ${(size / 1024 / 1024).toFixed(1)} MB`);
+}
 
-    // Copied from the repo, not the sqlite. Same reasoning as the synthetic
-    // cc block above: a missing/empty source must fail the build, not skip.
-    const arcanaDir = path.join(OUT_ICONS, 'arcana');
-    await fs.mkdir(arcanaDir, { recursive: true });
-    const arcanaFiles = (await exists(ARCANA_ICON_SRC) ? await fs.readdir(ARCANA_ICON_SRC) : [])
-        .filter(f => /^icon_arcana_\d+\.png$/.test(f));
-    if (arcanaFiles.length === 0) {
-        throw new Error(`arcana icons: no icon_arcana_*.png found under ${ARCANA_ICON_SRC}`);
-    }
+function writeSourceMeta(dst, sha) {
+    const insert = dst.prepare('INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)');
+    insert.run('source_tag', TAG);
+    insert.run('source_sha256', sha);
+}
+
+// icon: one row per distinct PNG (same bytes share one row).
+// map: (kind, id) -> icon_id; synthetic cc ids point at their source's icon.
+function buildIconsDb(src, sha) {
+    return writeSqlite(OUT_ICONS_DB, dst => {
+        dst.exec(`
+            CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
+            CREATE TABLE icon (icon_id INTEGER PRIMARY KEY, png BLOB NOT NULL);
+            CREATE TABLE map (
+                kind    TEXT    NOT NULL,
+                id      INTEGER NOT NULL,
+                icon_id INTEGER NOT NULL REFERENCES icon(icon_id),
+                PRIMARY KEY (kind, id)
+            ) WITHOUT ROWID;
+        `);
+        writeSourceMeta(dst, sha);
+
+        const insertIcon = dst.prepare('INSERT INTO icon (icon_id, png) VALUES (?, ?)');
+        const insertMap = dst.prepare('INSERT INTO map (kind, id, icon_id) VALUES (?, ?, ?)');
+        const byHash = new Map();   // png sha256 -> our icon_id
+        const byUpstream = new Map(); // upstream icon_id -> our icon_id
+        const iconFor = src.prepare('SELECT image_png AS png FROM icon WHERE icon_id = ?');
+        const ourIcon = upstreamId => {
+            let id = byUpstream.get(upstreamId);
+            if (id !== undefined) return id;
+            const { png } = iconFor.get(upstreamId);
+            const h = createHash('sha256').update(png).digest('hex');
+            id = byHash.get(h);
+            if (id === undefined) {
+                id = upstreamId;
+                insertIcon.run(id, png);
+                byHash.set(h, id);
+            }
+            byUpstream.set(upstreamId, id);
+            return id;
+        };
+
+        dst.transaction(() => {
+            for (const { kind, table, id } of ICON_SOURCES) {
+                const rows = src.prepare(
+                    `SELECT t.${id} AS id, t.icon_id AS icon_id
+                     FROM ${table} t
+                     JOIN icon i ON t.icon_id = i.icon_id`
+                ).all();
+                for (const r of rows) insertMap.run(kind, r.id, ourIcon(r.icon_id));
+                console.log(`[build-data] mapped ${rows.length} ${kind} icons.`);
+            }
+
+            // A missing source icon must fail the build: a silent skip leaves the
+            // synthetic lane rendering a broken image with nothing to catch the drift.
+            const lookup = dst.prepare('SELECT icon_id FROM map WHERE kind = ? AND id = ?');
+            for (const { ccId, from } of SYNTHETIC_CC_ICONS) {
+                const hit = lookup.get(from.kind, from.id);
+                if (!hit) {
+                    throw new Error(`synthetic cc icon: source ${from.kind} ${from.id} for cc ${ccId} has no icon`);
+                }
+                dst.prepare('INSERT OR REPLACE INTO map (kind, id, icon_id) VALUES (?, ?, ?)').run('cc', ccId, hit.icon_id);
+                console.log(`[build-data] mapped synthetic cc icon ${ccId} (from ${from.kind} ${from.id}).`);
+            }
+        })();
+        console.log(`[build-data] wrote ${byHash.size} distinct icons.`);
+    });
+}
+
+// Copied from the repo, not the sqlite. A missing/empty source must fail the
+// build, not skip.
+async function listArcanaFiles() {
+    return (await exists(ARCANA_ICON_SRC) ? await fs.readdir(ARCANA_ICON_SRC) : [])
+        .filter(f => /^icon_arcana_\d+\.png$/.test(f)).sort();
+}
+
+// Names and sizes of the arcana sources, so an edited asset changes the output key.
+async function arcanaSignature(files) {
+    const parts = [];
+    for (const f of files) parts.push(`${f}:${(await fs.stat(path.join(ARCANA_ICON_SRC, f))).size}`);
+    return createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 12);
+}
+
+async function copyArcanaIcons(arcanaFiles) {
+    for (const p of LEGACY_PUBLIC) await fs.rm(p, { recursive: true, force: true });
+    await fs.rm(OUT_ARCANA, { recursive: true, force: true });
+    await fs.mkdir(OUT_ARCANA, { recursive: true });
     for (const f of arcanaFiles) {
-        await fs.copyFile(path.join(ARCANA_ICON_SRC, f), path.join(arcanaDir, f));
+        await fs.copyFile(path.join(ARCANA_ICON_SRC, f), path.join(OUT_ARCANA, f));
     }
     console.log(`[build-data] wrote ${arcanaFiles.length} arcana icons.`);
 }
 
-async function buildLeanDb(src) {
-    await fs.mkdir(path.dirname(OUT_DB), { recursive: true });
-    await fs.rm(OUT_DB, { force: true });
+function buildLeanDb(src, sha) {
+    return writeSqlite(OUT_DB, dst => buildLeanTables(src, dst, sha));
+}
 
-    const dst = new Database(OUT_DB);
-    dst.pragma('journal_mode = OFF');
-    dst.pragma('synchronous = OFF');
-
+function buildLeanTables(src, dst, sha) {
     dst.exec('CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);');
     for (const { dst: dstTable, extra } of LIST_SOURCES) {
         const extraCols = Object.entries(extra ?? {}).map(([c, t]) => `, ${c} ${t}`).join('');
@@ -211,6 +285,7 @@ async function buildLeanDb(src) {
     const metaRows = src.prepare('SELECT key, value FROM meta').all();
     const insertMeta = dst.prepare('INSERT INTO meta (key, value) VALUES (?, ?)');
     for (const m of metaRows) insertMeta.run(m.key, m.value);
+    writeSourceMeta(dst, sha);
 
     const srcHasTable = name => src.prepare(
         `SELECT 1 FROM sqlite_master WHERE type='table' AND name=?`
@@ -236,11 +311,35 @@ async function buildLeanDb(src) {
         tx();
         console.log(`[build-data] wrote ${rows.length} ${dstTable} rows.`);
     }
+}
 
-    dst.close();
+async function writeManifest() {
+    const files = [];
+    for (const p of [OUT_DB, OUT_ICONS_DB]) {
+        files.push({ name: path.basename(p), size: (await fs.stat(p)).size, sha256: await sha256File(p) });
+    }
+    const manifest = { schema: MANIFEST_SCHEMA, source: TAG, buildVersion: BUILD_VERSION, files };
+    await fs.writeFile(OUT_MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`[build-data] wrote manifest.json.`);
+}
 
-    const size = (await fs.stat(OUT_DB)).size;
-    console.log(`[build-data] lean db: ${(size / 1024 / 1024).toFixed(1)} MB`);
+// Throws unless manifest.json matches this build and every listed file's size and hash.
+async function verifyManifest() {
+    const m = JSON.parse(await fs.readFile(OUT_MANIFEST, 'utf8'));
+    if (m.schema !== MANIFEST_SCHEMA || m.source !== TAG || m.buildVersion !== BUILD_VERSION) {
+        throw new Error(`manifest.json header mismatch: ${JSON.stringify({ ...m, files: undefined })}`);
+    }
+    const names = m.files.map(f => f.name).sort().join(',');
+    const want = [OUT_DB, OUT_ICONS_DB].map(p => path.basename(p)).sort().join(',');
+    if (names !== want) throw new Error(`manifest.json lists ${names}, want ${want}`);
+    for (const f of m.files) {
+        const p = path.join(OUT_GAMEDATA, f.name);
+        const size = (await fs.stat(p)).size;
+        const sha = await sha256File(p);
+        if (size !== f.size || sha !== f.sha256) {
+            throw new Error(`manifest.json: ${f.name} is ${size} B ${sha.slice(0, 12)}, manifest says ${f.size} B ${String(f.sha256).slice(0, 12)}`);
+        }
+    }
 }
 
 async function main() {
@@ -248,14 +347,19 @@ async function main() {
     // Hash this script into the key too, so a schema/extraction change that
     // forgets to bump BUILD_VERSION still invalidates the cached outputs.
     const scriptSha = (await sha256File(new URL(import.meta.url))).slice(0, 12);
-    const outputKey = `${sha}-v${BUILD_VERSION}-${scriptSha}`;
+    const arcanaFiles = await listArcanaFiles();
+    if (arcanaFiles.length === 0) {
+        throw new Error(`arcana icons: no icon_arcana_*.png found under ${ARCANA_ICON_SRC}`);
+    }
+    const outputKey = `${sha}-v${BUILD_VERSION}-${scriptSha}-${await arcanaSignature(arcanaFiles)}`;
 
     const meta = await loadMeta();
     if (
         meta.outputKey === outputKey
         && await exists(OUT_DB)
-        && await exists(path.join(OUT_ICONS, 'cc'))
-        && await exists(path.join(OUT_ICONS, 'arcana'))
+        && await exists(OUT_ICONS_DB)
+        && await exists(OUT_ARCANA)
+        && await verifyManifest().then(() => true, () => false)
     ) {
         console.log(`[build-data] outputs already current.`);
         return;
@@ -263,11 +367,15 @@ async function main() {
 
     const src = new Database(srcPath, { readonly: true });
     try {
-        await extractIcons(src);
-        await buildLeanDb(src);
+        await copyArcanaIcons(arcanaFiles);
+        await buildIconsDb(src, sha);
+        await buildLeanDb(src, sha);
     } finally {
         src.close();
     }
+    // Last, once both files are final; then re-read to catch any drift.
+    await writeManifest();
+    await verifyManifest();
 
     await saveMeta({ upstreamSha: sha, outputKey });
     console.log(`[build-data] done.`);
