@@ -38,9 +38,10 @@ describe('RewardsRow', () => {
     });
     it('lists only party members by entity id', async () => {
         onPartyChest({ ...partyEv, Members: ['a', 'b'] } as eventPartyChest);
+        onChestOpened(chestEv('a'));
         const w = mount(RewardsRow, { props: props({ players: [...players, { id: 'z', name: '路人' }] }) });
         await w.get('.head').trigger('click');
-        expect(w.text()).toContain('0 / 2 人開了');
+        expect(w.text()).toContain('1 / 2 人開了');
         expect(w.text()).not.toContain('路人');
     });
     it('expanded shows counts, winner and missing chests', async () => {
@@ -90,5 +91,12 @@ describe('RewardsRow', () => {
         const icons = mk().findAll('[data-personal-icons] .item-icon');
         expect(icons).toHaveLength(1);
         expect(icons[0].text()).toContain('2');
+    });
+    it('hides the personal chest section when nobody opened one', async () => {
+        onPartyChest(partyEv);
+        const w = mk();
+        await w.get('.head').trigger('click');
+        expect(w.text()).not.toContain('個人寶箱');
+        expect(w.text()).not.toContain('還沒開箱');
     });
 });

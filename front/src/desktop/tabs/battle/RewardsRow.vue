@@ -73,6 +73,8 @@ const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分�
         </div>
       </div>
       <div v-else class="dim">等待中…</div>
+      <!-- Dungeons without personal chests (布里萊赫) would list everyone as not opened. -->
+      <template v-if="chests.length">
       <h5>個人寶箱 · {{ opened }} / {{ roster.length }} 人開了</h5>
       <div class="grid wide">
       <div v-for="p in roster" :key="p.id" class="cell">
@@ -86,6 +88,7 @@ const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分�
         <span v-else class="dim">還沒開箱</span>
       </div>
       </div>
+      </template>
     </div>
   </div>
 </template>
