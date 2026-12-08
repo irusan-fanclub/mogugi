@@ -170,6 +170,7 @@ func verify(args []string) error {
 	if err != nil {
 		return err
 	}
+	var lf *update.Feed
 	if *live != "" {
 		l, err := loadFeed(*live)
 		if err != nil {
@@ -178,8 +179,9 @@ func verify(args []string) error {
 		if err := update.CheckNoDowngrade(l, f); err != nil {
 			return err
 		}
+		lf = &l
 	}
-	ups, err := update.VerifyFiles(f, *dir)
+	ups, err := update.VerifyFiles(f, *dir, lf)
 	if err != nil {
 		return err
 	}

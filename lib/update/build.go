@@ -143,9 +143,13 @@ func CheckNoDowngrade(live, next Feed) error {
 
 // VerifyFiles checks every feed file under dir and lists the uploads.
 // Exes live at the root; data files under gamedata/, falling back to the root.
-func VerifyFiles(f Feed, dir string) ([]Upload, error) {
+// An app file absent from dir is fine if live lists the identical file.
+func VerifyFiles(f Feed, dir string, live *Feed) ([]Upload, error) {
 	var ups []Upload
 	check := func(fl File, exe bool) error {
+		if filepath.Base(fl.Name) != fl.Name {
+			return fmt.Errorf("%s: bad file name", fl.Name)
+		}
 		cands := []string{filepath.Join(dir, "gamedata", fl.Name), filepath.Join(dir, fl.Name)}
 		if exe {
 			cands[0], cands[1] = cands[1], cands[0]
@@ -160,6 +164,13 @@ func VerifyFiles(f Feed, dir string) ([]Upload, error) {
 			}
 			ups = append(ups, Upload{Local: p, Key: KeyFor(fl.URL)})
 			return nil
+		}
+		if exe && live != nil && live.App != nil {
+			for _, lf := range live.App.Files {
+				if lf == fl {
+					return nil
+				}
+			}
 		}
 		return fmt.Errorf("%s: not found under %s", fl.Name, dir)
 	}

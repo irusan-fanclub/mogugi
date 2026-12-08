@@ -169,11 +169,11 @@ func TestVerifyMissingOrWrongFile(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "mogugi_0.7.0.exe"), []byte("MZ-fake-exe"))
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data"))
-	if _, err := VerifyFiles(f, dir); err == nil {
+	if _, err := VerifyFiles(f, dir, nil); err == nil {
 		t.Fatal("missing icons must fail")
 	}
 	writeFile(t, filepath.Join(dir, "icons.sqlite"), []byte("bbbbbb-icons")) // root fallback
-	ups, err := VerifyFiles(f, dir)
+	ups, err := VerifyFiles(f, dir, nil)
 	if err != nil || len(ups) != 3 {
 		t.Fatalf("ok case: %v %v", ups, err)
 	}
@@ -181,11 +181,47 @@ func TestVerifyMissingOrWrongFile(t *testing.T) {
 		t.Fatalf("key %q", ups[0].Key)
 	}
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-DATA"))
-	if _, err := VerifyFiles(f, dir); err == nil {
+	if _, err := VerifyFiles(f, dir, nil); err == nil {
 		t.Fatal("wrong sha must fail")
 	}
 	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data-longer"))
-	if _, err := VerifyFiles(f, dir); err == nil {
+	if _, err := VerifyFiles(f, dir, nil); err == nil {
 		t.Fatal("wrong size must fail")
+	}
+}
+
+func TestVerifyDataOnlyUsesLiveApp(t *testing.T) {
+	in, _, _ := fixture(t)
+	live, _ := BuildFeed(in)
+	in.DataOnly, in.Base = true, &live
+	f, err := BuildFeed(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "gamedata", "mabi_tw.sqlite"), []byte("aaaa-data"))
+	writeFile(t, filepath.Join(dir, "gamedata", "icons.sqlite"), []byte("bbbbbb-icons"))
+	ups, err := VerifyFiles(f, dir, &live)
+	if err != nil || len(ups) != 2 {
+		t.Fatalf("want 2 data uploads: %v %v", ups, err)
+	}
+	if _, err := VerifyFiles(f, dir, nil); err == nil {
+		t.Fatal("no live feed must fail")
+	}
+	other := live
+	app := *live.App
+	app.Files = []File{app.Files[0]}
+	app.Files[0].SHA256 = strings.Repeat("c", 64)
+	other.App = &app
+	if _, err := VerifyFiles(f, dir, &other); err == nil {
+		t.Fatal("different live exe must fail")
+	}
+}
+
+func TestVerifyRejectsPathName(t *testing.T) {
+	f := goodFeed()
+	f.Data.Files[0].Name = "sub/x.sqlite"
+	if _, err := VerifyFiles(f, t.TempDir(), nil); err == nil {
+		t.Fatal("path name must fail")
 	}
 }
