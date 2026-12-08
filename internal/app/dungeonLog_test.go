@@ -1099,11 +1099,42 @@ func TestSummaryPartyChestsSplitByEmptyRestart(t *testing.T) {
 	acc.observe(mkParty(110, false, "", ""))
 	acc.observe(mkParty(111, true, "a", "b"))
 	acc.observe(mkParty(120, false, "", ""))
-	fs := acc.buildSummary().Fights
-	// Both land on fight 1; the later chest wins the single slot.
-	pc := fs[0].Rewards.PartyChest
-	if pc == nil || pc.Items[0].Winner != "" {
+	// Two chests on fight 1; the one with the most winners is kept.
+	pc := acc.buildSummary().Fights[0].Rewards.PartyChest
+	if pc == nil || pc.Items[0].Winner != "a" || pc.Items[1].Winner != "b" {
 		t.Fatalf("party chest = %+v", pc)
+	}
+}
+
+func TestSummaryPartyChestDifferentContentsIsNewChest(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkParty(110, false, "", ""))
+	acc.observe(mkParty(120, false, "", "", ""))
+	if n := len(acc.parties); n != 2 {
+		t.Fatalf("parties = %d, want 2", n)
+	}
+	acc.observe(mkParty(121, false, "a", "", ""))
+	if n := len(acc.parties); n != 2 {
+		t.Fatalf("same chest must update in place, parties = %d", n)
+	}
+}
+
+func TestSummaryPartyChestTieKeepsLatest(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkParty(110, false, ""))
+	acc.observe(mkParty(120, false, "", ""))
+	pc := acc.buildSummary().Fights[0].Rewards.PartyChest
+	if len(pc.Items) != 2 {
+		t.Fatalf("party chest = %+v", pc)
+	}
+}
+
+func TestSummaryRewardAtFightEndBelongsToThatFight(t *testing.T) {
+	acc := rewardsAccum()
+	acc.observe(mkChest("100", 100, 11))
+	fs := acc.buildSummary().Fights
+	if fs[0].Rewards == nil || len(fs[0].Rewards.Chests) != 1 || fs[1].Rewards != nil {
+		t.Fatalf("rewards = %+v / %+v", fs[0].Rewards, fs[1].Rewards)
 	}
 }
 

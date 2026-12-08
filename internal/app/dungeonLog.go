@@ -185,7 +185,7 @@ func (a *runAccum) observe(e event.IEvent) {
 func (a *runAccum) observeParty(v *event.EventPartyChest) {
 	if n := len(a.parties); n > 0 {
 		prev := a.parties[n-1]
-		if !hasWinner(v) && (hasWinner(prev) || prev.Done) {
+		if !sameChest(prev, v) || (!hasWinner(v) && (hasWinner(prev) || prev.Done)) {
 			a.parties = append(a.parties, v)
 			return
 		}
@@ -193,6 +193,29 @@ func (a *runAccum) observeParty(v *event.EventPartyChest) {
 		return
 	}
 	a.parties = append(a.parties, v)
+}
+
+// sameChest reports whether b has the same members, item classes and counts as a.
+func sameChest(a, b *event.EventPartyChest) bool {
+	if len(a.Items) != len(b.Items) || !slices.Equal(a.Members, b.Members) {
+		return false
+	}
+	for i, it := range a.Items {
+		if it.ItemClass != b.Items[i].ItemClass || it.Count != b.Items[i].Count {
+			return false
+		}
+	}
+	return true
+}
+
+func winnerCount(v *event.EventPartyChest) int {
+	n := 0
+	for _, it := range v.Items {
+		if it.Winner != "" {
+			n++
+		}
+	}
+	return n
 }
 
 func hasWinner(v *event.EventPartyChest) bool {
@@ -340,7 +363,7 @@ func (a *runAccum) buildSummary() *dungeonLogSummary {
 
 // attachRewards gives each chest to the fight with the greatest
 // FightEndAt <= its time; earlier ones are dropped. A later party chest
-// replaces an earlier one on the same fight.
+// with the most winners (latest on ties) wins the fight.
 func (a *runAccum) attachRewards(fights []bossFight) {
 	target := func(at int64) *bossFight {
 		var best *bossFight
@@ -363,10 +386,14 @@ func (a *runAccum) attachRewards(fights []bossFight) {
 			r.Chests = append(r.Chests, chestReward{Owner: c.Id, OwnerName: a.names[c.Id], Items: c.Items})
 		}
 	}
+	best := map[*bossFight]*event.EventPartyChest{}
 	for _, p := range a.parties {
-		if f := target(p.At); f != nil {
-			rewards(f).PartyChest = &partyChestReward{Members: p.Members, Items: p.Items}
+		if f := target(p.At); f != nil && (best[f] == nil || winnerCount(p) >= winnerCount(best[f])) {
+			best[f] = p
 		}
+	}
+	for f, p := range best {
+		rewards(f).PartyChest = &partyChestReward{Members: p.Members, Items: p.Items}
 	}
 }
 
