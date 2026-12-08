@@ -8,13 +8,15 @@ import { prettyEntityName } from '@/lib/util';
 import { selectedTargetId } from '../tabs/battle/battleSelection';
 import { conditionProvider } from './conditionPayload';
 import { hitlogProvider } from './hitlogPayload';
+import { skillProvider } from './skillPayload';
 import type { HubEnv, KindProvider } from './hubTypes';
+import { fightContext } from './fightContext';
 
 export const HUB_INTERVAL_MS = 500;
 const HUB_BEAT_MS = 5000;
 
 // Payload kinds register a provider (see hubTypes.ts).
-const providers: KindProvider[] = [conditionProvider, hitlogProvider];
+const providers: KindProvider[] = [conditionProvider, hitlogProvider, skillProvider];
 export function registerChartKind(provider: KindProvider): void {
     providers.push(provider);
 }
@@ -53,6 +55,7 @@ export async function startChartHub(): Promise<() => void> {
         targetId: () => selectedTargetId.value,
         actorName: id => prettyEntityName(actorManager.value.entityMap[id], raceNameMap) ?? id,
         skillName: id => skillNameMap.value[id] || `unknownSkill:${id}`,
+        fight: () => fightContext.value,
     };
 
     function push(id: string, force: boolean) {

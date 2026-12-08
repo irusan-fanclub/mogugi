@@ -13,6 +13,11 @@ export const chartHiddenCCIds = ref<Set<number>>(loadChartHidden(settingsStorage
 export const selfTrackedCCIds = ref<number[]>(loadSelfTracked(settingsStorage));
 export const selfChartHiddenCCIds = ref<Set<number>>(loadSelfChartHidden(settingsStorage));
 
+// Boss lanes first, then self lanes; a lane's index here picks its colour.
+export function laneColorOrder(): number[] {
+    return [...trackedCCIds.value, ...selfTrackedCCIds.value];
+}
+
 export function setSelfTrackedCCIds(list: number[]) {
     selfTrackedCCIds.value = list;
     saveSelfTracked(settingsStorage, list);

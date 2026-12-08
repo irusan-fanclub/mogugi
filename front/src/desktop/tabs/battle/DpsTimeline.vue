@@ -37,7 +37,7 @@ import { useContextMenu } from '../../ui/useContextMenu';
 import { ccDropKey, ccGroupOf, ccIconDnd, ccMenuItems, type CcGroupKind } from './ccGroupActions';
 import {
     chartHiddenCCIds, selfChartHiddenCCIds, selfTrackedCCIds, setChartHiddenCCIds, setSelfChartHiddenCCIds,
-    setSelfTrackedCCIds, setTrackedCCIds, trackedCCIds,
+    laneColorOrder, setSelfTrackedCCIds, setTrackedCCIds, trackedCCIds,
 } from './ccSettings';
 import CcIconGrid from './CcIconGrid.vue';
 import CoverageStrip from './CoverageStrip.vue';
@@ -136,7 +136,7 @@ function build() {
 
     // Window centred on each point (lib/dpsSeries); stride keeps every line within MAX_POINTS.
     const stride = Math.max(1, Math.ceil(maxMs / 1000 / MAX_POINTS));
-    const colorOrder = [...tracked, ...selfTrackedCCIds.value];
+    const colorOrder = laneColorOrder();
     const colorIndex = (id: number) => colorOrder.indexOf(id);
     const lanes = ids.map(id => ({
         ccId: id,

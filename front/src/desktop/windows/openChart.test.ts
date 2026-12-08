@@ -18,7 +18,7 @@ describe('openChart', () => {
     it('ids are valid and stable for equal specs', () => {
         const specs: ChartSpec[] = [
             { kind: 'condition', attackerId: '4503599630022047' },
-            { kind: 'hitlog', attackerId: '4503599630022047', targetId: '', skillId: 1 },
+            { kind: 'skill', attackerId: '4503599630022047', targetId: '', skillId: 1 },
         ];
         const ids = specs.map(chartId);
         for (const id of ids) expect(id).toMatch(ID_RE);
@@ -33,7 +33,7 @@ describe('openChart', () => {
     });
 
     it('sends window:open with a JSON spec', () => {
-        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '', skillId: 7 };
+        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '' };
         openChart(spec, 'p1 -> All');
         expect(emit).toHaveBeenCalledTimes(1);
         expect(emit).toHaveBeenCalledWith('window:open', {
@@ -44,7 +44,7 @@ describe('openChart', () => {
     it('opens a browser tab with the same parameters outside the desktop', () => {
         env.desktop = false;
         const open = vi.spyOn(window, 'open').mockReturnValue(null);
-        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '', skillId: 7 };
+        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '' };
         openChart(spec, 'p1 -> All');
         expect(emit).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledTimes(1);

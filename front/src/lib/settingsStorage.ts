@@ -25,6 +25,10 @@ const ENTRIES: Entry[] = [
     { key: 'itemsColumnsSeen', section: 'ui', name: 'itemsColumnsSeen', json: true },
     { key: 'equipmentAutoFetch', section: 'ui', name: 'equipmentAutoFetch', json: true },
     { key: 'importBattles', section: 'ui', name: 'importBattles', json: true },
+    { key: 'skillAnalysis.groups', section: 'ui', name: 'skillGroups', json: true },
+    { key: 'skillAnalysis.split', section: 'ui', name: 'skillSplit', json: true },
+    { key: 'skillAnalysis.hiddenCc', section: 'ui', name: 'skillHiddenCc', json: true },
+    { key: 'statusTimeline.picks', section: 'ui', name: 'statusPicks', json: true },
     { key: 'chatKindVisibility', section: 'ui', name: 'chatKinds', json: true },
 ];
 const byKey = new Map(ENTRIES.map(e => [e.key, e]));

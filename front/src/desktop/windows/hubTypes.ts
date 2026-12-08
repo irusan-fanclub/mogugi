@@ -1,5 +1,6 @@
 import type { DualGroupedDamageCollector } from '@/actionCollector';
 import type { ChartOpts, ChartSpec } from '@/lib/chartProtocol';
+import type { FightContext } from './fightContext';
 
 /** What a provider returns for one window: a cheap change key plus a lazy payload builder. */
 export interface ChartInputs {
@@ -17,6 +18,8 @@ export interface HubEnv {
     targetId: () => string;
     actorName: (id: string) => string;
     skillName: (id: number) => string;
+    /** The battle tab's published fight (EMPTY_FIGHT until it mounts). */
+    fight: () => FightContext;
 }
 
 /** Return null when the spec is not this provider's. */

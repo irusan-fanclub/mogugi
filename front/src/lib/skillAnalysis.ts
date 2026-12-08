@@ -1,0 +1,150 @@
+import type { EntityDamage } from '@/eventActor';
+import { isExcluded, type Span } from './activeDps';
+import { computeCritStats } from './critStats';
+import { activeCounts } from './skillRows';
+
+export const MAX_GROUPS = 6;
+
+export type CondSide = 'self' | 'target';
+export interface GroupCond { side: CondSide; ccId: number; has: boolean }
+export interface SkillGroup { id: string; name: string; conds: GroupCond[] }
+export interface SkillGroupsState { groups: SkillGroup[]; baseId: string }
+
+let idSeq = 0;
+const newId = () => `g${Date.now().toString(36)}${idSeq++}`;
+
+export function defaultGroups(): SkillGroupsState {
+    const groups = [1, 2, 3].map(n => ({ id: newId(), name: `組別${n}`, conds: [] as GroupCond[] }));
+    return { groups, baseId: groups[0].id };
+}
+
+export function isGroupsState(v: unknown): v is SkillGroupsState {
+    const s = v as SkillGroupsState | null;
+    if (!s || typeof s !== 'object' || !Array.isArray(s.groups) || typeof s.baseId !== 'string') return false;
+    if (s.groups.length < 1 || s.groups.length > MAX_GROUPS) return false;
+    const ok = s.groups.every(g => g && typeof g.id === 'string' && typeof g.name === 'string'
+        && Array.isArray(g.conds)
+        && g.conds.every(c => c && (c.side === 'self' || c.side === 'target')
+            && typeof c.ccId === 'number' && typeof c.has === 'boolean'));
+    return ok && s.groups.some(g => g.id === s.baseId);
+}
+
+export function matchesGroup(self: number[], target: number[], g: SkillGroup): boolean {
+    return g.conds.every(c => (c.side === 'self' ? self : target).includes(c.ccId) === c.has);
+}
+
+export function addGroup(s: SkillGroupsState): SkillGroupsState {
+    if (s.groups.length >= MAX_GROUPS) return s;
+    const used = new Set(s.groups.map(g => g.name));
+    let n = 1;
+    while (used.has(`組別${n}`)) n++;
+    return { ...s, groups: [...s.groups, { id: newId(), name: `組別${n}`, conds: [] }] };
+}
+
+export function removeGroup(s: SkillGroupsState, id: string): SkillGroupsState {
+    if (s.groups.length <= 1 || !s.groups.some(g => g.id === id)) return s;
+    const groups = s.groups.filter(g => g.id !== id);
+    return { groups, baseId: s.baseId === id ? groups[groups.length - 1].id : s.baseId };
+}
+
+export function moveGroup(s: SkillGroupsState, from: number, to: number): SkillGroupsState {
+    const n = s.groups.length;
+    if (from === to || from < 0 || to < 0 || from >= n || to >= n) return s;
+    const groups = [...s.groups];
+    groups.splice(to, 0, groups.splice(from, 1)[0]);
+    return { ...s, groups };
+}
+
+export interface SkillStats {
+    casts: number; castsPerSec: number | null; castGapAvg: number | null; castGapMax: number | null;
+    hits: number; damage: number; normalAvg: number | null; critAvg: number | null; critRate: number | null;
+    max: number | null; dps: number | null;
+    activeCasts: number; activeHits: number; activeHitRate: number | null;
+}
+
+interface Samples { hits: number; normalAvg: number | null; critAvg: number | null; critRate: number | null; max: number | null }
+
+function samplesOf(hits: EntityDamage[]): Samples {
+    const c = computeCritStats(hits);
+    const n = c.critCount + c.normalCount;
+    return {
+        hits: n,
+        normalAvg: c.normalCount ? c.normalAvg : null,
+        critAvg: c.critCount ? c.critAvg : null,
+        critRate: n ? c.rate : null,
+        max: n ? Math.max(c.critCount ? c.critMax : 0, c.normalCount ? c.normalMax : 0) : null,
+    };
+}
+
+export function skillStats(i: { hits: EntityDamage[]; castAts: number[]; excluded: Span[]; activeSec: number | null }): SkillStats {
+    const { hits, castAts, excluded, activeSec } = i;
+    const casts = castAts.length;
+    let gapMax: number | null = null;
+    for (let k = 1; k < casts; k++) gapMax = Math.max(gapMax ?? 0, castAts[k] - castAts[k - 1]);
+    const damage = hits.reduce((a, d) => a + d.Damage, 0);
+    const perSec = activeSec ? activeSec : null;
+    const act = activeCounts(hits, castAts.map(At => ({ At })), excluded);
+    return {
+        casts,
+        castsPerSec: casts && perSec ? casts / perSec : null,
+        castGapAvg: casts >= 2 ? (castAts[casts - 1] - castAts[0]) / (casts - 1) : null,
+        castGapMax: gapMax,
+        ...samplesOf(hits),
+        damage,
+        dps: perSec ? hits.reduce((a, d) => a + (isExcluded(d.At, excluded) ? 0 : d.Damage), 0) / perSec : null,
+        activeCasts: act.casts, activeHits: act.hits, activeHitRate: act.rate,
+    };
+}
+
+export interface GroupStats {
+    id: string; hits: number; casts: number; normalAvg: number | null; critAvg: number | null;
+    critRate: number | null; max: number | null; share: number; normalDiff: number | null; critDiff: number | null;
+}
+
+/** Index of the latest cast at or before `at` in sorted `castAts`, or -1. */
+function lastCastIndex(castAts: number[], at: number): number {
+    let lo = 0, hi = castAts.length;
+    while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (castAts[mid] <= at) lo = mid + 1; else hi = mid;
+    }
+    return lo - 1;
+}
+
+const ids = (cs: { CCId: number }[]) => cs.map(c => c.CCId);
+const diff = (v: number | null, base: number | null) => (v === null || !base ? null : v / base - 1);
+
+export function groupStats(hits: EntityDamage[], castAts: number[], s: SkillGroupsState, skillTotal: number): GroupStats[] {
+    const rows = s.groups.map(g => {
+        const matched = hits.filter(d => matchesGroup(ids(d.Conditions), ids(d.TargetConditions), g));
+        const castIdx = new Set<number>();
+        for (const d of matched) {
+            const k = lastCastIndex(castAts, d.At);
+            if (k >= 0) castIdx.add(k);
+        }
+        const dmg = matched.reduce((a, d) => a + d.Damage, 0);
+        return { g, st: samplesOf(matched), casts: castIdx.size, share: skillTotal > 0 ? dmg / skillTotal : 0 };
+    });
+    const base = rows.find(r => r.g.id === s.baseId);
+    return rows.map(r => ({
+        id: r.g.id, hits: r.st.hits, casts: r.casts,
+        normalAvg: r.st.normalAvg, critAvg: r.st.critAvg, critRate: r.st.critRate, max: r.st.max,
+        share: r.share,
+        normalDiff: r === base ? null : diff(r.st.normalAvg, base?.st.normalAvg ?? null),
+        critDiff: r === base ? null : diff(r.st.critAvg, base?.st.critAvg ?? null),
+    }));
+}
+
+export function coverage(hits: EntityDamage[], side: CondSide, ccId: number): number {
+    if (!hits.length) return 0;
+    const n = hits.filter(d => (side === 'self' ? d.Conditions : d.TargetConditions).some(c => c.CCId === ccId)).length;
+    return n / hits.length;
+}
+
+/** Coverage as a whole percent: floored, 100% only when exact, <1% for a tiny non-zero share. */
+export function fmtCoverage(ratio: number): string {
+    const p = Math.floor(ratio * 100 + 1e-9);
+    if (ratio >= 1) return '100%';
+    if (ratio > 0 && p < 1) return '<1%';
+    return `${Math.min(p, 99)}%`;
+}

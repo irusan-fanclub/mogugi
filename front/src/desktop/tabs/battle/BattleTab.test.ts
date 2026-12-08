@@ -37,6 +37,7 @@ import { humanReadableNumber } from '@/lib/util';
 import { selectedTargetId } from './battleSelection';
 import { onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
 import type { eventPartyChest } from '@/protocols';
+import { fightContext, EMPTY_FIGHT } from '../../windows/fightContext';
 
 const A = '4503599630022001';
 const B = '4503599630022002';
@@ -366,9 +367,9 @@ describe('BattleTab skill table', () => {
         await nextTick();
         expect(emitDesktop).toHaveBeenCalledTimes(1);
         const payload = (emitDesktop.mock.calls[0] as unknown as [string, { kind: string; spec: string; title: string }])[1];
-        expect(payload.kind).toBe('hitlog');
+        expect(payload.kind).toBe('skill');
         expect(JSON.parse(payload.spec)).toMatchObject({ attackerId: B, targetId: '', skillId: 58101 });
-        expect(payload.title).toBe('乙 → 技能一');
+        expect(payload.title).toBe('單一技能分析（乙：技能一）');
     });
 
     it('limits rows and offers show-all / collapse', async () => {
@@ -523,7 +524,7 @@ describe('BattleTab context menus', () => {
         clickItem('開命中紀錄');
         await nextTick();
         expect(emitDesktop).toHaveBeenCalledTimes(1);
-        expect((emitDesktop.mock.calls[0] as unknown as [string, { kind: string }])[1].kind).toBe('hitlog');
+        expect((emitDesktop.mock.calls[0] as unknown as [string, { kind: string }])[1].kind).toBe('skill');
         document.querySelector('.skill-row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
         await nextTick();
         clickItem('複製技能名稱');
@@ -769,5 +770,45 @@ describe('BattleTab toolbar and targets', () => {
         document.querySelector<HTMLElement>('[aria-label="截圖"]')!.click();
         await settleShot();
         expect(useToast().items.map(t => t.text)).toContain('截圖失敗');
+    });
+});
+
+describe('BattleTab fight context', () => {
+    it('publishes the player row values for the chart hub', async () => {
+        feed(appear(MOB, 4000, 'mob'), appear(A, 10002, '甲'), appear(B, 10002, '乙'));
+        feed(hit(A, 58101, 1000, 0), hit(B, 58101, 3000, 0), hit(B, 58101, 3000, 20));
+        fightContext.value = EMPTY_FIGHT;
+        mountTab();
+        await flushPromises();
+        const f = fightContext.value;
+        expect(f.span).not.toBeNull();
+        // 20 s window minus the 5 s opening.
+        expect(f.activeSec(B)).toBe(15);
+        expect(f.activeSec(A)).toBeNull();
+        expect(f.arcana(A)).toBeNull();
+        expect(f.activeSec('nobody')).toBeNull();
+        expect(f.excluded('nobody')).toEqual([]);
+        expect(f.arcana('nobody')).toBeNull();
+        expect(f.statusHistory(A)).toEqual([]);
+    });
+    it('forTarget gives the active time for a given target', async () => {
+        feed(appear(MOB, 4000, 'mob'), appear(A, 10002, '甲'), appear(B, 10002, '乙'));
+        feed(hit(B, 58101, 3000, 0), hit(B, 58101, 3000, 20));
+        mountTab();
+        await flushPromises();
+        const t = fightContext.value.forTarget(MOB);
+        expect(t.span).not.toBeNull();
+        expect(t.activeSec(B)).toBe(15);
+        expect(t.activeSec(A)).toBeNull();
+        expect(fightContext.value.forTarget('nobody').activeSec(B)).toBeNull();
+    });
+    it('arcana follows the actor, not only rows', async () => {
+        const arc = Number(Object.keys((await import('@/lib/arcanaTable')).ARCANA_BY_SKILL)[0]);
+        feed(appear(MOB, 4000, 'mob'), appear(A, 10002, '甲'), hit(A, arc, 100, 0), hit(A, arc, 100, 2));
+        mountTab();
+        await flushPromises();
+        const row = rows()[0];
+        expect(row.querySelector('.arcana')).not.toBeNull();
+        expect(fightContext.value.arcana(A)).not.toBeNull();
     });
 });

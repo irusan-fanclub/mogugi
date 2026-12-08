@@ -30,6 +30,11 @@ export const SERIES_COUNT = 12;
 export const LANE_COLOR_COUNT = 16;
 // Coprime with LANE_COLOR_COUNT: the first 16 indices get 16 different colours, neighbours far apart on the wheel.
 const LANE_COLOR_STEP = 7;
+
+/** CSS token name of the lane colour for a lane's colorIndex. */
+export function laneColorVar(colorIndex: number): string {
+    return `--c-lane-${((colorIndex * LANE_COLOR_STEP) % LANE_COLOR_COUNT) + 1}`;
+}
 export const TIMELINE_TOKENS = [
     '--c-text', '--c-text-dim', '--c-line', '--c-accent', '--c-surface', '--c-surface-2',
     '--c-ruler-band', '--c-ruler-tick', '--c-ruler-tick-major', '--c-ruler-text', '--c-ruler-text-major',
@@ -180,7 +185,7 @@ function guideMarks(ruler: TimelineInput['ruler']): HpMark[] {
 export function dpsTimelineOption(input: TimelineInput): EChartsCoreOption {
     const { entities, legendSelected, lanes: bossLanes, selfLanes, selfTitle, reserveSelfRow, invincible, maxMs, tokens: t, ruler, partyPoints, hpAt } = input;
     const color = (i: number) => t[`--c-series-${(i % SERIES_COUNT) + 1}`];
-    const laneColor = (k: number) => t[`--c-lane-${(((all[k].colorIndex ?? k) * LANE_COLOR_STEP) % LANE_COLOR_COUNT) + 1}`];
+    const laneColor = (k: number) => t[laneColorVar(all[k].colorIndex ?? k)];
     const B = bossLanes.length;
     const S = selfLanes.length;
     const all = [...bossLanes, ...selfLanes];

@@ -117,3 +117,20 @@ func TestCascadeState(t *testing.T) {
 		t.Fatalf("unsaved state must stay centred: %+v", got)
 	}
 }
+
+func TestSkillKindAndDefaultSize(t *testing.T) {
+	r, ok := validChartOpen(map[string]any{"id": "skill-1", "kind": "skill", "spec": "{}"})
+	if !ok || r.Kind != "skill" {
+		t.Fatalf("skill kind rejected: %+v", r)
+	}
+	screens := []rect{{0, 0, 1920, 1080}}
+	if got := clampState(windowState{}, screens, limitsFor("skill")); got.Width != 880 || got.Height != 640 {
+		t.Fatalf("skill default: %+v", got)
+	}
+	if got := clampState(windowState{}, screens, limitsFor("hitlog")); got.Width != 640 || got.Height != 420 {
+		t.Fatalf("hitlog default: %+v", got)
+	}
+	if limitsFor("skill").minW != minChartWidth || limitsFor("skill").minH != minChartHeight {
+		t.Fatal("min size must stay")
+	}
+}

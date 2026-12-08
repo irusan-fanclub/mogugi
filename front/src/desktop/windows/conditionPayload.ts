@@ -1,46 +1,80 @@
-import type { EntityConditionState } from '@/eventActor';
 import type { ChartSpec } from '@/lib/chartProtocol';
 import { actorManager, condNameMap, raceNameMap, timeRangeMax, timeRangeMin } from '@/store';
-import { computeCCCoverage } from '@/lib/conditionCoverage';
-import {
-    boundHistory, ccOptions, compressSteps, series, statsWindow, type ResolveAttacker, type TimelineSeries,
-} from '@/lib/conditionTimeline';
-import { prettyEntityName } from '@/lib/util';
+import { activeSeconds, type Span } from '@/lib/activeDps';
+import { arcanaTitle } from '@/lib/arcana';
+import { CC_MERGE_MAP } from '@/lib/effectTimeline';
+import { statsWindow, type ResolveAttacker } from '@/lib/conditionTimeline';
+import { loadSetting, saveSetting, settingsStorage } from '@/lib/settingsStorage';
+import { loadSelfTracked } from '@/lib/ccTracking';
+import { segmentsOf, gapsOf, statusStats, type StatusSeg, type StatusStats } from '@/lib/statusTimeline';
+import { ccIconUrl, ccName as ccDisplayName, prettyEntityName } from '@/lib/util';
+import { laneColorVar } from '../charts/dpsTimelineOption';
 import { inTimeRange, playerBucket, rangeKey } from './hubSources';
 import type { KindProvider } from './hubTypes';
 
+export const STATUS_PICKS_KEY = 'statusTimeline.picks';
+export const classKeyOf = (arcana: number | null) => (arcana === null ? 'none' : String(arcana));
+
+export interface StatusRow {
+    ccId: number; name: string; icon: string; color: string;
+    segs: StatusSeg[]; gaps: Span[]; stats: StatusStats;
+}
+export interface StatusOption { ccId: number; name: string; icon: string; n: number; covActive: number | null }
 export interface ConditionPayload {
-    options: { id: number; name: string; icon: string }[];
-    /** Selected CC, -1 when the history has none. */
-    ccId: number;
-    /** Seconds in the stats window / seconds the CC was on within it. */
-    total: number;
-    on: number;
-    series: TimelineSeries[];
+    player: string;
+    classKey: string;
+    /** arcanaTitle(arcana), or 未判定 when the arcana is unknown. */
+    className: string;
+    win: Span | null;
+    /** Fight start, the axis zero; null falls back to win[0]. */
+    fightStart: number | null;
+    rangeSec: number;
+    activeSec: number | null;
+    /** Clipped to win. */
+    invincible: Span[];
+    /** Stored pick order. */
+    rows: StatusRow[];
+    /** Seen in win, not picked, active coverage desc. */
+    options: StatusOption[];
 }
 
-// The option scan walks the whole history, so cache it per history until it grows or the bounds change.
-const optionCache = new WeakMap<EntityConditionState[], { sig: string; ids: number[] }>();
-function optionsOf(history: EntityConditionState[], start: number | null, end: number | null): number[] {
-    const sig = [history.length, history[0]?.At, history[history.length - 1]?.At, start, end].join('|');
-    const hit = optionCache.get(history);
-    if (hit && hit.sig === sig) return hit.ids;
-    const ids = ccOptions(boundHistory(history, start, end));
-    optionCache.set(history, { sig, ids });
-    return ids;
-}
+// Stored with the accepted edit time, so an older window's hello cannot roll it back.
+interface StoredPicks { picks: Record<string, number[]>; t: number }
+const isIds = (v: unknown): v is number[] => Array.isArray(v) && v.every(x => Number.isInteger(x));
+const isStored = (v: unknown): v is StoredPicks => {
+    if (typeof v !== 'object' || v === null) return false;
+    const s = v as StoredPicks;
+    return typeof s.t === 'number' && typeof s.picks === 'object' && s.picks !== null
+        && Object.values(s.picks).every(isIds);
+};
+const readStored = (): StoredPicks => loadSetting<StoredPicks>(STATUS_PICKS_KEY, { picks: {}, t: 0 }, isStored);
 
-const ccName = (id: number) => condNameMap.value[id] ?? `CC ${id}`;
+const ccName = (id: number) => ccDisplayName(condNameMap.value, id);
+const clipSpans = (spans: Span[], win: Span): Span[] => spans
+    .map(([a, b]): Span => [Math.max(a, win[0]), Math.min(b, win[1])])
+    .filter(([a, b]) => b > a);
 
-/** One player's condition history; a selected target bounds it to that player's hits on it. */
+/** One player's statuses picked per class; a selected target bounds the window to that player's hits on it. */
 export const conditionProvider: KindProvider = (spec: ChartSpec, opts, env) => {
     if (spec.kind !== 'condition') return null;
     const { attackerId } = spec;
-    const actor = actorManager.value.entityMap[attackerId];
-    const history = actor?.conditionHistory ?? [];
+    const fight = env.fight();
+    const history = fight.statusHistory(attackerId);
     const tid = env.targetId();
+    const classKey = classKeyOf(fight.arcana(attackerId));
 
-    // Target-bounded window: first/last hit on the selected target (needs 2+ hits), as the old dialog.
+    const edit = opts.pickEdit;
+    if (edit && Number.isFinite(edit.t) && edit.t > readStored().t && (edit.ids === null || isIds(edit.ids))) {
+        const { [edit.key]: _old, ...rest } = readStored().picks;
+        saveSetting(STATUS_PICKS_KEY, { picks: edit.ids === null ? rest : { ...rest, [edit.key]: edit.ids }, t: edit.t } satisfies StoredPicks);
+    }
+    const stored = readStored();
+    // No stored picks falls back to the battle tab's self CC list (never written back);
+    // an explicitly emptied list stays empty until 重設 deletes the key.
+    const own = stored.picks[classKey];
+    const picks = own ?? loadSelfTracked(settingsStorage);
+
+    // Target-bounded window: first/last hit on the selected target (needs 2+ hits).
     const bucket = tid ? playerBucket(env.collector(attackerId), tid) : null;
     let start: number | null = null;
     let end: number | null = null;
@@ -48,31 +82,66 @@ export const conditionProvider: KindProvider = (spec: ChartSpec, opts, env) => {
         const ds = inTimeRange(bucket.damages);
         if (ds.length >= 2) { start = ds[0].At; end = ds[ds.length - 1].At; }
     }
-
-    const ids = optionsOf(history, start, end);
-    const ccId = opts.ccId !== undefined && ids.includes(opts.ccId) ? opts.ccId : (ids[0] ?? -1);
+    const w = statsWindow(history, start, end, timeRangeMin.value, timeRangeMax.value);
+    // An inverted window (stale range filter) counts as no window.
+    const win: Span | null = w && w.end > w.start ? [w.start, w.end] : null;
+    const fightStart = fight.span?.start ?? null;
+    const excluded = fight.excluded(attackerId);
     const player = env.actorName(attackerId);
-    const title = ccId >= 0 ? `${ccName(ccId)} - ${player}` : `CC - ${player}`;
+    const title = `狀態時間軸 - ${player}`;
 
     return {
         title,
-        key: [
-            'cond', history.length, history[0]?.At, history[history.length - 1]?.At, ccId, rangeKey(), tid, start, end, title,
-        ].join('|'),
+        key: ['cond', history.length, history[0]?.At, history[history.length - 1]?.At, JSON.stringify(stored),
+            classKey, picks.join(','), rangeKey(), tid, JSON.stringify(win), fightStart, JSON.stringify(fight.span),
+            JSON.stringify(fight.invincible), JSON.stringify(excluded), fight.laneColorOrder.join(','), title].join('|'),
         build: (): ConditionPayload => {
-            const w = statsWindow(history, start, end, timeRangeMin.value, timeRangeMax.value);
-            const cov = ccId >= 0 && w ? computeCCCoverage(history, [ccId], w.start, w.end) : { totalSec: 0, onSec: 0 };
             const resolve: ResolveAttacker = id => {
                 const rid = actorManager.value.entityMap[id]?.ownerId || id;
                 return { id: rid, name: prettyEntityName(actorManager.value.entityMap[rid], raceNameMap) || 'unknown' };
             };
-            const lines = ccId >= 0 ? series(boundHistory(history, start, end), ccId, resolve, { unknownAsOn: true }) : [];
+            const invincible = win ? clipSpans(fight.invincible, win) : [];
+            const emptyStats: StatusStats = { n: 0, covAll: 0, covActive: null, maxGap: null, first: null };
+            const analyse = (ccId: number) => {
+                const segs = win ? segmentsOf(history, ccId, resolve, win[1]) : [];
+                return {
+                    segs,
+                    gaps: win ? gapsOf(segs, win, invincible) : [],
+                    stats: win ? statusStats(segs, win, excluded, invincible) : emptyStats,
+                };
+            };
+            const rows = picks.map((ccId): StatusRow => {
+                // Same merged-id lookup as the battle tab's lanes.
+                const canon = CC_MERGE_MAP[ccId] ?? ccId;
+                const idx = fight.laneColorOrder.indexOf(canon);
+                return {
+                    ccId, name: ccName(ccId), icon: ccIconUrl('', ccId),
+                    color: `var(${laneColorVar(idx >= 0 ? idx : canon)})`,
+                    ...analyse(ccId),
+                };
+            });
+
+            const options: StatusOption[] = [];
+            if (win) {
+                const seen = new Set<number>();
+                for (const st of history) for (const c of st.List) if (!picks.includes(c.CCId)) seen.add(c.CCId);
+                for (const ccId of seen) {
+                    const { stats } = analyse(ccId);
+                    if (stats.n > 0) options.push({ ccId, name: ccName(ccId), icon: ccIconUrl('', ccId), n: stats.n, covActive: stats.covActive });
+                }
+                options.sort((a, b) => (b.covActive ?? -1) - (a.covActive ?? -1) || a.ccId - b.ccId);
+            }
             return {
-                options: ids.map(id => ({ id, name: ccName(id), icon: `/icons/cc/${id}.png` })),
-                ccId,
-                total: cov.totalSec,
-                on: cov.onSec,
-                series: lines.map(s => ({ name: s.name, points: compressSteps(s.points) })),
+                player,
+                classKey,
+                className: fight.arcana(attackerId) === null ? '未判定' : arcanaTitle(fight.arcana(attackerId)),
+                win,
+                fightStart,
+                rangeSec: win ? win[1] - win[0] : 0,
+                activeSec: win ? activeSeconds([win], excluded) : null,
+                invincible,
+                rows,
+                options,
             };
         },
     };

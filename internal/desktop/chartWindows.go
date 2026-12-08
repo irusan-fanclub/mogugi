@@ -16,7 +16,7 @@ import (
 
 var (
 	chartIDRe  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
-	chartKinds = map[string]bool{"condition": true, "hitlog": true}
+	chartKinds = map[string]bool{"condition": true, "hitlog": true, "skill": true}
 	// Dark theme background, shown before the page paints.
 	windowBackground = application.NewRGB(0x16, 0x18, 0x1d)
 )
@@ -154,7 +154,7 @@ func (m *chartManager) open(req chartOpenReq) {
 		m.reg.remove(req.ID) // stale entry: window is gone
 	}
 	saved := app.LoadChartWindowStates()[req.Kind]
-	st := clampState(cascadeState(saved, m.openOfKind(req.Kind)), screenRects(m.wapp), chartLimits)
+	st := clampState(cascadeState(saved, m.openOfKind(req.Kind)), screenRects(m.wapp), limitsFor(req.Kind))
 	opts := application.WebviewWindowOptions{
 		Name:             name,
 		Title:            req.Title,

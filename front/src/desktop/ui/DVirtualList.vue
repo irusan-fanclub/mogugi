@@ -9,6 +9,10 @@ const props = withDefaults(defineProps<{
     height?: number;
     /** Extra rows rendered above and below the viewport. */
     overscan?: number;
+    /** Content width floor in px, to make the list scroll horizontally. */
+    minWidth?: number;
+    /** Let rows draw outside their box (needed for position:sticky inside a row). */
+    rowOverflow?: boolean;
 }>(), { overscan: 4 });
 
 defineSlots<{ default(p: { item: T; index: number }): unknown }>();
@@ -58,11 +62,12 @@ defineExpose({ scrollToIndex });
     :style="height !== undefined ? { height: height + 'px' } : undefined"
     @scroll.passive="onScroll"
   >
-    <div class="spacer" data-vlist-spacer :style="{ height: items.length * itemHeight + 'px' }">
+    <div class="spacer" data-vlist-spacer :style="{ height: items.length * itemHeight + 'px', minWidth: minWidth !== undefined ? minWidth + 'px' : undefined }">
       <div
         v-for="r in rows"
         :key="r.index"
         class="row"
+        :class="{ 'row-visible': rowOverflow }"
         data-vlist-row
         :style="{ top: r.index * itemHeight + 'px', height: itemHeight + 'px' }"
       >
@@ -76,4 +81,5 @@ defineExpose({ scrollToIndex });
 .d-vlist { overflow-y: auto; height: 100%; min-height: 0; scrollbar-gutter: stable; }
 .spacer { position: relative; }
 .row { position: absolute; left: 0; right: 0; overflow: hidden; }
+.row.row-visible { overflow: visible; }
 </style>

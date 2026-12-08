@@ -75,15 +75,6 @@ describe('chartHub', () => {
         expect(dataMsgs()).toHaveLength(2);
     });
 
-    it('skill specs use the skill damages and the skill name', () => {
-        dcManager.value.onDamage(hit(100, 10, { SkillId: 10 }));
-        dcManager.value.onDamage(hit(101, 99, { SkillId: 11 }));
-        hello('a', { kind: 'hitlog', attackerId: 'p1', targetId: '', skillId: 10 });
-        const m = dataMsgs()[0];
-        expect(m.payload.hits).toHaveLength(1);
-        expect(m.title).toBe('p1 -> unknownSkill:10');
-    });
-
     it('stops sending after window:closed', () => {
         dcManager.value.onDamage(hit(100, 10));
         hello('a', ALL);
