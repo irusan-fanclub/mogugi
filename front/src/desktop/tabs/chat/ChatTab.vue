@@ -23,7 +23,8 @@ type Scope = 'day' | 'range' | 'all';
 const session = useSession();
 const guard = useLicenseGuard();
 const replaying = computed(() => session.source.value?.Mode === 'replay');
-const today = localDate(Date.now() / 1000);
+const todayOf = () => localDate(Date.now() / 1000);
+const today = ref(todayOf());
 
 // --- display settings (only overrides are stored) ---
 const isRecord = (v: unknown): v is KindVisibility =>
@@ -43,17 +44,17 @@ function toggleKind(id: string) {
 
 // --- data ---
 const days = ref<Array<{ date: string; bytes: number }>>([]);
-const curDate = ref(today);
+const curDate = ref(today.value);
 const fileEvents = ref<eventGameMessage[]>([]);
 const error = ref('');
-const dayList = computed(() => (days.value.some(d => d.date === today) ? days.value : [{ date: today, bytes: 0 }, ...days.value]));
+const dayList = computed(() => (days.value.some(d => d.date === today.value) ? days.value : [{ date: today.value, bytes: 0 }, ...days.value]));
 const monthOf = (d: string) => `${d.slice(0, 4)}-${d.slice(4, 6)}`;
 const mmdd = (d: string) => `${d.slice(4, 6)}/${d.slice(6, 8)}`;
-const followable = computed(() => replaying.value || curDate.value === today);
+const followable = computed(() => replaying.value || curDate.value === today.value);
 
 const events = computed<eventGameMessage[]>(() => {
     if (replaying.value) return liveGameMessages.value.slice().sort((a, b) => a.AtMs - b.AtMs);
-    if (curDate.value === today) return mergeDay(fileEvents.value, liveGameMessages.value, today);
+    if (curDate.value === today.value) return mergeDay(fileEvents.value, liveGameMessages.value, today.value);
     return fileEvents.value;
 });
 const allRows = computed(() => buildRows(events.value));
@@ -74,7 +75,7 @@ async function loadDay(date: string) {
     } catch (e) {
         if (guard(e) || my !== daySeq) return;
         console.error('chat day failed', e);
-        if (date !== today) error.value = '無法載入這一天的訊息，請稍後再試。';
+        if (date !== today.value) error.value = '無法載入這一天的訊息，請稍後再試。';
     }
 }
 async function loadDays() {
@@ -94,8 +95,8 @@ const sub = ref('');
 const q = ref('');
 const who = ref('');
 const scope = ref<Scope>('day');
-const rangeFrom = ref(today);
-const rangeTo = ref(today);
+const rangeFrom = ref(today.value);
+const rangeTo = ref(today.value);
 const settingsOpen = ref(false);
 const SCOPES: Array<{ value: Scope; label: string }> = [
     { value: 'day', label: '當天' }, { value: 'range', label: '範圍' }, { value: 'all', label: '全部' },
@@ -172,12 +173,15 @@ watch(() => shown.value.length, (n, o) => {
 
 const eventKey = (e: eventGameMessage) => `${e.AtMs}|${e.Id}|${e.Message}`;
 async function jumpTo(hit: ChatHit) {
+    // Stop following first: clearing the filters grows the list and would scroll to the bottom.
+    follow.value = false;
     q.value = ''; who.value = ''; scope.value = 'day';
     if (hit.date !== curDate.value) {
         curDate.value = hit.date;
         await loadDay(hit.date);
     }
     await nextTick();
+    pending.value = 0;
     const key = eventKey(hit.event);
     let at = shown.value.findIndex(r => eventKey(r.e) === key);
     if (at < 0) at = shown.value.findIndex(r => r.index === hit.index);
@@ -196,12 +200,28 @@ async function pickDay(date: string) {
     await loadDay(date);
 }
 
+// Midnight rollover: a timer and the newest live message both advance `today`.
+async function setToday(next: string) {
+    if (next <= today.value) return;
+    const wasOnToday = curDate.value === today.value;
+    today.value = next;
+    if (wasOnToday) { curDate.value = next; fileEvents.value = []; }
+    await Promise.all([loadDays(), wasOnToday ? loadDay(next) : Promise.resolve()]);
+}
+const dayTimer = window.setInterval(() => { if (!replaying.value) void setToday(todayOf()); }, 30_000);
+onBeforeUnmount(() => clearInterval(dayTimer));
+watch(() => liveGameMessages.value.length, n => {
+    const last = liveGameMessages.value[n - 1];
+    if (last && !replaying.value) void setToday(localDate(last.At));
+});
+
 watch(replaying, async r => {
     scope.value = 'day';
     if (r) { toBottom(); return; }
-    curDate.value = today;
+    today.value = todayOf();
+    curDate.value = today.value;
     toBottom();
-    await Promise.all([loadDays(), loadDay(today)]);
+    await Promise.all([loadDays(), loadDay(today.value)]);
 }, { immediate: true });
 
 const hitDate = (h: ChatHit) => mmdd(h.date);
@@ -211,7 +231,7 @@ const countText = computed(() => crossSearch.value
     : `顯示 ${shown.value.length} / ${allRows.value.length} 則`);
 const liveText = computed(() => {
     if (replaying.value) return '重播中';
-    if (curDate.value !== today) return '過去的紀錄';
+    if (curDate.value !== today.value) return '過去的紀錄';
     return follow.value ? '● 即時跟上' : '⏸ 已暫停跟上（往上捲中）';
 });
 </script>

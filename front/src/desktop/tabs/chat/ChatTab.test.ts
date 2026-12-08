@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { ref } from 'vue';
+import { defineComponent, h, ref } from 'vue';
 import { mount, flushPromises, VueWrapper } from '@vue/test-utils';
 import type { eventGameMessage, sourceState } from '@/protocols';
 
@@ -20,6 +20,9 @@ import { LICENSE_GUARD_KEY, SESSION_KEY } from '../../session';
 
 const NOW = Date.now();
 const TODAY = localDate(NOW / 1000);
+const DAY_MS = 86_400_000;
+const YESTERDAY = localDate((NOW - DAY_MS) / 1000);
+const mmdd = (d: string) => `${d.slice(4, 6)}/${d.slice(6, 8)}`;
 let seq = 0;
 const ev = (opcode: string, type: string, from: string, sender: string, msg: string, dMs = 0): eventGameMessage => ({
     EventId: 45, At: Math.floor((NOW + dMs) / 1000), AtMs: NOW + dMs + seq++, Id: `id${seq}`,
@@ -47,7 +50,7 @@ async function click(sel: string) {
 
 beforeEach(() => {
     Object.defineProperty(HTMLElement.prototype, 'clientHeight', { configurable: true, get: () => 600 });
-    api.getChatDays.mockResolvedValue([{ date: TODAY, bytes: 10 }, { date: '20261207', bytes: 5 }]);
+    api.getChatDays.mockResolvedValue([{ date: TODAY, bytes: 10 }, { date: YESTERDAY, bytes: 5 }]);
     api.getChatDay.mockResolvedValue([]);
     api.searchChat.mockResolvedValue([]);
     source.value = { Mode: 'live' } as sourceState;
@@ -104,9 +107,9 @@ describe('ChatTab', () => {
     });
 
     it('全部-scope search lists hits with a date column and clicking one loads that day', async () => {
-        const hit = ev('526C', '*/-', '路人', 'player', '關鍵字在此', -86400_000 * 1);
-        api.searchChat.mockResolvedValue([{ date: '20261207', index: 3, event: hit }]);
-        api.getChatDay.mockImplementation(async (d: string) => (d === '20261207' ? [hit] : []));
+        const hit = ev('526C', '*/-', '路人', 'player', '關鍵字在此', -DAY_MS);
+        api.searchChat.mockResolvedValue([{ date: YESTERDAY, index: 3, event: hit }]);
+        api.getChatDay.mockImplementation(async (d: string) => (d === YESTERDAY ? [hit] : []));
         mountTab();
         await flushPromises();
         await click('[data-scope] button:nth-child(3)');
@@ -118,10 +121,10 @@ describe('ChatTab', () => {
         expect(api.searchChat).toHaveBeenCalled();
         const hits = document.querySelectorAll<HTMLElement>('[data-hit]');
         expect(hits).toHaveLength(1);
-        expect(hits[0].querySelector('[data-hit-date]')!.textContent).toBe('12/07');
+        expect(hits[0].querySelector('[data-hit-date]')!.textContent).toBe(mmdd(YESTERDAY));
         hits[0].click();
         await flushPromises();
-        expect(api.getChatDay).toHaveBeenCalledWith('20261207');
+        expect(api.getChatDay).toHaveBeenCalledWith(YESTERDAY);
         expect(texts().join()).toContain('關鍵字在此');
     });
 
@@ -153,5 +156,66 @@ describe('ChatTab', () => {
         liveGameMessages.value = [...liveGameMessages.value, ev('526C', '*/-', '乙', 'player', '又一則', 50)];
         await flushPromises();
         expect(rows()).toHaveLength(2);
+    });
+
+    it('jumping to a hit on today scrolls to the hit, not the bottom', async () => {
+        const scrollTo = vi.fn();
+        const ListStub = defineComponent({
+            props: ['items', 'itemHeight'],
+            setup(props, { slots, expose }) {
+                expose({ scrollToIndex: scrollTo });
+                return () => h('div', (props.items as unknown[]).map((item, index) => slots.default?.({ item, index })));
+            },
+        });
+        const file = Array.from({ length: 12 }, (_, i) => ev('526C', '*/-', '甲', 'player', i === 8 ? '目標訊息' : `閒聊${i}`, -5000 + i * 10));
+        api.getChatDay.mockResolvedValue(file);
+        api.searchChat.mockResolvedValue([{ date: TODAY, index: 8, event: file[8] }]);
+        w = mount(ChatTab, {
+            attachTo: document.body,
+            global: {
+                stubs: { DVirtualList: ListStub },
+                provide: { [SESSION_KEY as symbol]: () => ({ source }), [LICENSE_GUARD_KEY as symbol]: () => false },
+            },
+        });
+        await flushPromises();
+        await click('[data-scope] button:nth-child(3)');
+        const input = document.querySelector<HTMLInputElement>('input[data-search]')!;
+        input.value = '目標';
+        input.dispatchEvent(new Event('input'));
+        await new Promise(r => setTimeout(r, 400));
+        await flushPromises();
+        scrollTo.mockClear();
+        document.querySelector<HTMLElement>('[data-hit]')!.click();
+        await flushPromises();
+        expect(scrollTo).toHaveBeenLastCalledWith(3);
+        expect(scrollTo).not.toHaveBeenCalledWith(12);
+    });
+
+    it('a live message dated tomorrow shows up and refreshes the day list', async () => {
+        mountTab();
+        await flushPromises();
+        expect(api.getChatDays).toHaveBeenCalledTimes(1);
+        const tomorrow = localDate((NOW + DAY_MS) / 1000);
+        liveGameMessages.value = [ev('526C', '*/-', '甲', 'player', '跨日訊息', DAY_MS)];
+        await flushPromises();
+        expect(texts().join()).toContain('跨日訊息');
+        expect(api.getChatDays).toHaveBeenCalledTimes(2);
+        expect(document.querySelector(`[data-day="${tomorrow}"]`)).not.toBeNull();
+        expect(document.querySelector(`[data-day="${tomorrow}"]`)!.textContent).toContain('今天');
+    });
+
+    it('the clock passing midnight moves today and refreshes the day list', async () => {
+        vi.useFakeTimers({ toFake: ['setInterval', 'Date'], now: NOW });
+        try {
+            mountTab();
+            await flushPromises();
+            vi.setSystemTime(NOW + DAY_MS);
+            vi.advanceTimersByTime(30_000);
+            await flushPromises();
+            expect(api.getChatDays).toHaveBeenCalledTimes(2);
+            expect(api.getChatDay).toHaveBeenLastCalledWith(localDate((NOW + DAY_MS) / 1000));
+        } finally {
+            vi.useRealTimers();
+        }
     });
 });
