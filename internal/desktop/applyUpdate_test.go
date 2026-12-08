@@ -331,3 +331,16 @@ func TestSwapFilesRetriesLockedStagedExe(t *testing.T) {
 		t.Fatalf("exe = %q", got)
 	}
 }
+
+func TestSwapFilesCreatesMissingGameDataDir(t *testing.T) {
+	f := newSwapFixture(t, false)
+	if err := os.RemoveAll(f.gd); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
+		t.Fatalf("missing gamedata dir: %v", err)
+	}
+	if readFile(t, filepath.Join(f.gd, "icons.sqlite")) != "new icons" {
+		t.Fatal("icons not written")
+	}
+}

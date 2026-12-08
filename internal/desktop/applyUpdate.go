@@ -148,6 +148,10 @@ func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeI
 	if len(plan.Data) == 0 {
 		return sw, nil
 	}
+	if err := os.MkdirAll(gameDataDir, 0o755); err != nil {
+		sw.rollback(closeIcons)
+		return nil, fail(reasonData, err)
+	}
 	closeIcons()
 	for _, f := range plan.Data {
 		src := filepath.Join(stagingDir, f.Name)
