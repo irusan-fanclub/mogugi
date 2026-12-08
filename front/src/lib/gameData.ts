@@ -14,38 +14,17 @@ export async function loadNameMaps(): Promise<boolean> {
         console.warn('game db unavailable (gamedata/ missing?)', e);
         return false;
     }
-    {
-        const list = await db.value.getSortedListData('RaceList');
-        for (const v of list) {
-            raceNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
-        }
-        // Manual overrides for entries the DB doesn't yet carry.
-        // Remove once the DB ships an updated RaceList.
-        raceNameMap.value[7615] = '雷楠的米勒：悔恨 7615';
-    }
-    {
-        const list = await db.value.getSortedListData('SkillList');
-        for (const v of list) {
-            skillNameMap.value[v.Id] = db.value.getCurLangString(v.Name);
-        }
+    try {
+        await loadRequiredLists();
+    } catch (e) {
+        console.warn('game db unreadable (corrupt gamedata?)', e);
+        return false;
     }
     try {
         playerSkillIds.value = new Set(await db.value.getPlayerSkillIds());
     } catch (e) {
         console.warn('skill available_race unavailable (old bundled db?)', e);
         playerSkillIds.value = new Set(); // empty: pickers list every skill
-    }
-    {
-        const list = await db.value.getSortedListData('CharCondList');
-        for (const v of list) {
-            condNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
-        }
-    }
-    {
-        const list = await db.value.getSortedListData('ItemList');
-        for (const v of list) {
-            itemNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
-        }
     }
     try {
         // Plain names (no id suffix); tables may be absent in older dbs.
@@ -92,4 +71,34 @@ export async function loadNameMaps(): Promise<boolean> {
         console.warn('item upgrade list unavailable (old bundled db?)', e);
     }
     return true;
+}
+
+async function loadRequiredLists(): Promise<void> {
+    {
+        const list = await db.value.getSortedListData('RaceList');
+        for (const v of list) {
+            raceNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
+        }
+        // Manual overrides for entries the DB doesn't yet carry.
+        // Remove once the DB ships an updated RaceList.
+        raceNameMap.value[7615] = '雷楠的米勒：悔恨 7615';
+    }
+    {
+        const list = await db.value.getSortedListData('SkillList');
+        for (const v of list) {
+            skillNameMap.value[v.Id] = db.value.getCurLangString(v.Name);
+        }
+    }
+    {
+        const list = await db.value.getSortedListData('CharCondList');
+        for (const v of list) {
+            condNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
+        }
+    }
+    {
+        const list = await db.value.getSortedListData('ItemList');
+        for (const v of list) {
+            itemNameMap.value[v.Id] = `${db.value.getCurLangString(v.Name)} ${v.Id}`;
+        }
+    }
 }

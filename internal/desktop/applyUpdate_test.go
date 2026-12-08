@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strconv"
+	"syscall"
 	"testing"
 	"time"
 
@@ -42,7 +43,7 @@ func readFile(t *testing.T, p string) string {
 // newSwapFixture stages a new exe and a new icons.sqlite; mabi_tw.sqlite is unchanged.
 func newSwapFixture(t *testing.T, withApp bool) swapFixture {
 	dir := t.TempDir()
-	f := swapFixture{exe: filepath.Join(dir, "mogugi.exe"), staging: filepath.Join(dir, "update", "staging"), gd: filepath.Join(dir, "gamedata")}
+	f := swapFixture{exe: filepath.Join(dir, "mogugi.exe"), staging: filepath.Join(dir, ".mogugi-update", "staging"), gd: filepath.Join(dir, "gamedata")}
 	for _, d := range []string{f.staging, f.gd} {
 		if err := os.MkdirAll(d, 0o755); err != nil {
 			t.Fatal(err)
@@ -291,8 +292,10 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	exe := filepath.Join(dir, "mogugi.exe")
 	writeFile(t, exe, "exe")
 	writeFile(t, exe+".old", "old")
-	os.MkdirAll(filepath.Join(dir, "update", "staging"), 0o755)
-	writeFile(t, filepath.Join(dir, "update", "staging", "a"), "a")
+	os.MkdirAll(filepath.Join(dir, ".mogugi-update", "staging"), 0o755)
+	writeFile(t, filepath.Join(dir, ".mogugi-update", "staging", "a"), "a")
+	os.MkdirAll(filepath.Join(dir, "update"), 0o755) // a user's own folder, not ours
+	writeFile(t, filepath.Join(dir, "update", "foo.txt"), "mine")
 	gd := filepath.Join(dir, "gamedata")
 	os.MkdirAll(gd, 0o755)
 	writeFile(t, filepath.Join(gd, "icons.sqlite"), "i")
@@ -308,8 +311,11 @@ func TestCleanupAfterUpdate(t *testing.T) {
 	if _, err := os.Stat(exe + ".old"); !os.IsNotExist(err) {
 		t.Fatal(".old not removed")
 	}
-	if _, err := os.Stat(filepath.Join(dir, "update")); !os.IsNotExist(err) {
-		t.Fatal("update dir not removed")
+	if readFile(t, filepath.Join(dir, "update", "foo.txt")) != "mine" {
+		t.Fatal("user's update/ folder touched")
+	}
+	if _, err := os.Stat(filepath.Join(dir, ".mogugi-update")); !os.IsNotExist(err) {
+		t.Fatal(".mogugi-update not removed")
 	}
 	if readFile(t, exe) != "exe" {
 		t.Fatal("exe touched")
@@ -329,5 +335,48 @@ func TestSwapFilesRetriesLockedStagedExe(t *testing.T) {
 	}
 	if got := readFile(t, f.exe); got != "new exe" {
 		t.Fatalf("exe = %q", got)
+	}
+}
+
+func TestSwapFilesCreatesMissingGameDataDir(t *testing.T) {
+	f := newSwapFixture(t, false)
+	if err := os.RemoveAll(f.gd); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := swapFiles(f.exe, f.staging, f.gd, f.plan, func() {}); err != nil {
+		t.Fatalf("missing gamedata dir: %v", err)
+	}
+	if readFile(t, filepath.Join(f.gd, "icons.sqlite")) != "new icons" {
+		t.Fatal("icons not written")
+	}
+}
+
+func TestSwapFilesLockedExeGivesAntivirusReason(t *testing.T) {
+	old := exeRetryDelays
+	exeRetryDelays = []time.Duration{time.Millisecond, 2 * time.Millisecond}
+	defer func() { exeRetryDelays = old }()
+	f := newSwapFixture(t, true)
+	h, err := os.Open(filepath.Join(f.staging, "mogugi_0.7.0.exe")) // held for the whole test
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer h.Close()
+	_, err = swapFiles(f.exe, f.staging, f.gd, f.plan, func() {})
+	var ae *applyError
+	if !errors.As(err, &ae) || ae.reason != reasonExeLock {
+		t.Fatalf("err = %v", err)
+	}
+	if got := readFile(t, f.exe); got != "old exe" {
+		t.Fatalf("exe not restored: %q", got)
+	}
+}
+
+func TestExeMoveReason(t *testing.T) {
+	missing := &os.LinkError{Op: "rename", Err: os.ErrNotExist}
+	if got := exeMoveReason(missing); got != reasonExeDir {
+		t.Fatalf("missing staged exe: %q", got)
+	}
+	if got := exeMoveReason(&os.LinkError{Op: "rename", Err: syscall.Errno(32)}); got != reasonExeLock {
+		t.Fatalf("sharing violation: %q", got)
 	}
 }

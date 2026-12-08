@@ -28,6 +28,9 @@ var ReleaseBuild = ""
 // ApplyHook is set by the desktop shell. When nil, Start stops at "ready".
 var ApplyHook func(plan update.Plan, stagingDir string) error
 
+// UpdateWorkDirName is the scratch dir next to the exe; only it is ever cleaned.
+const UpdateWorkDirName = ".mogugi-update"
+
 const (
 	defaultFeedURL = "https://cdn.elden-mogu.com/mogugi/update.json"
 	feedReadLimit  = 64<<10 + 1
@@ -295,8 +298,13 @@ func (u *Updater) fetchPlan(ctx context.Context) (update.Plan, error) {
 	if err != nil {
 		return update.Plan{}, err
 	}
-	local, lerr := update.ReadManifest(u.gameDir)
+	local, lerr := update.ReadVerifiedManifest(u.gameDir)
 	return update.Decide(feed, u.version, local, lerr), nil
+}
+
+// devDirsSet reports a dev setup (relocated data or gamedata dir): check only, never apply.
+func devDirsSet() bool {
+	return strings.TrimSpace(os.Getenv("MOGUGI_DATA_DIR")) != "" || strings.TrimSpace(os.Getenv("MOGUGI_GAMEDATA_DIR")) != ""
 }
 
 // begin moves to downloading; ok is false when there is nothing to start.
@@ -307,6 +315,10 @@ func (u *Updater) begin() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.busy() || u.plan.Empty() {
+		return false
+	}
+	if devDirsSet() {
+		u.state, u.errMsg = UpdateError, "更新失敗：開發模式不套用更新"
 		return false
 	}
 	u.state, u.errMsg, u.progress = UpdateDownloading, "", UpdateProgress{}
@@ -348,7 +360,7 @@ func (u *Updater) run(ctx context.Context) {
 	plan := u.plan
 	u.mu.Unlock()
 
-	staging := filepath.Join(u.exeDir, "update", "staging")
+	staging := filepath.Join(u.exeDir, UpdateWorkDirName, "staging")
 	os.RemoveAll(staging)
 	if err := os.MkdirAll(staging, 0o755); err != nil {
 		logger.Println("update staging:", err)

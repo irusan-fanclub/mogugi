@@ -103,7 +103,7 @@ func TestUpdaterDownloadVerifies(t *testing.T) {
 	if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
 		t.Fatalf("status = %+v", st)
 	}
-	left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+	left, _ := filepath.Glob(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "*"))
 	if len(left) != 0 {
 		t.Fatalf("staged files remain: %v", left)
 	}
@@ -121,7 +121,7 @@ func TestUpdaterStartWithoutHookStopsReady(t *testing.T) {
 	if st.State != UpdateReady || st.Error != "更新失敗：此模式不支援自動更新" || st.Progress.Done != int64(len(body)) {
 		t.Fatalf("status = %+v", st)
 	}
-	if _, err := os.Stat(filepath.Join(fx.exeDir, "update", "staging", "mogugi_9.9.9.exe")); err != nil {
+	if _, err := os.Stat(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "mogugi_9.9.9.exe")); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,7 +136,7 @@ func TestUpdaterApplyHookError(t *testing.T) {
 	u := fx.updater()
 	u.Check(context.Background())
 	st := u.Start(context.Background())
-	if st.State != UpdateError || !strings.HasPrefix(st.Error, "更新失敗：") || gotDir != filepath.Join(fx.exeDir, "update", "staging") {
+	if st.State != UpdateError || !strings.HasPrefix(st.Error, "更新失敗：") || gotDir != filepath.Join(fx.exeDir, ".mogugi-update", "staging") {
 		t.Fatalf("status = %+v dir=%s", st, gotDir)
 	}
 }
@@ -266,7 +266,7 @@ func TestUpdaterWrongLengthDownloadFails(t *testing.T) {
 		if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
 			t.Fatalf("%s: %+v", name, st)
 		}
-		left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+		left, _ := filepath.Glob(filepath.Join(fx.exeDir, ".mogugi-update", "staging", "*"))
 		if len(left) != 0 {
 			t.Fatalf("%s: staged files remain: %v", name, left)
 		}
@@ -565,5 +565,51 @@ func TestUpdateApiPostAcceptsDesktopWindow(t *testing.T) {
 	h(w, MarkDesktopRequest(r))
 	if w.Code != http.StatusOK {
 		t.Fatalf("desktop window request: code %d, want 200", w.Code)
+	}
+}
+
+func TestUpdaterTruncatedDataFileIsOffered(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	icons := []byte("icons-data")
+	files := []update.File{{Name: "icons.sqlite", URL: fx.srv.URL + "/f/icons.sqlite", Size: int64(len(icons)), SHA256: sum(icons)}}
+	m, _ := json.Marshal(update.Manifest{Schema: 1, Source: "tw-v1", BuildVersion: 1, Files: files})
+	os.WriteFile(filepath.Join(fx.gameDir, "manifest.json"), m, 0o644)
+	os.WriteFile(filepath.Join(fx.gameDir, "icons.sqlite"), icons[:3], 0o644) // truncated
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	payload, _ := json.Marshal(update.Feed{Schema: 1, Data: &update.DataRelease{Source: "tw-v1", BuildVersion: 1, Files: files}})
+	fx.feed, fx.pubHex = signFeed(priv, payload), hex.EncodeToString(pub)
+	u := fx.updater()
+	if st := u.Check(context.Background()); st.State != UpdateAvailable || st.Available.Data == nil {
+		t.Fatalf("truncated file not offered: %+v", st)
+	}
+	os.WriteFile(filepath.Join(fx.gameDir, "icons.sqlite"), icons, 0o644)
+	if st := u.Check(context.Background()); st.State != UpdateIdle {
+		t.Fatalf("intact file offered: %+v", st)
+	}
+}
+
+func TestUpdaterDevDirsCheckButNeverApply(t *testing.T) {
+	for _, env := range []string{"MOGUGI_DATA_DIR", "MOGUGI_GAMEDATA_DIR"} {
+		t.Run(env, func(t *testing.T) {
+			body := []byte("exe-bytes")
+			fx := newUpdFixture(t, body, body, nil)
+			t.Setenv(env, t.TempDir())
+			called := false
+			old := ApplyHook
+			ApplyHook = func(update.Plan, string) error { called = true; return nil }
+			defer func() { ApplyHook = old }()
+			u := fx.updater()
+			if st := u.Check(context.Background()); st.State != UpdateAvailable {
+				t.Fatalf("check: %+v", st)
+			}
+			st := u.Start(context.Background())
+			if st.State != UpdateError || st.Error != "更新失敗：開發模式不套用更新" || called {
+				t.Fatalf("apply: %+v called=%v", st, called)
+			}
+			if _, err := os.Stat(filepath.Join(fx.exeDir, UpdateWorkDirName)); err == nil {
+				t.Fatal("staging dir created")
+			}
+		})
 	}
 }

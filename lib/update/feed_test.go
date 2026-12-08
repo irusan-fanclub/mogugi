@@ -272,3 +272,24 @@ func TestValidateRejectsBadVersions(t *testing.T) {
 		t.Fatal("bad app version must fail")
 	}
 }
+
+func TestReadVerifiedManifestDropsBadFiles(t *testing.T) {
+	dir := t.TempDir()
+	m := Manifest{Schema: 1, Source: "tw-v173", BuildVersion: 9, Files: goodFeed().Data.Files} // sizes 5
+	b, _ := json.Marshal(m)
+	os.WriteFile(filepath.Join(dir, "manifest.json"), b, 0o644)
+	os.WriteFile(filepath.Join(dir, "mabi_tw.sqlite"), []byte("12345"), 0o644)
+	os.WriteFile(filepath.Join(dir, "icons.sqlite"), []byte("123"), 0o644) // truncated
+	got, err := ReadVerifiedManifest(dir)
+	if err != nil || len(got.Files) != 1 || got.Files[0].Name != "mabi_tw.sqlite" {
+		t.Fatalf("got %+v, %v", got, err)
+	}
+	p := Decide(goodFeed(), "0.7.0", got, nil)
+	if len(p.Data) != 1 || p.Data[0].Name != "icons.sqlite" {
+		t.Fatalf("plan data = %+v", p.Data)
+	}
+	os.Remove(filepath.Join(dir, "mabi_tw.sqlite"))
+	if got, _ = ReadVerifiedManifest(dir); len(got.Files) != 0 {
+		t.Fatalf("missing file kept: %+v", got.Files)
+	}
+}

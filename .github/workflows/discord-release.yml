@@ -333,6 +333,7 @@ jobs:
           go-version-file: go.mod
 
       - name: Download the release files
+        id: dl
         if: ${{ env.R2_KEY_ID != '' }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -340,6 +341,18 @@ jobs:
         run: |
           set -euo pipefail
           case "$TAG" in v*) ;; *) echo "::error::unexpected tag $TAG"; exit 1 ;; esac
+          # Releases up to v0.6.2 (and re-announces of them) carry no update.json.
+          assets=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets[].name')
+          if ! grep -qx update.json <<< "$assets"; then
+            if [ "$(printf '%s\n%s\n' "${TAG#v}" 0.6.3 | sort -V | head -n1)" = 0.6.3 ]; then
+              echo "::error::$TAG（v0.6.3 之後的 release 缺少 update.json）"
+              exit 1
+            fi
+            echo "::notice::$TAG has no update.json asset; skipping the update publish"
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           mkdir -p _rel _files
           gh release download "$TAG" --repo "${{ github.repository }}" --dir _rel \
             --pattern '*.zip' --pattern update.json
@@ -350,7 +363,7 @@ jobs:
       # The live feed is 404 only before the very first publish; then there is
       # nothing to compare with. Any other status stops the run.
       - name: Verify the feed against the files and the live feed
-        if: ${{ env.R2_KEY_ID != '' }}
+        if: ${{ env.R2_KEY_ID != '' && steps.dl.outputs.skip != 'true' }}
         run: |
           set -euo pipefail
           code=$(curl -sS -o /dev/null -w '%{http_code}' -H 'Cache-Control: no-cache' "$FEED_URL")
@@ -364,7 +377,8 @@ jobs:
           cat uploads.tsv
 
       - name: Upload files, read each back, then swap update.json
-        if: ${{ env.R2_KEY_ID != '' }}
+        id: swap
+        if: ${{ env.R2_KEY_ID != '' && steps.dl.outputs.skip != 'true' }}
         env:
           AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
@@ -425,6 +439,7 @@ jobs:
 
           # Only now does the feed change: put, purge exactly its URL, read back.
           put "$R2_PREFIX/update.json" update.json 'application/json; charset=utf-8' 'public, max-age=300'
+          echo "feed_put=true" >> "$GITHUB_OUTPUT"
           curl -fsS -X POST "https://api.cloudflare.com/client/v4/zones/$CF_ZONE_ID/purge_cache" \
             -H "Authorization: Bearer $CF_PURGE_TOKEN" -H 'Content-Type: application/json' \
             --data "{\"files\":[\"$FEED_URL\"]}" > purge.json
@@ -445,10 +460,16 @@ jobs:
           ALERT_KEY: ${{ secrets.MOGUGI_ALERT_KEY }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          FEED_PUT: ${{ steps.swap.outputs.feed_put }}
         run: |
           [ -n "$ALERT_KEY" ] || { echo "MOGUGI_ALERT_KEY not set; skipping alert"; exit 0; }
-          body=$(jq -n --arg tag "$TAG" --arg url "$RUN_URL" \
-            '{title: "mogugi 更新檔發佈失敗", description: ("自動更新的 update.json 沒有更新，玩家仍看到舊版。版本：" + $tag), url: $url}')
+          if [ "$FEED_PUT" = true ]; then
+            msg="update.json 已寫入，但清除快取或讀回確認失敗，玩家可能暫時看不到新版。版本："
+          else
+            msg="自動更新的 update.json 沒有更新，玩家仍看到舊版。版本："
+          fi
+          body=$(jq -n --arg tag "$TAG" --arg url "$RUN_URL" --arg msg "$msg" \
+            '{title: "mogugi 更新檔發佈失敗", description: ($msg + $tag), url: $url}')
           curl -fsS -m 15 -X POST https://mabinogi.elden-mogu.com/mogugi/ops/alert \
             -H "X-Alert-Key: $ALERT_KEY" -H 'Content-Type: application/json' -d "$body" \
             || echo "::warning::alert endpoint unreachable"

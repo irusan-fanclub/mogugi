@@ -210,6 +210,9 @@ func (g *gameData) iconHandler(kind string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
+		if iconNotModified(w, r, modTime) {
+			return
+		}
 		var png []byte
 		err = db.QueryRowContext(r.Context(),
 			`SELECT i.png FROM map m JOIN icon i ON i.icon_id = m.icon_id WHERE m.kind = ? AND m.id = ?`,
@@ -221,8 +224,24 @@ func (g *gameData) iconHandler(kind string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "max-age=86400")
+		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Type", "image/png")
 		http.ServeContent(w, r, name, modTime, bytes.NewReader(png))
 	})
+}
+
+// iconNotModified answers 304 from the db mtime alone, as http.ServeContent
+// would (second precision), so a cached icon never costs a query.
+func iconNotModified(w http.ResponseWriter, r *http.Request, modTime time.Time) bool {
+	if modTime.IsZero() || (r.Method != http.MethodGet && r.Method != http.MethodHead) {
+		return false
+	}
+	t, err := http.ParseTime(r.Header.Get("If-Modified-Since"))
+	if err != nil || modTime.Truncate(time.Second).After(t) {
+		return false
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	w.Header().Set("Last-Modified", modTime.UTC().Format(http.TimeFormat))
+	w.WriteHeader(http.StatusNotModified)
+	return true
 }

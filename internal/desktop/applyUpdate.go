@@ -13,6 +13,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/irusan-fanclub/mogugi/internal/app"
 	"github.com/irusan-fanclub/mogugi/lib/update"
 	"golang.org/x/sys/windows"
 )
@@ -31,20 +32,42 @@ func (e *applyError) Unwrap() error { return e.err }
 
 const (
 	reasonExeDir   = "無法寫入 mogugi 資料夾"
+	reasonExeLock  = "新版程式被防毒軟體暫時鎖住，請稍後再試"
 	reasonData     = "無法替換遊戲資料"
 	reasonRelaunch = "無法重新啟動 mogugi"
 	reasonBadPlan  = "更新內容不正確"
 )
+
+// exeMoveReason blames a scanner only for Windows ERROR_SHARING_VIOLATION (32)
+// or ERROR_ACCESS_DENIED (5); anything else is a folder problem.
+func exeMoveReason(err error) string {
+	if errors.Is(err, syscall.Errno(32)) || errors.Is(err, syscall.Errno(5)) {
+		return reasonExeLock
+	}
+	return reasonExeDir
+}
 
 func fail(reason string, err error) error { return &applyError{reason, err} }
 
 // renameRetry renames, retrying briefly while a reader still holds a file;
 // before runs ahead of every attempt (it re-closes icons.sqlite).
 func renameRetry(src, dst string, before func()) error {
+	return renameRetryWith(src, dst, before, dataRetryDelays)
+}
+
+// dataRetryDelays is the short schedule for data files; exeRetryDelays waits
+// about 5 s in total because a scanner may hold the fresh exe that long.
+var (
+	dataRetryDelays = []time.Duration{100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond, 100 * time.Millisecond}
+	exeRetryDelays  = []time.Duration{100 * time.Millisecond, 200 * time.Millisecond, 400 * time.Millisecond, 800 * time.Millisecond,
+		time.Second, time.Second, time.Second, 500 * time.Millisecond}
+)
+
+func renameRetryWith(src, dst string, before func(), delays []time.Duration) error {
 	var err error
-	for i := 0; i < 5; i++ {
+	for i := 0; i <= len(delays); i++ {
 		if i > 0 {
-			time.Sleep(100 * time.Millisecond)
+			time.Sleep(delays[i-1])
 		}
 		before()
 		if err = os.Rename(src, dst); err == nil {
@@ -140,13 +163,17 @@ func swapFiles(exePath, stagingDir, gameDataDir string, plan update.Plan, closeI
 			return nil, fail(reasonExeDir, err)
 		}
 		sw.exe = true
-		if err := renameRetry(filepath.Join(stagingDir, exeName), exePath, noop); err != nil {
+		if err := renameRetryWith(filepath.Join(stagingDir, exeName), exePath, noop, exeRetryDelays); err != nil {
 			sw.rollback(closeIcons)
-			return nil, fail(reasonExeDir, err)
+			return nil, fail(exeMoveReason(err), err)
 		}
 	}
 	if len(plan.Data) == 0 {
 		return sw, nil
+	}
+	if err := os.MkdirAll(gameDataDir, 0o755); err != nil {
+		sw.rollback(closeIcons)
+		return nil, fail(reasonData, err)
 	}
 	closeIcons()
 	for _, f := range plan.Data {
@@ -268,7 +295,7 @@ func applyAndRelaunch(exePath, stagingDir, gameDataDir string, plan update.Plan,
 	return nil
 }
 
-// CleanupAfterUpdate removes exe.old, gamedata/*.old and the update dir
+// CleanupAfterUpdate removes exe.old, gamedata/*.old and the scratch dir
 // left by a previous update.
 func CleanupAfterUpdate(exePath, gameDataDir string) {
 	olds, _ := filepath.Glob(filepath.Join(gameDataDir, "*.old"))
@@ -280,7 +307,7 @@ func CleanupAfterUpdate(exePath, gameDataDir string) {
 	if err := os.Remove(exePath + ".old"); err != nil && !os.IsNotExist(err) {
 		logger.Printf("update cleanup: %v", err)
 	}
-	if err := os.RemoveAll(filepath.Join(filepath.Dir(exePath), "update")); err != nil {
+	if err := os.RemoveAll(filepath.Join(filepath.Dir(exePath), app.UpdateWorkDirName)); err != nil {
 		logger.Printf("update cleanup: %v", err)
 	}
 }
