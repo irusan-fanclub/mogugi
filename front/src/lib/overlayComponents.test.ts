@@ -9,7 +9,7 @@ const UNIT: OverlayLayout = { enabled: true, anchor: 'tl', x: 0, y: 0, width: 12
 describe('layoutOf', () => {
     it('returns the default for a missing entry', () => {
         expect(layoutOf('cooldown', {})).toEqual({
-            enabled: true, anchor: 'bl', x: 26, y: -38, width: 149, maxRows: 6, order: ['59005', '59143', '59123'],
+            enabled: true, anchor: 'bl', x: 26, y: -38, width: 149, maxRows: 6, order: ['59005', '59143', '59123', '59163'],
         });
         expect(layoutOf('alerts', undefined)).toEqual({ enabled: false, anchor: 'tr', x: -765, y: 33, width: 320, maxRows: 4 });
     });

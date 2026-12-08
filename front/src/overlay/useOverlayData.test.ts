@@ -164,7 +164,7 @@ describe('useOverlayData', () => {
         fire('overlay:settings', { ccBoss: { items: [{ id: 803 }, { id: 1164, enabled: false }] } });
         await tick(250);
         expect([...data.tiles.value.ccBoss.keys()]).toEqual(['803']);
-        expect([...data.tiles.value.cooldown.keys()]).toEqual(['59005', '59143', '59123']);
+        expect([...data.tiles.value.cooldown.keys()]).toEqual(['59005', '59143', '59123', '59163']);
     });
 
     it('ignores a non-OverlayState overlay:state', async () => {

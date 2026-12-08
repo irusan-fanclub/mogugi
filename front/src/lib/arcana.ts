@@ -45,12 +45,14 @@ export function createArcanaTracker(map: Record<number, number>) {
     }
     return {
         observe(actors: Iterable<{ id: string; isPC: boolean; raceId?: number; ownerId?: string; applyDamages: SkillHit[]; skillUses: SkillHit[] }>) {
-            for (const a of actors) {
+            const all = [...actors];
+            const pcs = new Set(all.filter(a => a.isPC).map(a => a.id));
+            for (const a of all) {
                 if (a.isPC) {
                     scan(a.id, a.applyDamages);
                     scan(a.id, a.skillUses);
-                } else if (ActorManager.isSummonRace(a.raceId ?? 0) && a.ownerId) {
-                    // A puppet's casts count for its owner; without an owner they stay unread.
+                } else if (ActorManager.isSummonRace(a.raceId ?? 0) && a.ownerId && pcs.has(a.ownerId)) {
+                    // A puppet's casts count for its owner; without a known PC owner they stay unread.
                     scan(a.ownerId, a.skillUses);
                 }
             }

@@ -3,7 +3,7 @@ import { ActorManager, type EntityActor } from '@/eventActor';
 import { DamageCollectorManager } from '@/actionCollector';
 import type { eventBase } from '@/protocols';
 import type { CooldownSkill } from './overlaySettings';
-import { createCooldownTracker, CAST_DEDUPE_SEC, READY_KEEP_SEC, UNTRACKED_KEEP_SEC } from './skillCooldown';
+import { createCooldownTracker, MAX_PENDING_CC, PUPPET_CAST_LEAD_SEC, CAST_DEDUPE_SEC, READY_KEEP_SEC, UNTRACKED_KEEP_SEC } from './skillCooldown';
 
 const base = { Height: 1, Weight: 1, Upper: 1, Lower: 1, GuildName: '', OwnerId: '' };
 const BY_CC: CooldownSkill = { skillId: 59005, cooldownSec: 180, ccId: 803 };
@@ -248,6 +248,59 @@ describe('cooldown tracker (puppet attribution)', () => {
         const w = world([LAVISH]);
         summon(w, 'pup1', 'p'); summon(w, 'pup2', 'p');
         w.use('pup1', 100, 59169); w.use('pup2', 100, 59169);
-        expect(w.rows(130)).toEqual([one('p', 59163, 30, 60)]);
+        expect(w.rows(130)).toEqual([one('p', 59163, 29, 60)]);
+    });
+    it('anchors 59163 at the earliest puppet cast minus the lead, whatever the map order', () => {
+        const w = world([LAVISH]);
+        summon(w, 'pupB', 'p'); summon(w, 'pupA', 'p');
+        const g = (id: string, t: number) => w.mgr.onEvent({ EventId: 17, At: t, Id: id, SkillId: 59169 } as unknown as eventBase);
+        g('pupA', 100.9);
+        w.rows(101);
+        g('pupB', 100.0);
+        w.rows(101);
+        g('pupA', 100.4);
+        const r = w.rows(101);
+        expect(r).toHaveLength(1);
+        expect(r[0].skills).toHaveLength(1);
+        expect(r[0].skills[0].remaining).toBeCloseTo(100 - PUPPET_CAST_LEAD_SEC + 60 - 101, 5);
+    });
+    it('gives two puppeteers separate rows', () => {
+        const w = world([BY_CAST]);
+        summon(w, 'pupP', 'p'); summon(w, 'pupQ', 'q');
+        w.use('pupP', 100); w.use('pupQ', 105);
+        expect(w.rows(110).map(r => r.id).sort()).toEqual(['p', 'q']);
+    });
+    it('keeps the row and leaves casts unread when the owner left the map', () => {
+        const w = world([BY_CAST]);
+        summon(w, 'pup', 'p');
+        w.use('pup', 100);
+        expect(w.rows(110)).toHaveLength(1);
+        const owner = w.mgr.entityMap['p'];
+        delete w.mgr.entityMap['p'];
+        w.use('pup', 200);
+        expect(w.rows(205)).toEqual([one('p', 20018, 0, 30)]);
+        w.mgr.entityMap['p'] = owner;
+        expect(w.rows(205)).toEqual([one('p', 20018, 25, 30)]);
+    });
+    it('does not count a pet CC for its owner', () => {
+        const w = world();
+        w.mgr.onEvent({ EventId: 1, At: 1, Id: 'pet', Name: 'pet', RaceId: 7600, ...base, OwnerId: 'p' } as unknown as eventBase);
+        w.cast('b1', 100, 160, 'pet');
+        expect(w.rows(150)).toEqual([]);
+    });
+    it('still counts a PC CC put on an ownerless summon', () => {
+        const w = world();
+        summon(w, 'pup', '');
+        w.cast('pup', 100, 160, 'p');
+        expect(w.rows(150)).toEqual([one('p', 59005, 130, 180)]);
+    });
+    it('keeps only the newest MAX_PENDING_CC waiting CCs', () => {
+        const w = world();
+        summon(w, 'pup', '');
+        for (let i = 0; i <= MAX_PENDING_CC; i++) w.cast('b1', 100 + i * 0.01, 160 + i, 'pup');
+        expect(w.rows(150)).toEqual([]);
+        summon(w, 'pup', 'p');
+        const r = w.rows(150);
+        expect(r[0].skills[0].remaining).toBeCloseTo(100.01 + 180 - 150, 5);
     });
 });

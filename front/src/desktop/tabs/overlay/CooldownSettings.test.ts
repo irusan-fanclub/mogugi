@@ -71,12 +71,12 @@ describe('CooldownSettings', () => {
         mountCd();
         await w!.get('[data-add]').trigger('click');
         await w!.get('[data-pick="20018"]').trigger('click');
-        expect(settings.value.cooldown.items.map(i => i.skillId)).toEqual([59005, 59143, 59123, 20018]);
+        expect(settings.value.cooldown.items.map(i => i.skillId)).toEqual([59005, 59143, 59123, 59163, 20018]);
         await row(20018).get('[data-cd-sec]').setValue('45');
         await row(20018).get('[data-cd-sec]').trigger('change');
         await row(20018).findAll('[data-who] [role="radio"]').find(r => r.text() === '全部')!.trigger('click');
         await row(20018).get('[data-arcana-id="2"]').trigger('click');
-        expect(settings.value.cooldown.items[3]).toMatchObject({ skillId: 20018, cooldownSec: 45, who: 'all', arcana: [2] });
+        expect(settings.value.cooldown.items[4]).toMatchObject({ skillId: 20018, cooldownSec: 45, who: 'all', arcana: [2] });
         expect(row(20018).findAll('[data-soon]')).toHaveLength(2);
     });
 

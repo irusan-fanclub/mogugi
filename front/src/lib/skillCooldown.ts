@@ -21,7 +21,9 @@ const withTrigger = (s: CooldownSkill): CooldownSkill =>
 // A puppet's follow-up cast stands for the puppeteer's skill, which sends no skill-use
 // event (prepare-start only): 壯麗終曲 (華麗終曲) 59163 → puppet cast 59169.
 export const PUPPET_CAST_OF: Readonly<Record<number, number>> = { 59169: 59163 };
-const MAX_PENDING_CC = 500;
+// The puppets' 59169 lands about 1 s after the puppeteer's 59163 (seen in a capture).
+export const PUPPET_CAST_LEAD_SEC = 1;
+export const MAX_PENDING_CC = 500;
 
 export interface CooldownIconVM { skillId: number; remaining: number; total: number }
 export interface CooldownRowVM { id: string; name: string; isSelf?: boolean; skills: CooldownIconVM[] }
@@ -55,7 +57,8 @@ export function createCooldownTracker() {
         let byPc = m.get(id);
         if (!byPc) m.set(id, byPc = new Map());
         const prev = byPc.get(pc);
-        if (prev === undefined || at - prev >= dedupeOf(cd)) byPc.set(pc, at);
+        // Within the window the earliest time wins, so the order casts are read in doesn't matter.
+        if (prev === undefined || at - prev >= dedupeOf(cd) || (at < prev && prev - at < dedupeOf(cd))) byPc.set(pc, at);
     }
 
     function observe(actors: Record<string, EntityActor>, list: CooldownSkill[], nameOf: (id: string) => string) {
@@ -71,12 +74,13 @@ export function createCooldownTracker() {
                     if (c.CCId === COOLDOWN_RESET_CC) reset.set(a.id, Math.max(reset.get(a.id) ?? 0, c.At));
                 }
             } else if (ActorManager.isSummonRace(a.raceId)) {
+                for (const c of unread(a.casts)) pending.push(c);
                 // Left unread until the owner is a known PC, so a late owner still gets the casts.
                 const owner = attributionId(a);
                 if (owner === a.id || !actors[owner]?.isPC) continue;
                 for (const u of unread(a.skillUses)) {
                     const id = PUPPET_CAST_OF[u.SkillId] ?? u.SkillId;
-                    count(uses, id, owner, u.At, castCd.get(id));
+                    count(uses, id, owner, id === u.SkillId ? u.At : u.At - PUPPET_CAST_LEAD_SEC, castCd.get(id));
                 }
             } else {
                 for (const c of unread(a.casts)) pending.push(c);
@@ -91,6 +95,7 @@ export function createCooldownTracker() {
             const pc = attributionId(who);
             if (actors[pc]?.isPC) count(ccUses, c.CCId, pc, c.At, ccCd.get(c.CCId));
         }
+        // Over the cap, the oldest waiting CCs are dropped.
         pending = waiting.slice(-MAX_PENDING_CC);
     }
 
