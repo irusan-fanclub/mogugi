@@ -33,6 +33,9 @@ const LOCAL_SQLITE = process.env.MABITSEQUAL_SQLITE;
 const OUT_GAMEDATA = path.join(FRONT, '..', 'bin', 'gamedata');
 const OUT_DB = path.join(OUT_GAMEDATA, `mabi_${REGION}.sqlite`);
 const OUT_ICONS_DB = path.join(OUT_GAMEDATA, 'icons.sqlite');
+// For a future updater: tells a data-only change apart and verifies downloads.
+const OUT_MANIFEST = path.join(OUT_GAMEDATA, 'manifest.json');
+const MANIFEST_SCHEMA = 1;
 const PUBLIC = path.join(FRONT, 'public');
 const OUT_ARCANA = path.join(PUBLIC, 'icons', 'arcana');
 // Left over from builds before gamedata/: remove so Vite stops embedding them.
@@ -303,6 +306,35 @@ function buildLeanTables(src, dst, sha) {
     }
 }
 
+async function writeManifest() {
+    const files = [];
+    for (const p of [OUT_DB, OUT_ICONS_DB]) {
+        files.push({ name: path.basename(p), size: (await fs.stat(p)).size, sha256: await sha256File(p) });
+    }
+    const manifest = { schema: MANIFEST_SCHEMA, source: TAG, buildVersion: BUILD_VERSION, files };
+    await fs.writeFile(OUT_MANIFEST, JSON.stringify(manifest, null, 2) + '\n');
+    console.log(`[build-data] wrote manifest.json.`);
+}
+
+// Throws unless manifest.json matches this build and every listed file's size and hash.
+async function verifyManifest() {
+    const m = JSON.parse(await fs.readFile(OUT_MANIFEST, 'utf8'));
+    if (m.schema !== MANIFEST_SCHEMA || m.source !== TAG || m.buildVersion !== BUILD_VERSION) {
+        throw new Error(`manifest.json header mismatch: ${JSON.stringify({ ...m, files: undefined })}`);
+    }
+    const names = m.files.map(f => f.name).sort().join(',');
+    const want = [OUT_DB, OUT_ICONS_DB].map(p => path.basename(p)).sort().join(',');
+    if (names !== want) throw new Error(`manifest.json lists ${names}, want ${want}`);
+    for (const f of m.files) {
+        const p = path.join(OUT_GAMEDATA, f.name);
+        const size = (await fs.stat(p)).size;
+        const sha = await sha256File(p);
+        if (size !== f.size || sha !== f.sha256) {
+            throw new Error(`manifest.json: ${f.name} is ${size} B ${sha.slice(0, 12)}, manifest says ${f.size} B ${String(f.sha256).slice(0, 12)}`);
+        }
+    }
+}
+
 async function main() {
     const { sha, path: srcPath } = await ensureSourceSqlite();
     // Hash this script into the key too, so a schema/extraction change that
@@ -316,6 +348,7 @@ async function main() {
         && await exists(OUT_DB)
         && await exists(OUT_ICONS_DB)
         && await exists(OUT_ARCANA)
+        && await verifyManifest().then(() => true, () => false)
     ) {
         console.log(`[build-data] outputs already current.`);
         return;
@@ -329,6 +362,9 @@ async function main() {
     } finally {
         src.close();
     }
+    // Last, once both files are final; then re-read to catch any drift.
+    await writeManifest();
+    await verifyManifest();
 
     await saveMeta({ upstreamSha: sha, outputKey });
     console.log(`[build-data] done.`);

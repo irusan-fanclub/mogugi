@@ -73,7 +73,7 @@ if (-not $BackendOnly) {
         Remove-Item -Force
 
     # build-data.mjs (run by the vite build) writes bin/gamedata/ next to the exe.
-    foreach ($f in @('bin/gamedata/mabi_tw.sqlite', 'bin/gamedata/icons.sqlite')) {
+    foreach ($f in @('bin/gamedata/mabi_tw.sqlite', 'bin/gamedata/icons.sqlite', 'bin/gamedata/manifest.json')) {
         if (-not (Test-Path $f)) { Write-Host "missing $f after the frontend build" -ForegroundColor Red; exit 1 }
     }
     Write-Host "  bin/gamedata/ ready" -ForegroundColor Green
