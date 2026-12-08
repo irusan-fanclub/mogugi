@@ -26,6 +26,7 @@ describe('tab registry', () => {
         const { TABS } = await import('./registry');
         const ids = TABS.map(t => t.id);
         expect(ids.slice(0, 5)).toEqual(['battle', 'records', 'drops', 'chat', 'characters']);
+        expect(TABS.find(t => t.id === 'equipment')!.label).toBe('裝備');
         expect(TABS.find(t => t.id === 'drops')!.label).toBe('掉落');
         expect(TABS.find(t => t.id === 'chat')!.label).toBe('遊戲訊息');
     }, SLOW);

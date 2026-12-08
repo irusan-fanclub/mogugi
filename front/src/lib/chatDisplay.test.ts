@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildRows, displayText, displayName, rowVisible, badgeLabel } from './chatDisplay';
+import { buildRows, displayText, displayName, rowVisible, badgeLabel, badgeWidth } from './chatDisplay';
 import { kindById } from './chatKinds';
 import type { eventGameMessage } from '../protocols';
 
@@ -65,5 +65,12 @@ describe('badgeLabel', () => {
         expect(badgeLabel(kindById('ann.server1')!)).toBe('全服公告');
         expect(badgeLabel(kindById('ann.server2')!)).toBe('全服公告');
         expect(badgeLabel(kindById('chat.npc')!)).toBe('NPC與怪物');
+    });
+
+    it('badge width follows the longest label among the given kinds', () => {
+        const w = (ids: string[]) => badgeWidth(ids.map(id => kindById(id)!));
+        expect(w(['chat.party'])).toBe('calc(2em + 12px)');
+        expect(w(['chat.party', 'chat.npc'])).toBe('calc(6em + 12px)');
+        expect(w(['chat.npc'])).not.toBe(w(['chat.party']));
     });
 });

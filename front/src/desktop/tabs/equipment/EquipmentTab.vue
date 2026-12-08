@@ -126,6 +126,7 @@ function headMenu(e: MouseEvent, name: string) {
 <template>
   <div class="eq">
     <div class="toolbar">
+      <span class="wip" data-wip>開發中</span>
       <DSwitch v-model="autoFetch" label="自動更新" />
       <DButton size="sm" data-refresh :disabled="autoFetch" @click="refresh">重新整理</DButton>
       <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
@@ -214,6 +215,10 @@ function headMenu(e: MouseEvent, name: string) {
 <style scoped>
 .eq { height: 100%; overflow-y: auto; padding: var(--space-4); box-sizing: border-box; scrollbar-gutter: stable; }
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-3); }
+.wip {
+    flex: none; padding: 0 var(--space-2); border: 1px solid var(--c-warn); border-radius: var(--radius);
+    color: var(--c-warn); font-size: var(--fs-sm);
+}
 .hint { font-size: var(--fs-sm); color: var(--c-text-dim); }
 .mb { margin-bottom: var(--space-3); }
 .mt { margin-top: var(--space-3); }

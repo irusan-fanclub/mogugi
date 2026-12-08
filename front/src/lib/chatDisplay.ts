@@ -57,6 +57,13 @@ export function badgeLabel(kind: ChatKind): string {
     return kind.label.replace(/\d+$/, '');
 }
 
+/** Badge column width: as wide as the longest label among the given kinds. */
+export function badgeWidth(kinds: Iterable<ChatKind>): string {
+    let n = 2;
+    for (const k of kinds) n = Math.max(n, badgeLabel(k).length);
+    return `calc(${n}em + 12px)`;
+}
+
 const TONE: Record<string, string> = {
     'chat.normal': 'say', 'chat.whisper': 'wh', 'chat.party': 'party', 'chat.npc': 'npc', 'sys.trade': 'trade',
 };

@@ -2,7 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { eventGameMessage } from '@/protocols';
 import { getChatDay, getChatDays, searchChat, type ChatHit } from '@/lib/chatApi';
-import { buildRows, rowVisible, type ChatRow } from '@/lib/chatDisplay';
+import { badgeWidth, buildRows, rowVisible, type ChatRow } from '@/lib/chatDisplay';
 import { classify, isKindVisible, kindById, type ChatGroup, type KindVisibility } from '@/lib/chatKinds';
 import { chatEpoch, liveGameMessages, localDate, mergeDay, pruneGameMessagesBefore } from '@/lib/chatStore';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -118,6 +118,7 @@ const shown = computed(() => allRows.value.filter(r => kindPass(r) && textPass(r
 // --- cross-day search ---
 const crossSearch = computed(() => !replaying.value && scope.value !== 'day' && (q.value.trim() !== '' || who.value !== ''));
 const hits = ref<ChatHit[]>([]);
+const badgeW = computed(() => badgeWidth(crossSearch.value ? hits.value.map(h => classify(h.event)) : shown.value.map(r => r.kind)));
 const searching = ref(false);
 let searchTimer = 0;
 let searchSeq = 0;
@@ -275,7 +276,7 @@ const liveText = computed(() => {
         @toggle="toggleKind" @reset="setVisibility({})"
       />
 
-      <div class="body">
+      <div class="body" :style="{ '--badge-w': badgeW }" data-body>
         <template v-if="crossSearch">
           <div class="shead">
             在{{ scope === 'all' ? '全部日期' : '選定範圍' }}裡找到 {{ hits.length }} 則，新的在上面；點一則跳到那天的那個位置。數量多時只先列前 500 則。

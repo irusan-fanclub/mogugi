@@ -21,7 +21,7 @@ const ALL_TABS: TabDef[] = [
     { id: 'chat', label: '遊戲訊息', component: ChatTab },
     { id: 'characters', label: '角色', component: CharactersTab },
     { id: 'items', label: '物品', component: ItemsTab },
-    { id: 'equipment', label: '裝備（開發中）', component: EquipmentTab },
+    { id: 'equipment', label: '裝備', component: EquipmentTab },
     { id: 'overlay', label: 'Overlay', component: OverlayTab },
 ];
 
