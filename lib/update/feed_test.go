@@ -226,3 +226,62 @@ func TestReadManifest(t *testing.T) {
 		t.Fatalf("url leaked into manifest json: %s", out)
 	}
 }
+
+func signedPayload(t *testing.T, payload string) (string, []byte) {
+	t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	return hex.EncodeToString(pub), sign(t, priv, []byte(payload))
+}
+
+func TestParseSignedRejectsSignedForeignHostAndSchema(t *testing.T) {
+	f := goodFeed()
+	f.App.Files[0].URL = "https://evil.example/x.exe"
+	b, _ := json.Marshal(f)
+	pub, raw := signedPayload(t, string(b))
+	if _, _, err := ParseSigned(raw, pub, nil); err == nil {
+		t.Fatal("foreign host must be rejected")
+	}
+	g := goodFeed()
+	g.Schema = 2
+	b, _ = json.Marshal(g)
+	pub, raw = signedPayload(t, string(b))
+	if _, _, err := ParseSigned(raw, pub, nil); err == nil {
+		t.Fatal("schema 2 must be rejected")
+	}
+}
+
+func TestParseSignedRawBytesSigned(t *testing.T) {
+	b, _ := json.Marshal(goodFeed())
+	var m map[string]json.RawMessage
+	_ = json.Unmarshal(b, &m)
+	// data before app, extra whitespace: still verifies over the raw bytes.
+	spaced := "{ \"data\" : " + string(m["data"]) + " ,\n \"app\":" + string(m["app"]) + ", \"schema\" : 1 }"
+	pubK, priv, _ := ed25519.GenerateKey(nil)
+	raw, err := Sign([]byte(spaced), hex.EncodeToString(priv.Seed()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pub := hex.EncodeToString(pubK)
+	f, p, err := ParseSigned(raw, pub, nil)
+	if err != nil || string(p) != spaced || f.App == nil {
+		t.Fatalf("reordered payload: %v", err)
+	}
+}
+
+func TestValidateRejectsBadVersions(t *testing.T) {
+	f := goodFeed()
+	f.App.Version = "latest"
+	if f.Validate() == nil {
+		t.Fatal("bad app version must fail")
+	}
+	g := goodFeed()
+	g.Data.MinApp = "x.y"
+	if g.Validate() == nil {
+		t.Fatal("bad minApp must fail")
+	}
+	h := goodFeed()
+	h.Data.MinApp = "0.6.0"
+	if err := h.Validate(); err != nil {
+		t.Fatal(err)
+	}
+}

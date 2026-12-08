@@ -98,6 +98,9 @@ func (f Feed) validate(hosts []string) error {
 		hosts = []string{defaultHost}
 	}
 	if f.App != nil {
+		if _, ok := parseVersion(f.App.Version); !ok {
+			return fmt.Errorf("feed: bad app version %q", f.App.Version)
+		}
 		if err := validateFiles(f.App.Files, hosts); err != nil {
 			return err
 		}
@@ -112,6 +115,9 @@ func (f Feed) validate(hosts []string) error {
 		}
 	}
 	if f.Data != nil {
+		if _, ok := parseVersion(f.Data.MinApp); !ok && f.Data.MinApp != "" {
+			return fmt.Errorf("feed: bad minApp %q", f.Data.MinApp)
+		}
 		if err := validateFiles(f.Data.Files, hosts); err != nil {
 			return err
 		}
