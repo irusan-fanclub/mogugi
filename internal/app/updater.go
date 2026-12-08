@@ -523,18 +523,6 @@ func isLoopbackRequest(r *http.Request) bool {
 	return ip != nil && ip.IsLoopback()
 }
 
-// localOnly refuses callers other than loopback sockets and the desktop window,
-// for routes that must not be readable over the LAN (chat).
-func localOnly(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !fromDesktopWindow(r) && (!isLoopbackRequest(r) || !loopbackHostHeader(r.Host)) {
-			http.Error(w, "forbidden", http.StatusForbidden)
-			return
-		}
-		next.ServeHTTP(w, r)
-	})
-}
-
 // updateHandler serves one /api/update route; POST routes need a loopback caller.
 func updateHandler(post func(*Updater, context.Context) UpdateStatus) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
