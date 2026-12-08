@@ -779,6 +779,15 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeNotice:
 		t.handleNotice(p)
 
+	case packet.OpcodeSystemMsg:
+		t.handleSystemMsg(p)
+
+	case packet.OpcodePartyChat:
+		t.handlePartyChat(p)
+
+	case packet.OpcodeWhisper:
+		t.handleWhisper(p)
+
 	case packet.OpcodeStatUpdatePublic:
 		t.handleStatUpdate(p)
 		t.handleStatTable(p)
@@ -1610,52 +1619,160 @@ func (t *eventPublisher) handleConditionUpdate(p *packet.GamePacket) {
 	})
 }
 
-func (t *eventPublisher) handleChat(p *packet.GamePacket) {
-	// Chat packet: channel (byte), from (string), message (string)
-	if len(p.Msg) < 3 ||
-		p.Msg[0].Type() != packet.MessageElemTypeByte ||
-		p.Msg[1].Type() != packet.MessageElemTypeString ||
-		p.Msg[2].Type() != packet.MessageElemTypeString {
-		return
-	}
+// Sender classes by entity id.
+const (
+	senderServerId  uint64 = 0x3000000000000000
+	senderNpcPrefix uint64 = 0x10F  // id >> 44
+	senderPlayerTop uint64 = 0x0010 // id >> 48
+)
 
-	t.publish(&event.EventChat{
+// senderKind classifies a sender entity id; owner is the local character.
+func senderKind(id, owner uint64) string {
+	switch {
+	case owner != 0 && id == owner:
+		return "self"
+	case id == senderServerId:
+		return "server"
+	case id>>44 == senderNpcPrefix:
+		return "npc"
+	case id>>48 == senderPlayerTop:
+		return "player"
+	}
+	return "other"
+}
+
+// textBeforeFirstColon returns the speaker of "name : text", or "".
+func textBeforeFirstColon(s string) string {
+	if i := strings.Index(s, " : "); i >= 0 {
+		return s[:i]
+	}
+	return ""
+}
+
+func msgString(p *packet.GamePacket, i int) (string, bool) {
+	if len(p.Msg) <= i || p.Msg[i].Type() != packet.MessageElemTypeString {
+		return "", false
+	}
+	return p.Msg[i].Data().(string), true
+}
+
+func (t *eventPublisher) publishGameMessage(p *packet.GamePacket, id uint64, op, typ, from, kind, text string) {
+	t.publish(&event.EventGameMessage{
 		EventBase: event.EventBase{
-			EventId: event.EventIdChat,
+			EventId: event.EventIdGameMessage,
 			At:      p.At.Unix(),
-			Id:      strconv.FormatUint(p.Id, 10),
+			Id:      strconv.FormatUint(id, 10),
 		},
-		Channel: p.Msg[0].Data().(uint8),
-		From:    p.Msg[1].Data().(string),
-		Message: p.Msg[2].Data().(string),
+		AtMs:       p.At.UnixMilli(),
+		Opcode:     op,
+		Type:       typ,
+		From:       from,
+		SenderKind: kind,
+		Message:    text,
 	})
 }
 
-// noticeCategoryBuff is element 0 of a 0x526D notice addressed to the local
-// player (buff gained/lost). The other categories seen are 2 (server-wide
-// broadcast) and 3 (world event).
-const noticeCategoryBuff uint8 = 4
+func (t *eventPublisher) ownerSnapshot() (uint64, string) {
+	t.Lock()
+	defer t.Unlock()
+	return t.ownerId, t.ownerName
+}
 
-func (t *eventPublisher) handleNotice(p *packet.GamePacket) {
-	// (Byte category, String message), sometimes with trailing Ints that
-	// vary by category — accept any tail rather than pinning a length.
-	if len(p.Msg) < 2 ||
-		p.Msg[0].Type() != packet.MessageElemTypeByte ||
-		p.Msg[1].Type() != packet.MessageElemTypeString {
+// handleChat handles 0x526C: (Byte kind, String name/tag, String text, ...).
+func (t *eventPublisher) handleChat(p *packet.GamePacket) {
+	if len(p.Msg) < 3 || p.Msg[0].Type() != packet.MessageElemTypeByte {
 		return
 	}
+	name, ok1 := msgString(p, 1)
+	text, ok2 := msgString(p, 2)
+	if !ok1 || !ok2 || p.Msg[0].Data().(uint8) == 1 { // 1 = emote
+		return
+	}
+	tag := "*"
+	if strings.HasPrefix(name, "<") && strings.HasSuffix(name, ">") {
+		tag = name
+	}
+	sub := "-"
+	if len(p.Msg) > 6 {
+		sub = fmt.Sprint(p.Msg[6].Data())
+	}
+	from := name
+	if tag != "*" {
+		from = ""
+		if tag == "<ALL_CHANNELS>" && sub == "11" {
+			from = textBeforeFirstColon(text)
+		}
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "526C", tag+"/"+sub, from, senderKind(p.Id, owner), text)
+}
 
-	category := p.Msg[0].Data().(uint8)
-	text := p.Msg[1].Data().(string)
-	t.publish(&event.EventNotice{
-		EventBase: event.EventBase{
-			EventId: event.EventIdNotice,
-			At:      p.At.Unix(),
-			Id:      strconv.FormatUint(p.Id, 10),
-		},
-		Category: category,
-		Message:  text,
-	})
+// handleNotice handles 0x526D: (Byte category, String message, ...Int).
+func (t *eventPublisher) handleNotice(p *packet.GamePacket) {
+	if len(p.Msg) < 2 || p.Msg[0].Type() != packet.MessageElemTypeByte {
+		return
+	}
+	text, ok := msgString(p, 1)
+	if !ok {
+		return
+	}
+	typ := fmt.Sprint(p.Msg[0].Data())
+	from := ""
+	if typ == "13" {
+		from = textBeforeFirstColon(text)
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "526D", typ, from, senderKind(p.Id, owner), text)
+}
+
+// handleSystemMsg handles 0x5287: ("<SYSTEM>", String text, 0).
+func (t *eventPublisher) handleSystemMsg(p *packet.GamePacket) {
+	tag, ok1 := msgString(p, 0)
+	text, ok2 := msgString(p, 1)
+	if !ok1 || !ok2 {
+		return
+	}
+	owner, _ := t.ownerSnapshot()
+	t.publishGameMessage(p, p.Id, "5287", tag, "", senderKind(p.Id, owner), text)
+}
+
+// handlePartyChat handles 0x8EA8: (Long speaker eid, String text, 0).
+func (t *eventPublisher) handlePartyChat(p *packet.GamePacket) {
+	if len(p.Msg) < 2 || p.Msg[0].Type() != packet.MessageElemTypeLong {
+		return
+	}
+	text, ok := msgString(p, 1)
+	if !ok {
+		return
+	}
+	eid := p.Msg[0].Data().(uint64)
+	t.Lock()
+	owner := t.ownerId
+	from := ""
+	if owner != 0 && eid == owner {
+		from = t.ownerName
+	} else if e, ok := t.entityCache[eid]; ok && e.EntityInfo != nil && e.Name != "" {
+		from = e.Name
+	} else {
+		from = t.snapshotNames[eid]
+	}
+	t.Unlock()
+	t.publishGameMessage(p, eid, "8EA8", "-", from, senderKind(eid, owner), text)
+}
+
+// handleWhisper handles 0x5276: (String name, String name, String text).
+func (t *eventPublisher) handleWhisper(p *packet.GamePacket) {
+	name, ok1 := msgString(p, 0)
+	text, ok2 := msgString(p, 2)
+	if !ok1 || !ok2 {
+		return
+	}
+	_, ownerName := t.ownerSnapshot()
+	kind := "player"
+	if ownerName != "" && name == ownerName {
+		kind = "self"
+	}
+	t.publishGameMessage(p, p.Id, "5276", "-", name, kind, text)
 }
 
 // handleDeath publishes a player's death or revive; a repeat of the

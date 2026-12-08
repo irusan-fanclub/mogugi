@@ -17,6 +17,9 @@ const (
 	OpcodeItemDisappear            OpCode = 21010 // 0x5212
 	OpcodeChat                     OpCode = 21100 // 0x526c
 	OpcodeNotice                   OpCode = 21101 // 0x526d
+	OpcodeWhisper                  OpCode = 21110 // 0x5276 whisper: ([0] name, [1] name, [2] text)
+	OpcodeSystemMsg                OpCode = 21127 // 0x5287 ("<SYSTEM>", text, 0)
+	OpcodePartyChat                OpCode = 36520 // 0x8EA8 party chat: ([0] speaker eid, [1] text, [2] 0); packet Id is the receiver
 	OpcodeUnknownWarp              OpCode = 21102 // 0x526e
 	OpcodeEntitiesAppear           OpCode = 21300 // 0x5334
 	OpcodeEntitiesDisappear        OpCode = 21301 // 0x5335

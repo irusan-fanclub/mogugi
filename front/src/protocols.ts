@@ -33,6 +33,7 @@ export const eventIdEntityInvincible = 28;
 export const eventIdClockShift = 29;
 export const eventIdOwnerProfile = 30;
 export const eventIdTuairim = 31;
+export const eventIdGameMessage = 45;
 
 export const eventIdMessageBox = -1;
 export const eventIdSessionReset = -2;
@@ -294,6 +295,19 @@ export type eventTuairim = eventBase & {
     EventId: 31;
     Value: number;
     Max: number;
+}
+
+export type gameMessageSenderKind = 'server' | 'self' | 'player' | 'npc' | 'other';
+
+/** One chat-like game message; Id is the sender EID. Type is "<tag-or-*>/<sub>" for 526C, the category for 526D. */
+export interface eventGameMessage extends eventBase {
+    EventId: 45;
+    AtMs: number;
+    Opcode: '526C' | '526D' | '5287' | '8EA8' | '5276';
+    Type: string;
+    From: string;
+    SenderKind: gameMessageSenderKind;
+    Message: string;
 }
 
 export type eventMessageBox = eventBase & {

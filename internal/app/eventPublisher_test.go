@@ -1017,7 +1017,7 @@ func capturedNoticePacket(t *testing.T, bodyHex string) *packet.GamePacket {
 // shape itself matters; this is for exercising the text-matching branches.
 func noticePacket(t *testing.T, text string) *packet.GamePacket {
 	t.Helper()
-	return noticePacketOfCategory(t, noticeCategoryBuff, text)
+	return noticePacketOfCategory(t, 4, text)
 }
 
 func noticePacketOfCategory(t *testing.T, category uint8, text string) *packet.GamePacket {
@@ -1096,8 +1096,8 @@ func TestHandleNoticeNoBardsongEvent(t *testing.T) {
 		if hasEventOfType[*event.EventBardsong](p) {
 			t.Errorf("%s notice produced a bardsong event", name)
 		}
-		if !hasEventOfType[*event.EventNotice](p) {
-			t.Errorf("%s notice produced no EventNotice", name)
+		if !hasEventOfType[*event.EventGameMessage](p) {
+			t.Errorf("%s notice produced no EventGameMessage", name)
 		}
 	}
 }
@@ -1114,7 +1114,7 @@ func TestHandleNoticeIgnoresMusicSkill(t *testing.T) {
 		if hasEventOfType[*event.EventBardsong](p) {
 			t.Errorf("music-skill %s produced a bardsong event", name)
 		}
-		if !hasEventOfType[*event.EventNotice](p) {
+		if !hasEventOfType[*event.EventGameMessage](p) {
 			t.Errorf("music-skill %s produced no notice event", name)
 		}
 	}
@@ -1125,14 +1125,14 @@ func TestHandleNoticeIgnoresMusicSkill(t *testing.T) {
 func TestHandleNoticeIgnoresOtherCategories(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handleNotice(capturedNoticePacket(t, bodyCraftBroadcast))
-	if !hasEventOfType[*event.EventNotice](p) {
-		t.Fatal("a broadcast notice must still publish EventNotice")
+	if !hasEventOfType[*event.EventGameMessage](p) {
+		t.Fatal("a broadcast notice must still publish EventGameMessage")
 	}
 	if hasEventOfType[*event.EventBardsong](p) {
 		t.Fatal("a broadcast notice produced a bardsong event")
 	}
-	if e := lastEventOfType[*event.EventNotice](t, p); e.Category == noticeCategoryBuff {
-		t.Errorf("Category = %d, want the broadcast category", e.Category)
+	if e := lastEventOfType[*event.EventGameMessage](t, p); e.Type == "4" {
+		t.Errorf("Type = %q, want the broadcast category", e.Type)
 	}
 }
 
@@ -1150,8 +1150,8 @@ func TestHandleNoticeStillEmitsNotice(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handleNotice(capturedNoticePacket(t, bodyBardsongStart))
 
-	if !hasEventOfType[*event.EventNotice](p) {
-		t.Fatal("handleNotice no longer publishes EventNotice")
+	if !hasEventOfType[*event.EventGameMessage](p) {
+		t.Fatal("handleNotice no longer publishes EventGameMessage")
 	}
 }
 
@@ -1160,7 +1160,7 @@ func TestHandleNoticeRejectsWrongShape(t *testing.T) {
 		"empty": {},
 		"stringOnly": {packet.NewMessageElemString(
 			"地獄哞菇 向敵軍演奏非常響亮的戰場上的狂吼.\n最大攻擊力增加了 35% .\n")},
-		"categoryOnly": {packet.NewMessageElemByte(noticeCategoryBuff)},
+		"categoryOnly": {packet.NewMessageElemByte(4)},
 	} {
 		p := newEventPublisherForTest(t)
 		p.handleNotice(&packet.GamePacket{

@@ -42,6 +42,13 @@ const (
 	EventIdTuairim
 )
 
+// Persisted ids past the iota list are explicit so branches cannot collide.
+const (
+	EventIdChestOpened EventId = 43
+	EventIdPartyChest  EventId = 44
+	EventIdGameMessage EventId = 45
+)
+
 // System-level events use negative IDs so they can be filtered out
 // from persistence.
 const (
@@ -183,6 +190,18 @@ type EventNotice struct {
 	EventBase
 	Category uint8
 	Message  string
+}
+
+// EventGameMessage is one chat-like game message (0x526C/526D/5287/8EA8/5276).
+// Id is the sender EID; SenderKind is server, self, player, npc or other.
+type EventGameMessage struct {
+	EventBase
+	AtMs       int64
+	Opcode     string
+	Type       string
+	From       string
+	SenderKind string
+	Message    string
 }
 
 type EventChangeStance struct {
