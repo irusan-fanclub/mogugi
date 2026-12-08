@@ -1,0 +1,72 @@
+// updateStatus.ts — shared auto-update state for the update bar and About.
+import { onBeforeUnmount, onMounted, ref } from 'vue';
+
+export type UpdateState = 'idle' | 'checking' | 'available' | 'downloading' | 'ready' | 'applying' | 'error' | 'disabled';
+export interface UpdateStatus {
+    state: UpdateState;
+    current: { app: string; dataSource: string; dataBuild: number };
+    available: null | { app?: { version: string; notes: string }; data?: { source: string } };
+    progress: { done: number; total: number };
+    error: string;
+    checkedAt?: string | number;
+}
+
+const IDLE_MS = 60_000;
+const BUSY_MS = 1_000;
+
+const status = ref<UpdateStatus | null>(null);
+// Set once the user starts an apply, so only apply errors reach the bar.
+const applyStarted = ref(false);
+
+async function request(url: string, post: boolean): Promise<UpdateStatus | null> {
+    try {
+        const r = await fetch(url, post
+            ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' }
+            : undefined);
+        if (!r.ok) return null;
+        const s = await r.json() as UpdateStatus;
+        status.value = s;
+        return s;
+    } catch {
+        return null; // the app may be restarting; the next poll tries again
+    }
+}
+
+export const refresh = () => request('/api/update', false);
+export const check = () => request('/api/update/check', true);
+export async function apply(): Promise<UpdateStatus | null> {
+    applyStarted.value = true;
+    return request('/api/update/apply', true);
+}
+
+// One shared poller, alive while at least one component uses the composable.
+let users = 0;
+let timer: ReturnType<typeof setTimeout> | undefined;
+function schedule() {
+    const s = status.value?.state;
+    timer = setTimeout(async () => { await refresh(); if (users > 0) schedule(); }, s === 'downloading' || s === 'applying' ? BUSY_MS : IDLE_MS);
+}
+function start() {
+    if (users++ > 0) return;
+    void refresh().then(() => { if (users > 0 && timer === undefined) schedule(); });
+}
+function stop() {
+    if (--users > 0) return;
+    clearTimeout(timer);
+    timer = undefined;
+}
+
+export function useUpdateStatus() {
+    onMounted(start);
+    onBeforeUnmount(stop);
+    return { status, applyStarted, check, apply };
+}
+
+// Test hook: forget shared state between tests.
+export function resetUpdateStatus() {
+    status.value = null;
+    applyStarted.value = false;
+    users = 0;
+    clearTimeout(timer);
+    timer = undefined;
+}

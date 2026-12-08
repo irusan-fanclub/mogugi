@@ -6,6 +6,7 @@ export interface AppConfig {
     memoryLimitMB: number;
     dpsDisplay?: DpsDisplay;
     allowLan?: boolean;
+    autoCheckUpdate?: boolean;
     savePacketLog?: boolean;
 }
 
@@ -39,6 +40,7 @@ export function validateMemoryLimit(v: number): string {
 
 export function isDirty(a: AppConfig, b: AppConfig): boolean {
     return a.savePcapng !== b.savePcapng || (a.savePacketLog ?? false) !== (b.savePacketLog ?? false) || a.autoOpenBrowser !== b.autoOpenBrowser
+        || (a.autoCheckUpdate ?? true) !== (b.autoCheckUpdate ?? true)
         || a.autoPort !== b.autoPort || a.port !== b.port
         || a.memoryLimitMB !== b.memoryLimitMB;
 }

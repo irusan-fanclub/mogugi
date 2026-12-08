@@ -13,6 +13,7 @@ import DContextMenu from './ui/DContextMenu.vue';
 import TitleBar from './shell/TitleBar.vue';
 import TabBar from './shell/TabBar.vue';
 import Notices from './shell/Notices.vue';
+import UpdateBar from './shell/UpdateBar.vue';
 import LicenseScreen from './shell/LicenseScreen.vue';
 import { LICENSE_GUARD_KEY, SESSION_KEY, TAB_SWITCH_KEY } from './session';
 import { PINNED_TABS, TABS } from './tabs/registry';
@@ -169,6 +170,7 @@ onBeforeUnmount(() => {
         :source="session.source.value"
       />
       <Notices :session="session" />
+      <UpdateBar />
       <TabBar v-model="tab" :tabs="TABS" :pinned="PINNED_TABS" />
       <main class="content">
         <KeepAlive>

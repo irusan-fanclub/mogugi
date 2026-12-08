@@ -42,7 +42,7 @@ const effectivePort = ref(0);
 const effectiveLan = ref(false);
 const lanUrls = ref<string[]>([]);
 const file = ref<AppConfig | null>(null);
-const draft = reactive<AppConfig>({ savePcapng: false, autoOpenBrowser: false, autoPort: false, port: 0, memoryLimitMB: 150, allowLan: false, savePacketLog: false });
+const draft = reactive<AppConfig>({ savePcapng: false, autoOpenBrowser: false, autoCheckUpdate: true, autoPort: false, port: 0, memoryLimitMB: 150, allowLan: false, savePacketLog: false });
 const portText = ref('');
 const memText = ref('');
 const loadError = ref('');
@@ -53,7 +53,7 @@ const saving = ref(false);
 
 function adopt(c: AppConfig) {
     file.value = { ...c };
-    Object.assign(draft, { ...c, allowLan: c.allowLan ?? false, savePacketLog: c.savePacketLog ?? false });
+    Object.assign(draft, { ...c, autoCheckUpdate: c.autoCheckUpdate ?? true, allowLan: c.allowLan ?? false, savePacketLog: c.savePacketLog ?? false });
     portText.value = String(c.port);
     memText.value = String(c.memoryLimitMB);
 }
@@ -268,6 +268,11 @@ function urlMenu(e: MouseEvent) {
       <div class="opt">
         <DSwitch v-model="draft.autoOpenBrowser" data-autobrowser label="啟動時自動開啟瀏覽器" />
         <div class="hint">下次啟動生效。</div>
+      </div>
+
+      <div class="opt">
+        <DSwitch v-model="draft.autoCheckUpdate" data-autoupdate label="自動檢查更新" />
+        <div class="hint">啟動後與每 6 小時檢查一次新版本。儲存後立即生效。</div>
       </div>
 
       <div class="label">網頁版 URL</div>
