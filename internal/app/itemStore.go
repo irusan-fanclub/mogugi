@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/irusan-fanclub/mogugi/lib/packet"
@@ -319,7 +320,14 @@ func migrateBagPocket(db *sql.DB) error {
 		return err
 	}
 	_, err = db.Exec(`ALTER TABLE items ADD COLUMN bag_pocket INTEGER NOT NULL DEFAULT 0`)
+	if isDuplicateColumn(err) {
+		return nil // another process migrated first
+	}
 	return err
+}
+
+func isDuplicateColumn(err error) bool {
+	return err != nil && strings.Contains(err.Error(), "duplicate column name")
 }
 
 // migrateAccountHashes rewrites raw account ids left by older builds into

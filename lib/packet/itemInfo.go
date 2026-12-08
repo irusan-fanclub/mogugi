@@ -33,12 +33,12 @@ type InventoryItem struct {
 	Container string // main | equip | bag | pet_* | unknown
 	Pocket    uint32 // raw pocket id from Item.Info @0
 	// BagItemID is the item id of the bag this item sits in (0=not in a
-	// user bag). Rule (measured): a bag item's own OptionInfo(Bin144)
-	// u32@12 = its content pocket (festival bag->102, starlight bag->138;
-	// non-bag items have 0 here).
+	// user bag). Rule (measured): a bag item (IBOR marker) has its content
+	// pocket in OptionInfo(Bin144) u32@12 (festival bag->102, starlight 138).
+	// Non-IBOR items can carry unrelated values there.
 	BagItemID uint32
 	// BagPocket is the content pocket a bag item provides (Bin144 u32@12);
-	// 0 for non-bags. Also pairs contents to bags in snapshots.
+	// 0 unless the item has IBOR. Also pairs contents to bags in snapshots.
 	BagPocket uint32
 	PosX      uint32
 	PosY      uint32

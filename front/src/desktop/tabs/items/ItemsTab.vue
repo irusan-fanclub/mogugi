@@ -5,7 +5,7 @@ import {
 } from '@/lib/itemIndex';
 import { isRelicPocket } from '@/lib/itemTooltip';
 import {
-    ITEM_COLUMNS, buildRows, buildSearchCache, cellText, csvFileName, distinct, parseVisibleCols, searchError,
+    ITEM_COLUMNS, buildRows, buildSearchCache, cellText, csvFileName, distinct, mergeNewDefaultCols, parseVisibleCols, searchError,
     storageText, type ItemRow,
 } from '@/lib/itemIndexView';
 import { PAGE_SIZE_CHOICES, paginate, parsePageSize } from '@/lib/battleRecordsView';
@@ -110,7 +110,12 @@ function addExclude(col: ExcludeColumn, value: string) {
 const removeExclude = (i: number) => { excludes.value = excludes.value.filter((_, j) => j !== i); };
 
 // --- columns ---
-const visibleCols = ref<string[]>(parseVisibleCols(settingsStorage.getItem('itemsColumns')));
+const savedCols = settingsStorage.getItem('itemsColumns');
+const merged = savedCols
+    ? mergeNewDefaultCols(parseVisibleCols(savedCols), JSON.parse(settingsStorage.getItem('itemsColumnsSeen') ?? 'null'))
+    : null;
+const visibleCols = ref<string[]>(merged ? merged.cols : parseVisibleCols(null));
+saveSetting('itemsColumnsSeen', merged ? merged.seen : ITEM_COLUMNS.map(c => c.key));
 watch(visibleCols, v => saveSetting('itemsColumns', v), { deep: true });
 const colMenuOpen = ref(false);
 const toggleCol = (key: string, on: boolean) => {

@@ -3,7 +3,7 @@ import type { Holder } from './itemIndex';
 import { makeTooltipDeps } from './tooltipDeps';
 import {
     buildRows, containerText, csvFileName, distinct, metalwareText, searchError, storageText, ITEM_COLUMNS,
-    parseVisibleCols, DEFAULT_COLS,
+    parseVisibleCols, DEFAULT_COLS, mergeNewDefaultCols,
 } from './itemIndexView';
 
 const deps = makeTooltipDeps({
@@ -56,6 +56,17 @@ describe('itemIndexView', () => {
         const t = (k: string) => ITEM_COLUMNS.find(c => c.key === k)?.title;
         expect(t('bagPocket')).toBe('物品背包編號');
         expect(t('pocket')).toBe('所在背包編號');
+    });
+    it('new default columns are added once for users with a saved list', () => {
+        const old = ['item', 'qty'];
+        const first = mergeNewDefaultCols(old, null);
+        expect(first.cols).toEqual(['item', 'qty', 'pocket', 'bagPocket']);
+        expect(first.seen).toEqual(expect.arrayContaining(['pocket', 'bagPocket', 'item', 'metalware']));
+        // Hidden later: stays hidden because it is already recorded as seen.
+        const second = mergeNewDefaultCols(['item', 'qty'], first.seen);
+        expect(second.cols).toEqual(['item', 'qty']);
+        // A column hidden before this feature (legacy, no seen list) is not resurrected.
+        expect(first.cols).not.toContain('itemId');
     });
     it('text helpers', () => {
         expect(storageText(H({ storage: 'bank' }))).toBe('銀行');

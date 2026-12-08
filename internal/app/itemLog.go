@@ -332,8 +332,8 @@ func writeEntityCSVTo(dir string, snap *packet.EntitySnapshot) error {
 }
 
 // writeIndexEntityCSV writes one CSV for ent (from the SQLite item index) to
-// dir, atomically. Same # meta row and header as writeEntityCSVTo, plus two
-// appended columns (storage, bag_name); legacy readers ignore the extras.
+// dir, atomically. Same # meta row and header as writeEntityCSVTo, plus
+// appended columns (bag_pocket, storage, bag_name); legacy readers ignore the extras.
 func writeIndexEntityCSV(dir string, ent IndexEntity) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err

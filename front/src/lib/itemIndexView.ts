@@ -42,6 +42,16 @@ export const ITEM_COLUMNS = [
 // Metalware starts hidden.
 export const DEFAULT_COLS = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'metalware');
 
+// Columns that existed before the seen-list was introduced.
+const LEGACY_SEEN = ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'pocket' && k !== 'bagPocket');
+
+// Adds default-visible columns the user has not seen yet (once), and records them as seen.
+export function mergeNewDefaultCols(cols: string[], seen: string[] | null): { cols: string[]; seen: string[] } {
+    const known = new Set(seen ?? LEGACY_SEEN);
+    const add = DEFAULT_COLS.filter(k => !known.has(k) && !cols.includes(k));
+    return { cols: [...cols, ...add], seen: ITEM_COLUMNS.map(c => c.key) };
+}
+
 // Keeps still-existing keys; nothing valid (or bad JSON) falls back to the defaults.
 export function parseVisibleCols(raw: string | null): string[] {
     try {
