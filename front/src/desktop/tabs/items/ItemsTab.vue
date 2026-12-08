@@ -116,7 +116,7 @@ const colMenuOpen = ref(false);
 const toggleCol = (key: string, on: boolean) => {
     visibleCols.value = on ? [...visibleCols.value, key] : visibleCols.value.filter(k => k !== key);
 };
-const RIGHT = new Set(['itemId', 'qty', 'pocket']);
+const RIGHT = new Set(['itemId', 'qty', 'pocket', 'bagPocket']);
 const columns = computed<TableColumn[]>(() => ITEM_COLUMNS
     .filter(c => visibleCols.value.includes(c.key))
     .map(c => ({ ...c, sortable: true, align: RIGHT.has(c.key) ? 'right' : 'left' })));

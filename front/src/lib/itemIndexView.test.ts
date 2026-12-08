@@ -49,6 +49,14 @@ describe('itemIndexView', () => {
         const rows = buildRows([H({ pocket: undefined, metalware: [{ id: 7, level: 3 }] })], base);
         expect(rows[0]).toMatchObject({ rid: 0, item: '長劍', pos: '(0,0)', pocket: '', metalware: '銳利 3', storage: '物品欄' });
     });
+    it('bag content pocket shows for bags only; pocket column keeps its key', () => {
+        const rows = buildRows([H({ bagPocket: 102 }), H({ pocket: 102 })], base);
+        expect(rows[0]).toMatchObject({ bagPocket: 102, pocket: '' });
+        expect(rows[1]).toMatchObject({ bagPocket: '', pocket: 102 });
+        const t = (k: string) => ITEM_COLUMNS.find(c => c.key === k)?.title;
+        expect(t('bagPocket')).toBe('物品背包編號');
+        expect(t('pocket')).toBe('所在背包編號');
+    });
     it('text helpers', () => {
         expect(storageText(H({ storage: 'bank' }))).toBe('銀行');
         expect(storageText(H({ storage: 'x' }))).toBe('x');
@@ -68,11 +76,12 @@ describe('itemIndexView', () => {
     });
     it('column state keeps valid keys, falls back to defaults', () => {
         expect(DEFAULT_COLS).not.toContain('metalware');
-        expect(DEFAULT_COLS).not.toContain('pocket');
+        expect(DEFAULT_COLS).toContain('pocket');
+        expect(DEFAULT_COLS).toContain('bagPocket');
         expect(parseVisibleCols('["item","bogus"]')).toEqual(['item']);
         expect(parseVisibleCols('["bogus"]')).toEqual(DEFAULT_COLS);
         expect(parseVisibleCols('not json')).toEqual(DEFAULT_COLS);
         expect(parseVisibleCols(null)).toEqual(DEFAULT_COLS);
-        expect(ITEM_COLUMNS).toHaveLength(11);
+        expect(ITEM_COLUMNS).toHaveLength(12);
     });
 });
