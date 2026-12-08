@@ -13,6 +13,9 @@ export interface UpdateStatus {
 
 const IDLE_MS = 60_000;
 const BUSY_MS = 1_000;
+// Right after start the server runs its first check within ~10 s; poll faster until it lands.
+const EARLY_MS = 3_000;
+const EARLY_WINDOW_MS = 30_000;
 
 const status = ref<UpdateStatus | null>(null);
 // Set once the user starts an apply, so only apply errors reach the bar.
@@ -48,18 +51,26 @@ export async function apply(): Promise<UpdateStatus | null> {
 // gen invalidates a callback that was already running when the timer was reset.
 let users = 0;
 let gen = 0;
+let startedAt = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
+function delay(): number {
+    const s = status.value;
+    if (s?.state === 'downloading' || s?.state === 'applying') return BUSY_MS;
+    const early = Date.now() - startedAt < EARLY_WINDOW_MS;
+    if (early && (s?.state === 'checking' || (s?.state === 'idle' && !s.checkedAt))) return EARLY_MS;
+    return IDLE_MS;
+}
 function schedule() {
     clearTimeout(timer);
     const g = ++gen;
-    const s = status.value?.state;
     timer = setTimeout(async () => {
         await refresh();
         if (users > 0 && gen === g) schedule();
-    }, s === 'downloading' || s === 'applying' ? BUSY_MS : IDLE_MS);
+    }, delay());
 }
 function start() {
     if (users++ > 0) return;
+    startedAt = Date.now();
     void refresh().then(() => { if (users > 0 && timer === undefined) schedule(); });
 }
 function stop() {

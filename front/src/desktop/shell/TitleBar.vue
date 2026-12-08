@@ -8,6 +8,7 @@ import { sourceBannerText } from '@/lib/sourceBanner';
 import DButton from '../ui/DButton.vue';
 import DIconButton from '../ui/DIconButton.vue';
 import ImportMenu from './ImportMenu.vue';
+import UpdateButton from './UpdateButton.vue';
 import { captureView } from './captureView';
 
 const props = withDefaults(defineProps<{
@@ -66,6 +67,7 @@ function onDblClick(e: MouseEvent) {
     </div>
 
     <div class="right">
+      <UpdateButton v-if="variant === 'main'" />
       <ImportMenu v-if="desktop && variant === 'main'" :replaying="replaying" />
       <div v-if="desktop" class="win" data-nodrag>
         <DIconButton icon="mdi-window-minimize" title="最小化" @click="desktopWindow().then(w => w?.Minimise())" />

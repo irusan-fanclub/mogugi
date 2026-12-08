@@ -1,8 +1,11 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { mount, flushPromises, VueWrapper } from '@vue/test-utils';
-import UpdateBar from './UpdateBar.vue';
+import UpdateButton from './UpdateButton.vue';
 import { resetUpdateStatus } from '@/lib/updateStatus';
+
+vi.mock('@/lib/runtimeEnv', () => ({ isDesktop: () => true }));
+vi.mock('@/lib/desktopBridge', () => ({ desktopWindow: async () => null, emitDesktop: vi.fn(async () => {}) }));
 
 const base = { state: 'idle', current: { app: '0.6.1', dataSource: 'tw-v173', dataBuild: 1 }, available: null, progress: { done: 0, total: 0 }, error: '' };
 let w: VueWrapper | null = null;
@@ -12,18 +15,18 @@ const f = vi.fn(async (_u: string, init?: RequestInit) => ({ ok: true, status: 2
 async function mountBar(o: object) {
     current = { ...base, ...o };
     vi.stubGlobal('fetch', f);
-    w = mount(UpdateBar, { attachTo: document.body });
+    w = mount(UpdateButton, { attachTo: document.body });
     await flushPromises();
 }
 afterEach(() => { w?.unmount(); w = null; resetUpdateStatus(); vi.unstubAllGlobals(); vi.useRealTimers(); f.mockClear(); document.body.innerHTML = ''; });
 const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s);
 const avail = { app: { version: '0.7.0', notes: '<b>第一行</b>\n第二行' } };
 
-describe('UpdateBar', () => {
+describe('UpdateButton', () => {
     it('is hidden when idle, disabled or checking', async () => {
         for (const state of ['idle', 'disabled', 'checking']) {
             await mountBar({ state });
-            expect(q('[data-update-bar]')).toBeNull();
+            expect(q('[data-update]')).toBeNull();
             w!.unmount(); resetUpdateStatus();
         }
     });
@@ -56,7 +59,7 @@ describe('UpdateBar', () => {
     });
     it('hides an error that did not come from apply', async () => {
         await mountBar({ state: 'error', error: '檢查更新失敗' });
-        expect(q('[data-update-bar]')).toBeNull();
+        expect(q('[data-update]')).toBeNull();
     });
     it('shows an apply error as is', async () => {
         await mountBar({ state: 'available', available: avail });
@@ -77,5 +80,19 @@ describe('UpdateBar', () => {
         await vi.advanceTimersByTimeAsync(1000);
         expect(f.mock.calls.length).toBe(2);
         expect(q('[data-update-msg]')!.textContent).toContain('下載中');
+    });
+});
+
+describe('UpdateButton in the title bar', () => {
+    it('sits to the left of the import menu', async () => {
+        current = { ...base, state: 'downloading', progress: { done: 3, total: 4 }, available: avail };
+        vi.stubGlobal('fetch', f);
+        const { default: TitleBar } = await import('./TitleBar.vue');
+        w = mount(TitleBar, { props: { variant: 'main' }, attachTo: document.body });
+        await flushPromises();
+        const right = q('.titlebar .right')!;
+        expect(right.querySelector('[data-update-msg]')!.textContent).toContain('下載中 75%');
+        const imp = right.querySelector('[data-import]')!;
+        expect(right.querySelector('[data-update]')!.compareDocumentPosition(imp) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 });
