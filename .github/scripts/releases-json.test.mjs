@@ -69,3 +69,10 @@ test('latestTag', () => {
   assert.equal(latestTag({ releases: [] }), null);
   assert.equal(latestTag(null), null);
 });
+
+test('zip-only release: zip link present, exe null', () => {
+  const r = gh('v0.7.0', '2026-12-01T00:00:00Z', { assets: [{ name: 'mogugi_0.7.0.zip' }] });
+  const out = buildReleases([r], new Set(['mogugi/v0.7.0/mogugi_0.7.0.zip']), opts);
+  assert.equal(out.releases[0].exe, null);
+  assert.equal(out.releases[0].zip.url, 'https://cdn.elden-mogu.com/mogugi/v0.7.0/mogugi_0.7.0.zip');
+});
