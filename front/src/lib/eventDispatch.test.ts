@@ -15,7 +15,7 @@ describe('dispatchEvents', () => {
     it('routes zone events to the zone handler', () => {
         const s = sink();
         dispatchEvents([{ EventId: protocols.eventIdZone, At: 1, Id: '0', InDungeon: true } as protocols.eventZone], s);
-        expect(s.zone).toHaveBeenCalledWith(true);
+        expect(s.zone).toHaveBeenCalledWith(true, 1);
         expect(s.battle).not.toHaveBeenCalled();
     });
 

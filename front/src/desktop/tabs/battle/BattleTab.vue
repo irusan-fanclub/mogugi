@@ -38,6 +38,7 @@ import DpsTimeline from './DpsTimeline.vue';
 import { SERIES_COUNT } from '../../charts/dpsTimelineOption';
 import BossInfoBar from './BossInfoBar.vue';
 import RewardsRow from './RewardsRow.vue';
+import { liveRewards } from '@/lib/rewardsStore';
 import BattleSettings from './BattleSettings.vue';
 import DButton from '../../ui/DButton.vue';
 import DDialog from '../../ui/DDialog.vue';
@@ -267,8 +268,25 @@ const ccSeen = computed(() => settingsOpen.value
     : EMPTY_SKILL_CC_SEEN);
 const partyActors = computed(() => Object.values(actorManager.value.entityMap).filter(a => a.isPC));
 const rewardPlayers = computed(() => partyActors.value.map(a => ({ id: a.id, name: a.name })));
-// Only a live dungeon run can still be waiting for its chest.
-const bossDown = computed(() => session.inDungeon?.value === true && chartTarget.value?.downAt != null);
+const rewardFighters = computed(() => players.value.map(p => p.id));
+// This fight's rewards arrive between its boss going down and the next boss going down.
+const rewardFrom = computed(() => chartTarget.value?.downAt ?? null);
+const rewardTo = computed(() => {
+    const from = rewardFrom.value;
+    if (from === null) return null;
+    let to: number | null = null;
+    for (const a of Object.values(actorManager.value.entityMap)) {
+        const d = a.downAt;
+        if (d != null && d > from && (to === null || d < to)) to = d;
+    }
+    return to;
+});
+// Only the latest boss of the dungeon run we are still in can be waiting for its chest.
+const rewardWaiting = computed(() => {
+    const from = rewardFrom.value, start = liveRewards.value.runStart;
+    return session.inDungeon?.value === true && from !== null && rewardTo.value === null
+        && start !== null && from >= start;
+});
 // Boss bar: hits on the selected target, at the same range end as the player list.
 const bossInfo = computed(() => {
     const t = chartTarget.value;
@@ -555,7 +573,7 @@ onBeforeUnmount(() => {
           @toggle-all="toggleShowAll(p.realName)"
         />
       </PlayerRow>
-      <RewardsRow :players="rewardPlayers" :boss-down="bossDown" />
+      <RewardsRow :players="rewardPlayers" :fighters="rewardFighters" :from="rewardFrom" :to="rewardTo" :waiting="rewardWaiting" />
       <div v-if="players.length === 0" class="empty">尚無戰鬥資料</div>
     </div>
     <BattleSettings v-model="settingsOpen" :target="chartTarget" :self="selfActor" :self-history="settingsSelfHistory" :cc-seen="ccSeen" />

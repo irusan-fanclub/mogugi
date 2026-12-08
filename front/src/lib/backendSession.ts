@@ -5,7 +5,7 @@ import { dispatchEvents } from '@/lib/eventDispatch';
 import { eventIdChestOpened, eventIdGameMessage, eventIdPartyChest } from '@/protocols';
 import type { eventBase, eventChestOpened, eventGameMessage, eventPartyChest, sourceState } from '@/protocols';
 import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
-import { onChestOpened, onPartyChest, resetRewards } from '@/lib/rewardsStore';
+import { onChestOpened, onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
     captureStatus, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats, timeRangeMin, tuairim,
@@ -146,8 +146,8 @@ export function createBackendSession(opts: {
             if (timeRangeMin.value !== null && timeRangeMin.value < at) clearTimeRange();
         },
         battleBoundary: (at, present) => opts.onBattleBoundary?.(at, present),
-        zone: (v) => {
-            if (v && !inDungeon.value) resetRewards(); // a new run starts empty
+        zone: (v, at) => {
+            onZone(v, at, inDungeon.value);
             inDungeon.value = v;
         },
         battle: (e) => actorManager.value.onEvent(e),

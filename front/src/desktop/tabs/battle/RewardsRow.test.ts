@@ -9,7 +9,9 @@ import type { eventChestOpened, eventPartyChest } from '@/protocols';
 const players = [
     { id: 'a', name: '甲' }, { id: 'b', name: '乙' }, { id: 'c', name: '丙' }, { id: 'd', name: '丁' },
 ];
-const mk = (bossDown = false) => mount(RewardsRow, { props: { players, bossDown } });
+const fighters = ['a', 'b', 'c', 'd'];
+const props = (o: object = {}) => ({ players, fighters, from: 1, to: null, waiting: false, ...o });
+const mk = (waiting = false) => mount(RewardsRow, { props: props({ waiting }) });
 const partyEv = {
     EventId: 44, Id: 'a', At: 1, Members: ['a', 'b', 'c', 'd'], Done: true,
     Items: [{ ItemClass: 100, Count: 3, Winner: '甲' }, { ItemClass: 101, Count: 1, Winner: '' }],
@@ -35,7 +37,7 @@ describe('RewardsRow', () => {
     });
     it('lists only party members by entity id', async () => {
         onPartyChest({ ...partyEv, Members: ['a', 'b'] } as eventPartyChest);
-        const w = mount(RewardsRow, { props: { players: [...players, { id: 'z', name: '路人' }], bossDown: false } });
+        const w = mount(RewardsRow, { props: props({ players: [...players, { id: 'z', name: '路人' }] }) });
         await w.get('.head').trigger('click');
         expect(w.text()).toContain('0 / 2 人開了');
         expect(w.text()).not.toContain('路人');
@@ -49,5 +51,23 @@ describe('RewardsRow', () => {
         expect(w.text()).toContain('甲');
         expect(w.text()).toContain('支票');
         expect(w.text()).not.toContain('5000');
+    });
+    it('without a party chest lists the fighters, not every player seen', async () => {
+        onChestOpened(chestEv('z'));
+        const w = mount(RewardsRow, { props: props({
+            players: [...players, { id: 'y', name: '路人甲' }, { id: 'z', name: '路人乙' }], fighters: ['a', 'b'], waiting: true,
+        }) });
+        await w.get('.head').trigger('click');
+        expect(w.text()).toContain('1 / 3 人開了');
+        expect(w.text()).not.toContain('路人甲');
+        expect(w.text()).toContain('路人乙');
+    });
+    it('shows only the rewards between this boss down and the next', () => {
+        onPartyChest({ ...partyEv, At: 5 } as eventPartyChest);
+        onPartyChest({ ...partyEv, At: 20, Items: [{ ItemClass: 101, Count: 1, Winner: '' }] } as eventPartyChest);
+        expect(mount(RewardsRow, { props: props({ from: 4, to: 10 }) }).findAll('.item-icon')).toHaveLength(2);
+        expect(mount(RewardsRow, { props: props({ from: 10, to: null }) }).findAll('.item-icon')).toHaveLength(1);
+        expect(mount(RewardsRow, { props: props({ from: 30, to: null }) }).find('.rewards').exists()).toBe(false);
+        expect(mount(RewardsRow, { props: props({ from: null }) }).find('.rewards').exists()).toBe(false);
     });
 });

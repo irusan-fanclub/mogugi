@@ -35,6 +35,8 @@ import { aliasOf, clearAllAliases, setAlias } from '@/lib/entityAlias';
 import { useToast } from '../../ui/useToast';
 import { humanReadableNumber } from '@/lib/util';
 import { selectedTargetId } from './battleSelection';
+import { onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
+import type { eventPartyChest } from '@/protocols';
 
 const A = '4503599630022001';
 const B = '4503599630022002';
@@ -82,6 +84,7 @@ beforeEach(() => {
     resetSettingsForTest();
     emitDesktop.mockClear();
     session.clearData.mockClear();
+    resetRewards();
     skillNameMap.value = { 58101: '技能一', 58102: '技能二' };
 });
 afterEach(() => {
@@ -95,6 +98,7 @@ afterEach(() => {
 describe('BattleTab 本場獎勵', () => {
     it('shows 等待中 for a downed boss only while in a dungeon', async () => {
         feed(appear(BOSS, 4856, 'boss'), appear(A, 10002, '甲'), hit(A, 58101, 100, 5, BOSS), { EventId: 21, At: AT + 6, Id: BOSS });
+        onZone(true, AT, false);
         session.inDungeon.value = true;
         mountTab();
         await flushPromises();
@@ -103,6 +107,30 @@ describe('BattleTab 本場獎勵', () => {
         await flushPromises();
         expect(document.body.textContent).not.toContain('隊伍寶箱：等待中');
         session.inDungeon.value = true;
+    });
+    it("keeps a finished fight's party chest after entering another dynamic region", async () => {
+        // 12/7 replay: chest after the boss, then a later login into region 35020.
+        feed(appear(BOSS, 4856, 'boss'), appear(A, 10002, '甲'), appear(B, 10002, '路人'),
+            hit(A, 58101, 100, 5, BOSS), { EventId: 21, At: AT + 6, Id: BOSS });
+        onZone(true, AT, false);
+        onPartyChest({ EventId: 44, At: AT + 10, Id: A, Members: [A], Done: true,
+            Items: [{ ItemClass: 100, Count: 1, Winner: '甲' }] } as eventPartyChest);
+        onZone(false, AT + 20, true);
+        onZone(true, AT + 1000, false);
+        session.inDungeon.value = true;
+        mountTab();
+        await flushPromises();
+        expect(document.body.textContent).not.toContain('等待中');
+        expect(document.querySelectorAll('.rewards .item-icon')).toHaveLength(1);
+    });
+    it('does not wait on a boss from an earlier run, nor list bystanders', async () => {
+        feed(appear(BOSS, 4856, 'boss'), appear(A, 10002, '甲'), appear(B, 10002, '路人'),
+            hit(A, 58101, 100, 5, BOSS), { EventId: 21, At: AT + 6, Id: BOSS });
+        onZone(true, AT + 1000, false);
+        session.inDungeon.value = true;
+        mountTab();
+        await flushPromises();
+        expect(document.querySelector('.rewards')).toBeNull();
     });
 });
 

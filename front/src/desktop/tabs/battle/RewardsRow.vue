@@ -1,21 +1,36 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ItemIcon from '../../ui/ItemIcon.vue';
-import { liveRewards } from '@/lib/rewardsStore';
+import { liveRewards, rewardsIn, type FightRewards } from '@/lib/rewardsStore';
 
-const props = defineProps<{ players: { id: string; name: string }[]; bossDown: boolean }>();
+const props = defineProps<{
+    /** Every player character seen; party members are looked up here by entity id. */
+    players: { id: string; name: string }[];
+    /** Players who hit the boss; the roster when no party chest names the members. */
+    fighters: string[];
+    /** The boss's down time and the next boss's (unix seconds); rewards in between are this fight's. */
+    from: number | null;
+    to: number | null;
+    /** The boss is down in the current run and its party chest has not arrived. */
+    waiting: boolean;
+}>();
 const open = ref(false);
 const CHECK = 2004;
 
-const party = computed(() => liveRewards.value.party);
-const chests = computed(() => liveRewards.value.chests);
-const visible = computed(() => party.value !== null || chests.value.length > 0 || props.bossDown);
+const picked = computed((): FightRewards => props.from === null
+    ? { party: null, chests: [] }
+    : rewardsIn(liveRewards.value, props.from, props.to));
+const party = computed(() => picked.value.party);
+const chests = computed(() => picked.value.chests);
+const visible = computed(() => party.value !== null || chests.value.length > 0 || props.waiting);
 const chestOf = (id: string) => chests.value.find(c => c.Id === id);
-// Members are entity ids; prefer them so bystanders do not show as "not opened".
+// Members are entity ids; without them, the fighters and chest owners. Never every
+// player seen, or bystanders show as "not opened".
 const roster = computed(() => {
     const members = party.value?.Members ?? [];
     const inParty = props.players.filter(p => members.includes(p.id));
-    return inParty.length > 0 ? inParty : props.players;
+    if (inParty.length > 0) return inParty;
+    return props.players.filter(p => props.fighters.includes(p.id) || chestOf(p.id));
 });
 const opened = computed(() => roster.value.filter(p => chestOf(p.id)).length);
 const winners = computed(() => [...new Set((party.value?.Items ?? []).map(i => i.Winner).filter(Boolean))]);

@@ -19,7 +19,7 @@ export interface EventSink {
     /** A new battle segment started at `at` (unix seconds). */
     battleBoundary(at: number, present?: string[]): void;
     /** Whether the local player is inside a dungeon. */
-    zone(inDungeon: boolean): void;
+    zone(inDungeon: boolean, at: number): void;
     battle(e: p.eventBase): void;
     /** One game message (chat, announcement, system line). */
     gameMessage(e: p.eventGameMessage): void;
@@ -53,7 +53,7 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 sink.battleBoundary(event.At, (event as p.eventBattleBoundary).Present);
                 continue;
             case p.eventIdZone:
-                sink.zone((event as p.eventZone).InDungeon);
+                sink.zone((event as p.eventZone).InDungeon, event.At);
                 continue;
             case p.eventIdGameMessage:
                 sink.gameMessage(event as p.eventGameMessage);

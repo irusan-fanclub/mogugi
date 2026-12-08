@@ -41,7 +41,7 @@ describe('loadText rewards', () => {
         const pc = { EventId: 44, Id: '1', At: 1, Members: ['1'], Items: [{ ItemClass: 5, Count: 1, Winner: '' }], Done: false };
         const c = { EventId: 43, Id: '1', At: 2, Items: [{ ItemClass: 6, Count: 1 }] };
         s.loadText([pc, c].map(e => JSON.stringify(e)).join('\n'));
-        expect(liveRewards.value.party?.Items[0].ItemClass).toBe(5);
+        expect(liveRewards.value.parties[0].Items[0].ItemClass).toBe(5);
         expect(liveRewards.value.chests).toHaveLength(1);
         resetRewards();
     });
@@ -234,19 +234,22 @@ describe('createBackendSession', () => {
         s.clearData();
     });
 
-    it('rewards survive a battle boundary and reset when a new dungeon run starts', () => {
+    it('rewards survive zone changes; a run start is recorded on entering a dungeon', () => {
         resetRewards();
         const s = createBackendSession({ url: 'u', history: false });
-        sockets[0].onEvent([{ EventId: -7, At: 0, Id: '0', InDungeon: true }]);
+        sockets[0].onEvent([{ EventId: -7, At: 1, Id: '0', InDungeon: true }]);
+        expect(liveRewards.value.runStart).toBe(1);
         sockets[0].onEvent([{ EventId: 43, Id: '1', At: 2, Items: [{ ItemClass: 6, Count: 1 }] }]);
         sockets[0].onEvent([{ EventId: -3, At: 3, Id: '0' }]);
-        expect(liveRewards.value.chests).toHaveLength(1);
         sockets[0].onEvent([{ EventId: -7, At: 4, Id: '0', InDungeon: false }]);
-        expect(liveRewards.value.chests).toHaveLength(1);
+        expect(liveRewards.value.runStart).toBeNull();
         sockets[0].onEvent([{ EventId: -7, At: 5, Id: '0', InDungeon: true }]);
-        expect(liveRewards.value.chests).toHaveLength(0);
+        sockets[0].onEvent([{ EventId: -7, At: 6, Id: '0', InDungeon: true }]); // sub-map inside the run
+        expect(liveRewards.value.runStart).toBe(5);
+        expect(liveRewards.value.chests).toHaveLength(1);
         expect(s.inDungeon.value).toBe(true);
         s.clearData();
+        expect(liveRewards.value.chests).toHaveLength(0);
     });
 
     it('stores game messages and a replay start empties them', () => {
