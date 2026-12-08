@@ -205,6 +205,23 @@ func ReadManifest(dir string) (Manifest, error) {
 	return m, nil
 }
 
+// ReadVerifiedManifest is ReadManifest minus entries whose file is missing or
+// has a different size on disk, so Decide offers them again. Size only, no hashing.
+func ReadVerifiedManifest(dir string) (Manifest, error) {
+	m, err := ReadManifest(dir)
+	if err != nil {
+		return m, err
+	}
+	kept := m.Files[:0:0]
+	for _, f := range m.Files {
+		if st, err := os.Stat(filepath.Join(dir, filepath.Base(f.Name))); err == nil && st.Size() == f.Size {
+			kept = append(kept, f)
+		}
+	}
+	m.Files = kept
+	return m, nil
+}
+
 // Plan is what an update would change; empty means nothing to do.
 type Plan struct {
 	App        *AppRelease

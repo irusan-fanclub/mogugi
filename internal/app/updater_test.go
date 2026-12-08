@@ -567,3 +567,24 @@ func TestUpdateApiPostAcceptsDesktopWindow(t *testing.T) {
 		t.Fatalf("desktop window request: code %d, want 200", w.Code)
 	}
 }
+
+func TestUpdaterTruncatedDataFileIsOffered(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	icons := []byte("icons-data")
+	files := []update.File{{Name: "icons.sqlite", URL: fx.srv.URL + "/f/icons.sqlite", Size: int64(len(icons)), SHA256: sum(icons)}}
+	m, _ := json.Marshal(update.Manifest{Schema: 1, Source: "tw-v1", BuildVersion: 1, Files: files})
+	os.WriteFile(filepath.Join(fx.gameDir, "manifest.json"), m, 0o644)
+	os.WriteFile(filepath.Join(fx.gameDir, "icons.sqlite"), icons[:3], 0o644) // truncated
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	payload, _ := json.Marshal(update.Feed{Schema: 1, Data: &update.DataRelease{Source: "tw-v1", BuildVersion: 1, Files: files}})
+	fx.feed, fx.pubHex = signFeed(priv, payload), hex.EncodeToString(pub)
+	u := fx.updater()
+	if st := u.Check(context.Background()); st.State != UpdateAvailable || st.Available.Data == nil {
+		t.Fatalf("truncated file not offered: %+v", st)
+	}
+	os.WriteFile(filepath.Join(fx.gameDir, "icons.sqlite"), icons, 0o644)
+	if st := u.Check(context.Background()); st.State != UpdateIdle {
+		t.Fatalf("intact file offered: %+v", st)
+	}
+}

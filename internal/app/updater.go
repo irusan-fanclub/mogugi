@@ -298,7 +298,7 @@ func (u *Updater) fetchPlan(ctx context.Context) (update.Plan, error) {
 	if err != nil {
 		return update.Plan{}, err
 	}
-	local, lerr := update.ReadManifest(u.gameDir)
+	local, lerr := update.ReadVerifiedManifest(u.gameDir)
 	return update.Decide(feed, u.version, local, lerr), nil
 }
 
