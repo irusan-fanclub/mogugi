@@ -1,0 +1,252 @@
+package app
+
+import (
+	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/irusan-fanclub/mogugi/lib/update"
+)
+
+type updFixture struct {
+	srv     *httptest.Server
+	pubHex  string
+	exeDir  string
+	gameDir string
+	body    []byte
+	feed    []byte
+	served  []byte // bytes served for the exe
+}
+
+func sum(b []byte) string { h := sha256.Sum256(b); return hex.EncodeToString(h[:]) }
+
+func signFeed(priv ed25519.PrivateKey, payload []byte) []byte {
+	sig := base64.RawURLEncoding.EncodeToString(ed25519.Sign(priv, payload))
+	out, _ := json.Marshal(map[string]any{"payload": json.RawMessage(payload), "sig": sig})
+	return out
+}
+
+func newUpdFixture(t *testing.T, exeBody, served []byte, gate chan struct{}) *updFixture {
+	t.Helper()
+	pub, priv, _ := ed25519.GenerateKey(nil)
+	fx := &updFixture{pubHex: hex.EncodeToString(pub), exeDir: t.TempDir(), gameDir: t.TempDir(), served: served}
+	mux := http.NewServeMux()
+	var exeSrv *httptest.Server
+	mux.HandleFunc("/mogugi/update.json", func(w http.ResponseWriter, r *http.Request) { w.Write(fx.feed) })
+	mux.HandleFunc("/f/mogugi_9.9.9.exe", func(w http.ResponseWriter, r *http.Request) {
+		if gate != nil {
+			<-gate
+		}
+		w.Write(fx.served)
+	})
+	exeSrv = httptest.NewServer(mux)
+	t.Cleanup(exeSrv.Close)
+	fx.srv = exeSrv
+	payload, _ := json.Marshal(update.Feed{Schema: 1, App: &update.AppRelease{Version: "9.9.9", Notes: "n", Files: []update.File{
+		{Name: "mogugi_9.9.9.exe", URL: exeSrv.URL + "/f/mogugi_9.9.9.exe", Size: int64(len(exeBody)), SHA256: sum(exeBody)},
+	}}})
+	fx.feed = signFeed(priv, payload)
+	return fx
+}
+
+func (fx *updFixture) updater() *Updater {
+	u := newUpdater(fx.srv.URL+"/mogugi/update.json", "1.0.0", fx.exeDir, fx.gameDir, fx.srv.Client())
+	u.pubHex, u.hosts, u.enabled = fx.pubHex, []string{"127.0.0.1"}, true
+	return u
+}
+
+func TestUpdaterCheckAvailable(t *testing.T) {
+	body := []byte("exe-bytes")
+	st := newUpdFixture(t, body, body, nil).updater().Check(context.Background())
+	if st.State != UpdateAvailable || st.Available == nil || st.Available.App.Version != "9.9.9" || st.Current.App != "1.0.0" {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestUpdaterBadSigIsNoUpdate(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	fx.feed = []byte(strings.Replace(string(fx.feed), `"9.9.9"`, `"9.9.8"`, 1))
+	u := fx.updater()
+	if st := u.check(context.Background(), false); st.State != UpdateIdle || st.Available != nil {
+		t.Fatalf("auto check: %+v", st)
+	}
+	if st := u.Check(context.Background()); st.State != UpdateError || st.Error != "檢查更新失敗" {
+		t.Fatalf("manual check: %+v", st)
+	}
+}
+
+func TestUpdaterDownloadVerifies(t *testing.T) {
+	body := []byte("exe-bytes")
+	bad := []byte("exe-bytez")
+	fx := newUpdFixture(t, body, bad, nil)
+	u := fx.updater()
+	u.Check(context.Background())
+	st := u.Start(context.Background())
+	if st.State != UpdateError || st.Error != "更新失敗：下載的檔案驗證失敗" {
+		t.Fatalf("status = %+v", st)
+	}
+	left, _ := filepath.Glob(filepath.Join(fx.exeDir, "update", "staging", "*"))
+	if len(left) != 0 {
+		t.Fatalf("staged files remain: %v", left)
+	}
+}
+
+func TestUpdaterStartWithoutHookStopsReady(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	old := ApplyHook
+	ApplyHook = nil
+	defer func() { ApplyHook = old }()
+	u := fx.updater()
+	u.Check(context.Background())
+	st := u.Start(context.Background())
+	if st.State != UpdateReady || st.Error != "更新失敗：此模式不支援自動更新" || st.Progress.Done != int64(len(body)) {
+		t.Fatalf("status = %+v", st)
+	}
+	if _, err := os.Stat(filepath.Join(fx.exeDir, "update", "staging", "mogugi_9.9.9.exe")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestUpdaterApplyHookError(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	old := ApplyHook
+	var gotDir string
+	ApplyHook = func(p update.Plan, dir string) error { gotDir = dir; return os.ErrPermission }
+	defer func() { ApplyHook = old }()
+	u := fx.updater()
+	u.Check(context.Background())
+	st := u.Start(context.Background())
+	if st.State != UpdateError || !strings.HasPrefix(st.Error, "更新失敗：") || gotDir != filepath.Join(fx.exeDir, "update", "staging") {
+		t.Fatalf("status = %+v dir=%s", st, gotDir)
+	}
+}
+
+func TestUpdaterSecondStartIsNoop(t *testing.T) {
+	body := []byte("exe-bytes")
+	gate := make(chan struct{})
+	fx := newUpdFixture(t, body, body, gate)
+	old := ApplyHook
+	ApplyHook = func(update.Plan, string) error { return nil }
+	defer func() { ApplyHook = old }()
+	u := fx.updater()
+	u.Check(context.Background())
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() { defer wg.Done(); u.Start(context.Background()) }()
+	deadline := time.Now().Add(3 * time.Second)
+	for u.Status().State != UpdateDownloading && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if st := u.Start(context.Background()); st.State != UpdateDownloading {
+		t.Fatalf("second start: %+v", st)
+	}
+	if st := u.Check(context.Background()); st.State != UpdateDownloading {
+		t.Fatalf("check during download: %+v", st)
+	}
+	close(gate)
+	wg.Wait()
+	if st := u.Status(); st.State != UpdateApplying {
+		t.Fatalf("final: %+v", st)
+	}
+}
+
+func TestUpdaterStagingNotWritable(t *testing.T) {
+	body := []byte("exe-bytes")
+	fx := newUpdFixture(t, body, body, nil)
+	file := filepath.Join(t.TempDir(), "afile")
+	os.WriteFile(file, nil, 0o644)
+	fx.exeDir = file
+	u := fx.updater()
+	u.Check(context.Background())
+	if st := u.Start(context.Background()); st.State != UpdateError || st.Error != "更新失敗：無法寫入 mogugi 資料夾" {
+		t.Fatalf("status = %+v", st)
+	}
+}
+
+func TestUpdaterDisabled(t *testing.T) {
+	fx := newUpdFixture(t, []byte("x"), []byte("x"), nil)
+	u := fx.updater()
+	u.enabled = false
+	if st := u.Check(context.Background()); st.State != UpdateDisabled {
+		t.Fatalf("check: %+v", st)
+	}
+	if st := u.Start(context.Background()); st.State != UpdateDisabled {
+		t.Fatalf("start: %+v", st)
+	}
+}
+
+func TestUpdaterLoopSkipsWhenOff(t *testing.T) {
+	body := []byte("exe-bytes")
+	u := newUpdFixture(t, body, body, nil).updater()
+	u.firstDelay, u.interval = time.Millisecond, time.Hour
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
+	defer cancel()
+	u.Loop(ctx, func() bool { return false })
+	if u.Status().CheckedAt != 0 {
+		t.Fatal("checked while off")
+	}
+	u.version = "dev"
+	u.Loop(context.Background(), func() bool { return true }) // returns at once
+}
+
+func TestUpdateApiPostRejectsNonLoopback(t *testing.T) {
+	h := updateHandler((*Updater).Check)
+	for _, tc := range []struct {
+		addr string
+		want int
+	}{{"192.168.1.5:5555", http.StatusForbidden}, {"[::1]:5555", http.StatusOK}, {"127.0.0.1:5555", http.StatusOK}} {
+		r := httptest.NewRequest(http.MethodPost, "/api/update/check", nil)
+		r.RemoteAddr = tc.addr
+		w := httptest.NewRecorder()
+		h(w, r)
+		if w.Code != tc.want {
+			t.Errorf("%s: code %d, want %d", tc.addr, w.Code, tc.want)
+		}
+	}
+	w := httptest.NewRecorder()
+	updateHandler(nil)(w, httptest.NewRequest(http.MethodGet, "/api/update", nil))
+	var st UpdateStatus
+	if json.Unmarshal(w.Body.Bytes(), &st) != nil || st.State != UpdateDisabled {
+		t.Fatalf("nil updater get: %s", w.Body)
+	}
+}
+
+func TestDevOverridesNeedFeedEnv(t *testing.T) {
+	t.Setenv("MOGUGI_UPDATE_FEED", "")
+	t.Setenv("MOGUGI_UPDATE_PUBKEY", "abcd")
+	feed, pub, hosts := updateEndpoints()
+	if feed != defaultFeedURL || pub != update.PublicKeyHex || hosts != nil {
+		t.Fatalf("pubkey alone applied: %s %s %v", feed, pub, hosts)
+	}
+	t.Setenv("MOGUGI_UPDATE_FEED", "http://127.0.0.1:9999/update.json")
+	feed, pub, hosts = updateEndpoints()
+	if feed != "http://127.0.0.1:9999/update.json" || pub != "abcd" || len(hosts) != 2 || hosts[1] != "127.0.0.1" {
+		t.Fatalf("overrides: %s %s %v", feed, pub, hosts)
+	}
+}
+
+func TestAppConfigAutoCheckUpdateDefaultTrue(t *testing.T) {
+	c, _ := parseAppConfig("port = 8031\n")
+	if !c.AutoCheckUpdate {
+		t.Fatal("missing key should default to true")
+	}
+	c.AutoCheckUpdate = false
+	back, msg := parseAppConfig(renderAppConfig(c))
+	if msg != "" || back.AutoCheckUpdate {
+		t.Fatalf("round trip kept true (msg %q)", msg)
+	}
+}

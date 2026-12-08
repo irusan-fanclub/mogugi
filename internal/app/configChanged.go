@@ -11,6 +11,7 @@ import (
 type ConfigSnapshot struct {
 	DpsDisplay      string
 	AutoOpenBrowser bool
+	AutoCheckUpdate bool
 	JSON            json.RawMessage // same fields as GET /api/config "file"
 }
 
@@ -20,7 +21,7 @@ var OnConfigChanged func(ConfigSnapshot)
 
 func snapshotOf(c appConfig) ConfigSnapshot {
 	b, _ := json.Marshal(c)
-	return ConfigSnapshot{DpsDisplay: dpsMode(c.DpsDisplay), AutoOpenBrowser: c.AutoOpenBrowser, JSON: b}
+	return ConfigSnapshot{DpsDisplay: dpsMode(c.DpsDisplay), AutoOpenBrowser: c.AutoOpenBrowser, AutoCheckUpdate: c.AutoCheckUpdate, JSON: b}
 }
 
 // CurrentConfig returns the latest saved config.

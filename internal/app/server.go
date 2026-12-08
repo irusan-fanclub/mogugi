@@ -102,6 +102,10 @@ func StartServer(ctx context.Context, opt ServerOptions) (*Server, error) {
 	pub := newEventPublisher(ctx, reader)
 	currentPub = pub
 	pub.SetMemoryLimitMB(appCfg.MemoryLimitMB)
+	if opt.Replay == nil {
+		updaterInst = newDefaultUpdater()
+		go updaterInst.Loop(ctx, func() bool { return CurrentConfig().AutoCheckUpdate })
+	}
 	srv := &Server{Pub: pub, Mux: NewMux(pub), Port: port, ctx: ctx, cap: &captureControl{}}
 	srv.Source = NewSourceController(srv)
 	if opt.Replay == nil {

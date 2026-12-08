@@ -39,6 +39,8 @@ type appConfig struct {
 	AutoPort        bool `toml:"autoPort" json:"autoPort"`
 	Port            int  `toml:"port" json:"port"`
 	AllowLan        bool `toml:"allowLan" json:"allowLan"`
+	// AutoCheckUpdate enables the periodic update check; the manual check always works.
+	AutoCheckUpdate bool `toml:"autoCheckUpdate" json:"autoCheckUpdate"`
 	// DpsDisplay is "desktop" (in-window UI) or "web" (also opens the browser UI).
 	DpsDisplay string `toml:"dpsDisplay" json:"dpsDisplay"`
 	// MemoryLimitMB caps the battle history kept in memory (0 = default).
@@ -122,7 +124,7 @@ type WindowState struct {
 }
 
 func defaultAppConfig() appConfig {
-	return appConfig{SavePcapng: false, AutoOpenBrowser: true, AutoPort: true, Port: 8030, DpsDisplay: DpsDisplayDesktop, MemoryLimitMB: DefaultMemoryLimitMB}
+	return appConfig{SavePcapng: false, AutoOpenBrowser: true, AutoCheckUpdate: true, AutoPort: true, Port: 8030, DpsDisplay: DpsDisplayDesktop, MemoryLimitMB: DefaultMemoryLimitMB}
 }
 
 func appConfigPath() string { return DataPath(appConfigFileName) }
@@ -152,6 +154,7 @@ func parseAppConfig(text string) (appConfig, string) {
 		AutoPort        *bool                  `toml:"autoPort"`
 		Port            *int                   `toml:"port"`
 		AllowLan        *bool                  `toml:"allowLan"`
+		AutoCheckUpdate *bool                  `toml:"autoCheckUpdate"`
 		DpsDisplay      *string                `toml:"dpsDisplay"`
 		MemoryLimitMB   *int                   `toml:"memoryLimitMB"`
 		TrayHintShown   *bool                  `toml:"trayHintShown"`
@@ -186,6 +189,9 @@ func parseAppConfig(text string) (appConfig, string) {
 	}
 	if raw.AllowLan != nil {
 		cfg.AllowLan = *raw.AllowLan
+	}
+	if raw.AutoCheckUpdate != nil {
+		cfg.AutoCheckUpdate = *raw.AutoCheckUpdate
 	}
 	if raw.TrayHintShown != nil {
 		cfg.TrayHintShown = *raw.TrayHintShown
@@ -272,6 +278,9 @@ dpsDisplay = "%s"
 # 戰鬥資料記憶體上限（MB）。超過時從最舊的一場戰鬥開始回收。50 到 1000。
 memoryLimitMB = %d
 
+# 是否自動檢查更新（啟動後與每 6 小時一次）。手動檢查不受影響。true 或 false。
+autoCheckUpdate = %t
+
 # 以下由 mogugi 自動維護，不需要手動修改。
 trayHintShown = %t
 overlayLayoutVersion = %d
@@ -295,7 +304,7 @@ func memoryLimitOrDefault(mb int) int {
 
 // renderAppConfig prints the file from the template with CRLF line endings.
 func renderAppConfig(c appConfig) string {
-	s := fmt.Sprintf(appConfigTemplate, c.SavePcapng, c.SavePacketLog, c.AutoOpenBrowser, c.AutoPort, c.Port, c.AllowLan, dpsMode(c.DpsDisplay), memoryLimitOrDefault(c.MemoryLimitMB), c.TrayHintShown, overlayLayoutVersion)
+	s := fmt.Sprintf(appConfigTemplate, c.SavePcapng, c.SavePacketLog, c.AutoOpenBrowser, c.AutoPort, c.Port, c.AllowLan, dpsMode(c.DpsDisplay), memoryLimitOrDefault(c.MemoryLimitMB), c.AutoCheckUpdate, c.TrayHintShown, overlayLayoutVersion)
 	if w := c.Window; w.Width > 0 {
 		s += fmt.Sprintf("\n[window]\nx = %d\ny = %d\nwidth = %d\nheight = %d\nmaximized = %t\n", w.X, w.Y, w.Width, w.Height, w.Maximized)
 	}
