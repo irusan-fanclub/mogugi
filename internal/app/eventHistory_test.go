@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
@@ -323,45 +322,5 @@ func TestWsHistoryParam(t *testing.T) {
 	}
 	if got := firstFrame("/"); len(got) != 0 {
 		t.Fatalf("plain /ws frame has %d damages, want 0", len(got))
-	}
-}
-
-func TestWsHidesGameMessagesFromNonLocal(t *testing.T) {
-	for _, tc := range []struct {
-		name, remote string
-		wantMsg      bool
-	}{{"lan", "192.168.1.5:4000", false}, {"local", "127.0.0.1:4000", true}} {
-		t.Run(tc.name, func(t *testing.T) {
-			_, pub, _ := sourceFixture(t)
-			h := websocket.Handler(websocketHandler(pub))
-			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				r.RemoteAddr = tc.remote
-				h.ServeHTTP(w, r)
-			}))
-			defer srv.Close()
-			ws, err := websocket.Dial("ws"+strings.TrimPrefix(srv.URL, "http")+"/?history=1", "", srv.URL)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer ws.Close()
-			pub.publish(dmg(5))
-			pub.publish(&event.EventGameMessage{EventBase: event.EventBase{EventId: event.EventIdGameMessage}})
-			pub.flushNow()
-			ws.SetReadDeadline(time.Now().Add(time.Second))
-			var gotMsg, gotDmg bool
-			for !(gotMsg && gotDmg) {
-				var raw []struct{ EventId event.EventId }
-				if websocket.JSON.Receive(ws, &raw) != nil {
-					break
-				}
-				for _, r := range raw {
-					gotMsg = gotMsg || r.EventId == event.EventIdGameMessage
-					gotDmg = gotDmg || r.EventId == event.EventIdDamage
-				}
-			}
-			if !gotDmg || gotMsg != tc.wantMsg {
-				t.Fatalf("damage=%v gameMessage=%v, want damage=true gameMessage=%v", gotDmg, gotMsg, tc.wantMsg)
-			}
-		})
 	}
 }

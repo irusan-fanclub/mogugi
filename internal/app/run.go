@@ -130,7 +130,6 @@ func websocketHandler(pub *eventPublisher) func(*websocket.Conn) {
 			go pub.addClient(wsCtx, ch)
 		}
 		go drainIncoming(ws, wsCtx, wsCtxCancel)
-		local := isLocalCaller(ws.Request())
 
 		for {
 			select {
@@ -138,13 +137,6 @@ func websocketHandler(pub *eventPublisher) func(*websocket.Conn) {
 				logger.Printf("Client disconnected from %s", ws.RemoteAddr())
 				return
 			case events := <-ch:
-				if !local {
-					// Chat is private: LAN clients never get game messages.
-					events = filterEvents(events, notGameMessage)
-					if len(events) == 0 {
-						continue
-					}
-				}
 				if err := websocket.JSON.Send(ws, events); err != nil {
 					logger.Printf("Can't send: %s", err.Error())
 					return
@@ -153,8 +145,6 @@ func websocketHandler(pub *eventPublisher) func(*websocket.Conn) {
 		}
 	}
 }
-
-func notGameMessage(e event.IEvent) bool { return e.GetEventId() != event.EventIdGameMessage }
 
 // drainIncoming receives and discards browser messages; on socket error
 // it cancels wsCtx to surface the disconnect to the outbound goroutine.
