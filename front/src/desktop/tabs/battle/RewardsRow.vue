@@ -11,10 +11,10 @@ const party = computed(() => liveRewards.value.party);
 const chests = computed(() => liveRewards.value.chests);
 const visible = computed(() => party.value !== null || chests.value.length > 0 || props.bossDown);
 const chestOf = (id: string) => chests.value.find(c => c.Id === id);
-// Prefer the party roster so bystanders do not show as "not opened".
+// Members are entity ids; prefer them so bystanders do not show as "not opened".
 const roster = computed(() => {
     const members = party.value?.Members ?? [];
-    const inParty = props.players.filter(p => members.includes(p.name));
+    const inParty = props.players.filter(p => members.includes(p.id));
     return inParty.length > 0 ? inParty : props.players;
 });
 const opened = computed(() => roster.value.filter(p => chestOf(p.id)).length);

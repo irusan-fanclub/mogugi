@@ -11,7 +11,7 @@ const players = [
 ];
 const mk = (bossDown = false) => mount(RewardsRow, { props: { players, bossDown } });
 const partyEv = {
-    EventId: 44, Id: 'a', At: 1, Members: ['甲', '乙', '丙', '丁'], Done: true,
+    EventId: 44, Id: 'a', At: 1, Members: ['a', 'b', 'c', 'd'], Done: true,
     Items: [{ ItemClass: 100, Count: 3, Winner: '甲' }, { ItemClass: 101, Count: 1, Winner: '' }],
 } as eventPartyChest;
 const chestEv = (id: string) => ({
@@ -32,6 +32,13 @@ describe('RewardsRow', () => {
         expect(w.text()).toContain('本場獎勵');
         expect(w.findAll('.item-icon')).toHaveLength(2);
         expect(w.text()).not.toContain('甲');
+    });
+    it('lists only party members by entity id', async () => {
+        onPartyChest({ ...partyEv, Members: ['a', 'b'] } as eventPartyChest);
+        const w = mount(RewardsRow, { props: { players: [...players, { id: 'z', name: '路人' }], bossDown: false } });
+        await w.get('.head').trigger('click');
+        expect(w.text()).toContain('0 / 2 人開了');
+        expect(w.text()).not.toContain('路人');
     });
     it('expanded shows counts, winner and missing chests', async () => {
         onPartyChest(partyEv); onChestOpened(chestEv('a')); onChestOpened(chestEv('b'));

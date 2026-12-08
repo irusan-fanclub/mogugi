@@ -2,7 +2,8 @@ import { ref, type Ref } from 'vue';
 import { LicenseRequiredError } from '@/lib/configApi';
 import { SocketClient } from '@/lib/socketClient';
 import { dispatchEvents } from '@/lib/eventDispatch';
-import type { eventBase, sourceState } from '@/protocols';
+import { eventIdChestOpened, eventIdPartyChest } from '@/protocols';
+import type { eventBase, eventChestOpened, eventPartyChest, sourceState } from '@/protocols';
 import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import { onChestOpened, onPartyChest, resetRewards } from '@/lib/rewardsStore';
 import {
@@ -83,7 +84,13 @@ export function createBackendSession(opts: {
         resetRewards();
     };
 
-    const loadText = (text: string) => loadJsonData(text, e => actorManager.value.onEvent(e));
+    // Loaded records and buffered replays skip dispatchEvents, so feed the rewards store here.
+    const feedLocal = (e: eventBase) => {
+        if (e.EventId === eventIdChestOpened) onChestOpened(e as eventChestOpened);
+        else if (e.EventId === eventIdPartyChest) onPartyChest(e as eventPartyChest);
+        actorManager.value.onEvent(e);
+    };
+    const loadText = (text: string) => loadJsonData(text, feedLocal);
 
     const socket = new SocketClient(opts.url);
     socket.onConnect = isConnected => {
@@ -155,7 +162,7 @@ export function createBackendSession(opts: {
             alert(`failed to load data ${e}`);
         } finally {
             socket.onEvent = prevHandler;
-            for (const e of buffered) actorManager.value.onEvent(e);
+            for (const e of buffered) feedLocal(e);
             buffered.length = 0;
         }
     };

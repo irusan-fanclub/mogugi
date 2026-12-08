@@ -14,6 +14,7 @@ import { createBackendSession, loadJsonData } from '@/lib/backendSession';
 import { appEvent, actorManager, dcManager, setTimeRange, timeRangeMin } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
 import { liveGameMessages } from '@/lib/chatStore';
+import { liveRewards, resetRewards } from '@/lib/rewardsStore';
 
 beforeEach(() => { sockets.length = 0; });
 
@@ -30,6 +31,19 @@ describe('loadJsonData', () => {
         loadJsonData('{"EventId":1}\n\n  \nnot json\n{"EventId":3}\n', e => got.push(e.EventId));
         expect(got).toEqual([1, 3]);
         err.mockRestore();
+    });
+});
+
+describe('loadText rewards', () => {
+    it('feeds chest events of a loaded record into the rewards store', () => {
+        resetRewards();
+        const s = createBackendSession({ url: 'ws://x', history: false });
+        const pc = { EventId: 44, Id: '1', At: 1, Members: ['1'], Items: [{ ItemClass: 5, Count: 1, Winner: '' }], Done: false };
+        const c = { EventId: 43, Id: '1', At: 2, Items: [{ ItemClass: 6, Count: 1 }] };
+        s.loadText([pc, c].map(e => JSON.stringify(e)).join('\n'));
+        expect(liveRewards.value.party?.Items[0].ItemClass).toBe(5);
+        expect(liveRewards.value.chests).toHaveLength(1);
+        resetRewards();
     });
 });
 
