@@ -249,15 +249,22 @@ function buildIconsDb(src, sha) {
 
 // Copied from the repo, not the sqlite. A missing/empty source must fail the
 // build, not skip.
-async function copyArcanaIcons() {
+async function listArcanaFiles() {
+    return (await exists(ARCANA_ICON_SRC) ? await fs.readdir(ARCANA_ICON_SRC) : [])
+        .filter(f => /^icon_arcana_\d+\.png$/.test(f)).sort();
+}
+
+// Names and sizes of the arcana sources, so an edited asset changes the output key.
+async function arcanaSignature(files) {
+    const parts = [];
+    for (const f of files) parts.push(`${f}:${(await fs.stat(path.join(ARCANA_ICON_SRC, f))).size}`);
+    return createHash('sha256').update(parts.join('|')).digest('hex').slice(0, 12);
+}
+
+async function copyArcanaIcons(arcanaFiles) {
     for (const p of LEGACY_PUBLIC) await fs.rm(p, { recursive: true, force: true });
     await fs.rm(OUT_ARCANA, { recursive: true, force: true });
     await fs.mkdir(OUT_ARCANA, { recursive: true });
-    const arcanaFiles = (await exists(ARCANA_ICON_SRC) ? await fs.readdir(ARCANA_ICON_SRC) : [])
-        .filter(f => /^icon_arcana_\d+\.png$/.test(f));
-    if (arcanaFiles.length === 0) {
-        throw new Error(`arcana icons: no icon_arcana_*.png found under ${ARCANA_ICON_SRC}`);
-    }
     for (const f of arcanaFiles) {
         await fs.copyFile(path.join(ARCANA_ICON_SRC, f), path.join(OUT_ARCANA, f));
     }
@@ -340,7 +347,11 @@ async function main() {
     // Hash this script into the key too, so a schema/extraction change that
     // forgets to bump BUILD_VERSION still invalidates the cached outputs.
     const scriptSha = (await sha256File(new URL(import.meta.url))).slice(0, 12);
-    const outputKey = `${sha}-v${BUILD_VERSION}-${scriptSha}`;
+    const arcanaFiles = await listArcanaFiles();
+    if (arcanaFiles.length === 0) {
+        throw new Error(`arcana icons: no icon_arcana_*.png found under ${ARCANA_ICON_SRC}`);
+    }
+    const outputKey = `${sha}-v${BUILD_VERSION}-${scriptSha}-${await arcanaSignature(arcanaFiles)}`;
 
     const meta = await loadMeta();
     if (
@@ -356,7 +367,7 @@ async function main() {
 
     const src = new Database(srcPath, { readonly: true });
     try {
-        await copyArcanaIcons();
+        await copyArcanaIcons(arcanaFiles);
         await buildIconsDb(src, sha);
         await buildLeanDb(src, sha);
     } finally {
