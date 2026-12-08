@@ -17,7 +17,7 @@ describe('defaults', () => {
         expect(d.ccBoss.items.map(i => i.id)).toContain(323);
         expect(d.ccBoss.items.map(i => i.id)).not.toContain(516);
         expect(d.burst.items.map(i => i.id)).toEqual([516, 900206]);
-        expect(d.cooldown.items.map(i => i.skillId)).toEqual([59005, 59143, 59123]);
+        expect(d.cooldown.items.map(i => i.skillId)).toEqual([59005, 59143, 59123, 59163]);
         expect(FONT_PX).toEqual({ s: 12, m: 14, l: 16 });
     });
     it('has no widgets or old dps look', () => {
@@ -31,7 +31,7 @@ describe('defaults', () => {
         a.cooldown.items.pop();
         const d = defaultOverlaySettings();
         expect(d.ccSelf.items).toHaveLength(defaultOverlaySettings().ccSelf.items.length);
-        expect(d.cooldown.items).toHaveLength(3);
+        expect(d.cooldown.items).toHaveLength(4);
     });
 });
 

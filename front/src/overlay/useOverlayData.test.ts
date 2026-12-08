@@ -164,7 +164,7 @@ describe('useOverlayData', () => {
         fire('overlay:settings', { ccBoss: { items: [{ id: 803 }, { id: 1164, enabled: false }] } });
         await tick(250);
         expect([...data.tiles.value.ccBoss.keys()]).toEqual(['803']);
-        expect([...data.tiles.value.cooldown.keys()]).toEqual(['59005', '59143', '59123']);
+        expect([...data.tiles.value.cooldown.keys()]).toEqual(['59005', '59143', '59123', '59163']);
     });
 
     it('ignores a non-OverlayState overlay:state', async () => {
@@ -406,6 +406,23 @@ describe('useOverlayData', () => {
             const now = Date.now() / 1000;
             actorManager.value.onEvent({
                 EventId: 4, At: now - 100, Id: 'b1', CCId: 803, DisableAt: now - 40, AttackerId: 'me', Params: {},
+            } as unknown as eventBase);
+            await tick(250);
+            expect(tilesOf('cooldown', '59005').map(t => [t.holderId, t.isSelf])).toEqual([['me', true]]);
+        });
+
+        it('shows a puppet CC on the puppeteer row', async () => {
+            vi.setSystemTime(2_000_000_000_000);
+            await mountHook();
+            appear('me', 8001, 100, 'Me');
+            appear('b1', BOSS_RACE, 100);
+            actorManager.value.onEvent({ EventId: 14, At: 100, Id: 'me', Name: 'Me' } as unknown as eventBase);
+            actorManager.value.onEvent({
+                EventId: 1, At: 100, Id: 'pup', Name: 'pup', RaceId: 990211, Height: 1, Weight: 1, Upper: 1, Lower: 1, GuildName: '', OwnerId: 'me',
+            } as unknown as eventBase);
+            const now = Date.now() / 1000;
+            actorManager.value.onEvent({
+                EventId: 4, At: now - 100, Id: 'b1', CCId: 803, DisableAt: now - 40, AttackerId: 'pup', Params: {},
             } as unknown as eventBase);
             await tick(250);
             expect(tilesOf('cooldown', '59005').map(t => [t.holderId, t.isSelf])).toEqual([['me', true]]);

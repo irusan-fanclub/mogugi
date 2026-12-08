@@ -132,4 +132,31 @@ describe('createArcanaTracker', () => {
         t.observe([pc('a', hits)]);
         expect(t.of('a')).toBe(2);
     });
+    it('infers the arcana from a puppet cast, under its owner', () => {
+        const t = createArcanaTracker(map);
+        t.observe([
+            pc('a'),
+            { id: 'pup', isPC: false, raceId: 990211, ownerId: 'a', applyDamages: [], skillUses: [{ At: 5, SkillId: 59165 }] },
+        ]);
+        expect(t.of('a')).toBe(9);
+        expect(t.of('pup')).toBeNull();
+    });
+    it('reads a puppet cast again once its owner is known', () => {
+        const t = createArcanaTracker(map);
+        const uses = [{ At: 5, SkillId: 59165 }];
+        const pup = (ownerId: string) => ({ id: 'pup', isPC: false, raceId: 990211, ownerId, applyDamages: [], skillUses: uses });
+        t.observe([pc('a'), pup('')]);
+        expect(t.of('a')).toBeNull();
+        t.observe([pc('a'), pup('a')]);
+        expect(t.of('a')).toBe(9);
+    });
+    it('does not credit a puppet cast to an owner that is not a known PC', () => {
+        const t = createArcanaTracker(map);
+        const uses = [{ At: 5, SkillId: 59165 }];
+        const pup = { id: 'pup', isPC: false, raceId: 990211, ownerId: 'a', applyDamages: [], skillUses: uses };
+        t.observe([pup]);
+        expect(t.of('a')).toBeNull();
+        t.observe([pup, pc('a')]);
+        expect(t.of('a')).toBe(9);
+    });
 });

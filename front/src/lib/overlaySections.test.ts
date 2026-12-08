@@ -31,7 +31,7 @@ describe('defaults', () => {
     it('cooldown, dps, general', () => {
         const c = defaultCooldownSection();
         expect(c.items.map(i => [i.skillId, i.cooldownSec, i.ccId, i.who])).toEqual([
-            [59005, 180, 803, 'party'], [59143, 60, 0, 'party'], [59123, 30, 0, 'party']]);
+            [59005, 180, 803, 'party'], [59143, 60, 0, 'party'], [59123, 30, 0, 'party'], [59163, 45, 0, 'party']]);
         expect(c.look).toEqual({ size: 'm', px: 36, text: 'm', tpx: 12, names: true, bg: null, title: false, titleText: '', arrange: 'flow', gap: 'keep' });
         expect(defaultDpsLook().top).toEqual({ boss: true, hpPct: true, hpLeft: false, time: true, partyDps: true });
         expect(defaultDpsLook().bg).toEqual({ color: '#0e1013', alpha: 25 });

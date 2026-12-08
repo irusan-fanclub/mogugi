@@ -130,7 +130,7 @@ export function defaultCooldownSection(): CooldownSection {
         ({ ...defaultCooldownItem(skillId), cooldownSec, ccId });
     return {
         look: { size: 'm', px: 36, text: 'm', tpx: 12, names: true, bg: null, title: false, titleText: '', arrange: 'flow', gap: 'keep' },
-        items: [it(59005, 180, 803), it(59143, 60, 0), it(59123, 30, 0)],
+        items: [it(59005, 180, 803), it(59143, 60, 0), it(59123, 30, 0), it(59163, 45, 0)],
     };
 }
 
