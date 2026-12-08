@@ -7,6 +7,7 @@ function sink() {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
         ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
+        chestOpened: vi.fn(), partyChest: vi.fn(),
     } satisfies EventSink;
 }
 
@@ -100,5 +101,14 @@ describe('dispatchEvents history markers', () => {
         dispatchEvents([e], s);
         expect(s.gameMessage).toHaveBeenCalledWith(e);
         expect(s.battle).not.toHaveBeenCalled();
+    });
+    it('routes chest events to the store hooks and on to battle', () => {
+        const s = sink();
+        const c = { EventId: 43, Id: 'a', At: 1, Items: [] } as unknown as protocols.eventBase;
+        const pc = { EventId: 44, Id: 'a', At: 1, Members: [], Items: [], Done: false } as unknown as protocols.eventBase;
+        dispatchEvents([c, pc], s);
+        expect(s.chestOpened).toHaveBeenCalledWith(c);
+        expect(s.partyChest).toHaveBeenCalledWith(pc);
+        expect(s.battle).toHaveBeenCalledTimes(2);
     });
 });

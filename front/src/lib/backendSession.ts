@@ -4,6 +4,7 @@ import { SocketClient } from '@/lib/socketClient';
 import { dispatchEvents } from '@/lib/eventDispatch';
 import type { eventBase, sourceState } from '@/protocols';
 import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
+import { onChestOpened, onPartyChest, resetRewards } from '@/lib/rewardsStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
     captureStatus, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats, timeRangeMin, tuairim,
@@ -79,6 +80,7 @@ export function createBackendSession(opts: {
         dcManager.value.clear();
         clearTimeRange();
         clearGameMessages();
+        resetRewards();
     };
 
     const loadText = (text: string) => loadJsonData(text, e => actorManager.value.onEvent(e));
@@ -130,10 +132,12 @@ export function createBackendSession(opts: {
             // A selected range reaching into dropped history no longer matches any data.
             if (timeRangeMin.value !== null && timeRangeMin.value < at) clearTimeRange();
         },
-        battleBoundary: (at, present) => opts.onBattleBoundary?.(at, present),
+        battleBoundary: (at, present) => { resetRewards(); opts.onBattleBoundary?.(at, present); },
         zone: (v) => { inDungeon.value = v; },
         battle: (e) => actorManager.value.onEvent(e),
         gameMessage: pushGameMessage,
+        chestOpened: onChestOpened,
+        partyChest: onPartyChest,
     });
 
     const reloadFromServer = async () => {

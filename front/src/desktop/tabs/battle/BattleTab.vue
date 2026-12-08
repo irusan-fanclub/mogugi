@@ -37,6 +37,7 @@ import SkillTable from './SkillTable.vue';
 import DpsTimeline from './DpsTimeline.vue';
 import { SERIES_COUNT } from '../../charts/dpsTimelineOption';
 import BossInfoBar from './BossInfoBar.vue';
+import RewardsRow from './RewardsRow.vue';
 import BattleSettings from './BattleSettings.vue';
 import DButton from '../../ui/DButton.vue';
 import DDialog from '../../ui/DDialog.vue';
@@ -265,6 +266,8 @@ const ccSeen = computed(() => settingsOpen.value
     ? buildSkillCcSeen(Object.values(actorManager.value.entityMap), arcanaOf)
     : EMPTY_SKILL_CC_SEEN);
 const partyActors = computed(() => Object.values(actorManager.value.entityMap).filter(a => a.isPC));
+const rewardPlayers = computed(() => partyActors.value.map(a => ({ id: a.id, name: a.name })));
+const bossDown = computed(() => chartTarget.value?.downAt != null);
 // Boss bar: hits on the selected target, at the same range end as the player list.
 const bossInfo = computed(() => {
     const t = chartTarget.value;
@@ -551,6 +554,7 @@ onBeforeUnmount(() => {
           @toggle-all="toggleShowAll(p.realName)"
         />
       </PlayerRow>
+      <RewardsRow :players="rewardPlayers" :boss-down="bossDown" />
       <div v-if="players.length === 0" class="empty">尚無戰鬥資料</div>
     </div>
     <BattleSettings v-model="settingsOpen" :target="chartTarget" :self="selfActor" :self-history="settingsSelfHistory" :cc-seen="ccSeen" />

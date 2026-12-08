@@ -23,6 +23,9 @@ export interface EventSink {
     battle(e: p.eventBase): void;
     /** One game message (chat, announcement, system line). */
     gameMessage(e: p.eventGameMessage): void;
+    /** Chest events (43/44); they also continue on to `battle`. */
+    chestOpened(e: p.eventChestOpened): void;
+    partyChest(e: p.eventPartyChest): void;
 }
 
 /** Routes one WS batch; negative ids without a handler are ignored. */
@@ -55,6 +58,12 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             case p.eventIdGameMessage:
                 sink.gameMessage(event as p.eventGameMessage);
                 continue;
+            case p.eventIdChestOpened:
+                sink.chestOpened(event as p.eventChestOpened);
+                break;
+            case p.eventIdPartyChest:
+                sink.partyChest(event as p.eventPartyChest);
+                break;
             case p.eventIdOwnerEquipment:
                 sink.ownerEquipment((event as p.eventOwnerEquipment).Items);
                 continue;
