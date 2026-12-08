@@ -13,9 +13,9 @@ describe('ItemIcon', () => {
         expect(w.find('img').exists()).toBe(false);
         expect(w.text()).toBe('深');
     });
-    it('uses Item <id> for unknown items and shows count only above 1', () => {
+    it('never shows the id for unknown items; count only above 1', () => {
         itemNameMap.value = {};
-        expect(mount(ItemIcon, { props: { itemClass: 7 } }).attributes('title')).toBe('Item 7');
+        expect(mount(ItemIcon, { props: { itemClass: 7 } }).attributes('title')).toBe('未知物品');
         expect(mount(ItemIcon, { props: { itemClass: 7, count: 1 } }).find('.count').exists()).toBe(false);
         expect(mount(ItemIcon, { props: { itemClass: 7, count: 3 } }).get('.count').text()).toBe('3');
     });

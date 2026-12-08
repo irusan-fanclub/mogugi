@@ -1,0 +1,7 @@
+import { itemNameMap } from '@/store';
+import { stripId } from './entityView';
+
+/** Player-facing item name: the map's trailing id dropped, never the raw id. */
+export function itemName(cls: number): string {
+    return stripId(itemNameMap.value[cls], '未知物品');
+}

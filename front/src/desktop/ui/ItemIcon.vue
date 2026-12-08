@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { itemNameMap } from '@/store';
+import { itemName } from '@/lib/itemName';
 
 const props = defineProps<{ itemClass: number; count?: number }>();
 const failed = ref(false);
 watch(() => props.itemClass, () => { failed.value = false; });
-const name = computed(() => itemNameMap.value[props.itemClass] ?? `Item ${props.itemClass}`);
+const name = computed(() => itemName(props.itemClass));
 const initial = computed(() => [...name.value][0] ?? '?');
 </script>
 

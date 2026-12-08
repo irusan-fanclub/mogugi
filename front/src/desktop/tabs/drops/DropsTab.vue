@@ -6,7 +6,7 @@ import {
 import { aggregateDrops } from '@/lib/dropStats';
 import { LicenseRequiredError } from '@/lib/configApi';
 import { recordsItemFilter } from '@/lib/recordsItemFilter';
-import { itemNameMap } from '@/store';
+import { itemName } from '@/lib/itemName';
 import { useApiFetch } from '../../apiFetch';
 import { useTabSwitch } from '../../session';
 import DSelect, { type SelectItem } from '../../ui/DSelect.vue';
@@ -43,7 +43,6 @@ const stats = computed(() => aggregateDrops(rows.value, {
     since: toLocalRFC3339(sinceInput.value || null),
 }));
 const maxOcc = computed(() => Math.max(1, ...stats.value.lines.map(l => l.occurrences)));
-const itemName = (c: number) => itemNameMap.value[c] ?? `Item ${c}`;
 
 function pick(itemClass: number) {
     recordsItemFilter.value = itemClass;

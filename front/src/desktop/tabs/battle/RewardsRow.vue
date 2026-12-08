@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import ItemIcon from '../../ui/ItemIcon.vue';
-import { itemNameMap } from '@/store';
+import { itemName } from '@/lib/itemName';
 import { liveRewards, rewardsIn, type FightRewards } from '@/lib/rewardsStore';
 
 const props = defineProps<{
@@ -44,7 +44,6 @@ const personalSum = computed(() => {
     }
     return [...sum].map(([cls, count]) => ({ cls, count }));
 });
-const itemName = (cls: number) => itemNameMap.value[cls] ?? `Item ${cls}`;
 const winnerText = (w: string) => w || (party.value?.Done ? '沒人拿' : '分配中');
 </script>
 
