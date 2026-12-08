@@ -96,7 +96,7 @@ function fromPulses(
     return out;
 }
 
-// Old records only: notices are no longer produced (before v0.6.x).
+// Only in old records (before v0.6.x); no longer produced.
 // The buff is a single non-stacking state: a start turns it on (a repeated
 // start only refreshes — the game re-announces every performance and the
 // server sometimes double-sends), a single end turns it off. Depth counting

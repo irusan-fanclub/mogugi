@@ -15,7 +15,7 @@ vi.mock('@/lib/settingsStorage', () => ({
 }));
 
 import ChatTab from './ChatTab.vue';
-import { liveGameMessages, localDate } from '@/lib/chatStore';
+import { clearGameMessages, liveGameMessages, localDate } from '@/lib/chatStore';
 import { LICENSE_GUARD_KEY, SESSION_KEY } from '../../session';
 
 const NOW = Date.now();
@@ -202,6 +202,21 @@ describe('ChatTab', () => {
         expect(api.getChatDays).toHaveBeenCalledTimes(2);
         expect(document.querySelector(`[data-day="${tomorrow}"]`)).not.toBeNull();
         expect(document.querySelector(`[data-day="${tomorrow}"]`)!.textContent).toContain('今天');
+    });
+
+    it('reloads today when the store is cleared while live, not while replaying', async () => {
+        mountTab();
+        await flushPromises();
+        const n = api.getChatDay.mock.calls.length;
+        clearGameMessages();
+        await flushPromises();
+        expect(api.getChatDay).toHaveBeenCalledTimes(n + 1);
+        source.value = { Mode: 'replay' } as sourceState;
+        await flushPromises();
+        const m = api.getChatDay.mock.calls.length;
+        clearGameMessages();
+        await flushPromises();
+        expect(api.getChatDay).toHaveBeenCalledTimes(m);
     });
 
     it('the clock passing midnight moves today and refreshes the day list', async () => {

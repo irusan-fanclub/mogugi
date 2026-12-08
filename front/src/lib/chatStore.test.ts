@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import type { eventGameMessage } from '@/protocols';
-import { liveGameMessages, pushGameMessage, clearGameMessages, mergeDay, localDate } from './chatStore';
+import { liveGameMessages, pushGameMessage, clearGameMessages, pruneGameMessagesBefore, mergeDay, localDate } from './chatStore';
 
 const AT = Math.floor(new Date(2026, 11, 8, 12, 0, 0).getTime() / 1000);
 function msg(atMs: number, message: string, id = '1'): eventGameMessage {
@@ -18,6 +18,13 @@ describe('chatStore', () => {
         expect(liveGameMessages.value).toHaveLength(1);
         clearGameMessages();
         expect(liveGameMessages.value).toHaveLength(0);
+    });
+
+    it('prunes messages older than the new today', () => {
+        pushGameMessage(msg(AT * 1000, 'old'));
+        pushGameMessage(msg((AT + 86400) * 1000, 'new', '2'));
+        pruneGameMessagesBefore('20261209');
+        expect(liveGameMessages.value.map(e => e.Message)).toEqual(['new']);
     });
 
     it('localDate formats local YYYYMMDD', () => {

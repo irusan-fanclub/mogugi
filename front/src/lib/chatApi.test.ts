@@ -42,6 +42,15 @@ describe('chatApi', () => {
         expect(f.mock.calls[1][0]).toContain('cursor=c2');
     });
 
+    it('searchChat stops paging once isCurrent turns false', async () => {
+        const page = { items: [{ date: 'd', index: 0, event: ev('show') }], next: 'c' };
+        const f = vi.fn().mockResolvedValue(ok(page));
+        vi.stubGlobal('fetch', f);
+        let n = 0;
+        await searchChat({ q: 'k', name: '' }, () => true, 500, () => n++ < 3);
+        expect(f.mock.calls.length).toBeLessThan(3);
+    });
+
     it('searchChat stops when the cursor is empty', async () => {
         const f = vi.fn().mockResolvedValueOnce(ok({ items: [{ date: 'd', index: 0, event: ev('show') }], next: '' }));
         vi.stubGlobal('fetch', f);

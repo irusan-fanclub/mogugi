@@ -267,7 +267,8 @@ const ccSeen = computed(() => settingsOpen.value
     : EMPTY_SKILL_CC_SEEN);
 const partyActors = computed(() => Object.values(actorManager.value.entityMap).filter(a => a.isPC));
 const rewardPlayers = computed(() => partyActors.value.map(a => ({ id: a.id, name: a.name })));
-const bossDown = computed(() => chartTarget.value?.downAt != null);
+// Only a live dungeon run can still be waiting for its chest.
+const bossDown = computed(() => session.inDungeon?.value === true && chartTarget.value?.downAt != null);
 // Boss bar: hits on the selected target, at the same range end as the player list.
 const bossInfo = computed(() => {
     const t = chartTarget.value;

@@ -2,8 +2,8 @@ import { ref, type Ref } from 'vue';
 import { LicenseRequiredError } from '@/lib/configApi';
 import { SocketClient } from '@/lib/socketClient';
 import { dispatchEvents } from '@/lib/eventDispatch';
-import { eventIdChestOpened, eventIdPartyChest } from '@/protocols';
-import type { eventBase, eventChestOpened, eventPartyChest, sourceState } from '@/protocols';
+import { eventIdChestOpened, eventIdGameMessage, eventIdPartyChest } from '@/protocols';
+import type { eventBase, eventChestOpened, eventGameMessage, eventPartyChest, sourceState } from '@/protocols';
 import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import { onChestOpened, onPartyChest, resetRewards } from '@/lib/rewardsStore';
 import {
@@ -72,7 +72,8 @@ export function createBackendSession(opts: {
 
     // full: a complete event stream follows, so entities go too (else their histories double).
     // The user's 清除 keeps them: live sends no re-appear for players still around.
-    const clearData = (full = false) => {
+    // chat: the event source changed or a history replay follows; else live messages stay.
+    const clearData = (full = false, chat = false) => {
         recordLoaded = false;
         inDungeon.value = false;
         appEvent.value.dispatchEvent(new CustomEvent('clear'));
@@ -80,7 +81,7 @@ export function createBackendSession(opts: {
         else actorManager.value.clear();
         dcManager.value.clear();
         clearTimeRange();
-        clearGameMessages();
+        if (chat) clearGameMessages();
         resetRewards();
     };
 
@@ -91,12 +92,17 @@ export function createBackendSession(opts: {
         actorManager.value.onEvent(e);
     };
     const loadText = (text: string) => loadJsonData(text, feedLocal);
+    // Live events buffered during a reload skip dispatchEvents too; chat needs them.
+    const feedBuffered = (e: eventBase) => {
+        feedLocal(e);
+        if (e.EventId === eventIdGameMessage) pushGameMessage(e as eventGameMessage);
+    };
 
     const socket = new SocketClient(opts.url);
     socket.onConnect = isConnected => {
         connected.value = isConnected;
         // History mode: the server replays the whole history on each connect.
-        if (isConnected && opts.history) clearData(true);
+        if (isConnected && opts.history) clearData(true, true);
     };
     socket.onEvent = (events) => dispatchEvents(events, {
         messageBox: (text) => { messageBox.value = (messageBox.value ?? '') + `${text}\n`; },
@@ -131,7 +137,7 @@ export function createBackendSession(opts: {
             source.value = state;
         },
         // A replay start also changes the source key, so this can run twice per switch; that is harmless.
-        clearData: () => { clearData(true); opts.onSourceReset?.(); },
+        clearData: () => { clearData(true, true); opts.onSourceReset?.(); },
         historyEvicted: (at, present) => {
             if (recordLoaded) return;
             actorManager.value.evictBefore(at, present);
@@ -139,8 +145,11 @@ export function createBackendSession(opts: {
             // A selected range reaching into dropped history no longer matches any data.
             if (timeRangeMin.value !== null && timeRangeMin.value < at) clearTimeRange();
         },
-        battleBoundary: (at, present) => { resetRewards(); opts.onBattleBoundary?.(at, present); },
-        zone: (v) => { inDungeon.value = v; },
+        battleBoundary: (at, present) => opts.onBattleBoundary?.(at, present),
+        zone: (v) => {
+            if (v && !inDungeon.value) resetRewards(); // a new run starts empty
+            inDungeon.value = v;
+        },
         battle: (e) => actorManager.value.onEvent(e),
         gameMessage: pushGameMessage,
         chestOpened: onChestOpened,
@@ -162,7 +171,7 @@ export function createBackendSession(opts: {
             alert(`failed to load data ${e}`);
         } finally {
             socket.onEvent = prevHandler;
-            for (const e of buffered) feedLocal(e);
+            for (const e of buffered) feedBuffered(e);
             buffered.length = 0;
         }
     };

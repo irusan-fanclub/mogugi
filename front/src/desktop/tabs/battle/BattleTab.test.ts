@@ -56,7 +56,7 @@ function seed() {
     feed(hit(A, 58101, 1000, 0), hit(A, 58102, 500, 2), hit(B, 58101, 3000, 0), hit(B, 58101, 3000, 3));
 }
 
-const session = { clearData: vi.fn(), source: ref<{ ClientVersion?: string } | null>(null) };
+const session = { clearData: vi.fn(), source: ref<{ ClientVersion?: string } | null>(null), inDungeon: ref(true) };
 let w: VueWrapper | null = null;
 const Host = defineComponent({ setup: () => () => [h(BattleTab), h(DContextMenu)] });
 function mountTab() {
@@ -90,6 +90,20 @@ afterEach(() => {
     w = null;
     document.body.innerHTML = '';
     vi.restoreAllMocks();
+});
+
+describe('BattleTab 本場獎勵', () => {
+    it('shows 等待中 for a downed boss only while in a dungeon', async () => {
+        feed(appear(BOSS, 4856, 'boss'), appear(A, 10002, '甲'), hit(A, 58101, 100, 5, BOSS), { EventId: 21, At: AT + 6, Id: BOSS });
+        session.inDungeon.value = true;
+        mountTab();
+        await flushPromises();
+        expect(document.body.textContent).toContain('隊伍寶箱：等待中');
+        session.inDungeon.value = false;
+        await flushPromises();
+        expect(document.body.textContent).not.toContain('隊伍寶箱：等待中');
+        session.inDungeon.value = true;
+    });
 });
 
 describe('BattleTab 自身 history', () => {

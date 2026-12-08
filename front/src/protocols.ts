@@ -166,8 +166,8 @@ export type eventSkillCast = eventBase & {
     SkillId: number;
 }
 
-/** Only in old records (before v0.6.x); no longer produced. */
-/** Song is the raw remainder of the announcement's first line, not a bare
+/** Only in old records (before v0.6.x); no longer produced.
+ *  Song is the raw remainder of the announcement's first line, not a bare
  *  song name — isolating one needs a BardsSong.xml template table. */
 export type eventBardsong = eventBase & {
     EventId: 16;

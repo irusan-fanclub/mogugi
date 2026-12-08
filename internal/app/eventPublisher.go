@@ -1767,7 +1767,7 @@ func (t *eventPublisher) handlePartyChat(p *packet.GamePacket) {
 	eid := p.Msg[0].Data().(uint64)
 	t.Lock()
 	owner := t.ownerId
-	from := ""
+	var from string
 	if owner != 0 && eid == owner {
 		from = t.ownerName
 	} else if e, ok := t.entityCache[eid]; ok && e.EntityInfo != nil && e.Name != "" {

@@ -17,8 +17,10 @@ export function aggregateDrops(rows: BattleRow[], f: DropFilter): DropStats {
         if (!l) m.set(itemClass, l = { itemClass, source, occurrences: 0, perRun: 0, mine: 0 });
         return l;
     };
-    let runsWithParty = 0, chestsSeen = 0;
+    // Only a run's last fight carries rewards; reward-less rows are old or non-final stages.
+    let runs = 0, runsWithParty = 0, chestsSeen = 0;
     for (const r of kept) {
+        if (r.rewards?.PartyChest || r.rewards?.Chests?.length) runs++;
         const pc = r.rewards?.PartyChest;
         if (pc) {
             runsWithParty++;
@@ -38,7 +40,6 @@ export function aggregateDrops(rows: BattleRow[], f: DropFilter): DropStats {
             }
         }
     }
-    const runs = kept.length;
     const order = (m: Map<number, DropLine>) => [...m.values()]
         .map(l => ({ ...l, perRun: runs ? l.occurrences / runs : 0 }))
         .sort((a, b) => b.occurrences - a.occurrences);

@@ -408,6 +408,9 @@ func TestPackLogsExcludesChat(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer zr.Close()
+	if len(zr.File) == 0 {
+		t.Fatal("zip is empty")
+	}
 	for _, f := range zr.File {
 		if strings.Contains(f.Name, "chat") {
 			t.Fatalf("chat file packed: %s", f.Name)

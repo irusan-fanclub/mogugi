@@ -1144,9 +1144,8 @@ func TestHandleNoticeIgnoresUnrelated(t *testing.T) {
 	}
 }
 
-// handleNotice's existing EventNotice publish must survive: bardsong
-// detection is additive, not a replacement.
-func TestHandleNoticeStillEmitsNotice(t *testing.T) {
+// handleNotice publishes the notice as an EventGameMessage.
+func TestHandleNoticeEmitsGameMessage(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handleNotice(capturedNoticePacket(t, bodyBardsongStart))
 

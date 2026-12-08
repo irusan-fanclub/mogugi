@@ -13,10 +13,10 @@ vi.mock('@/lib/socketClient', () => ({
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
 import { appEvent, actorManager, dcManager, setTimeRange, timeRangeMin } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
-import { liveGameMessages } from '@/lib/chatStore';
+import { chatEpoch, clearGameMessages, liveGameMessages } from '@/lib/chatStore';
 import { liveRewards, resetRewards } from '@/lib/rewardsStore';
 
-beforeEach(() => { sockets.length = 0; });
+beforeEach(() => { sockets.length = 0; clearGameMessages(); });
 
 describe('loadJsonData', () => {
     it('reads a last line without trailing newline', () => {
@@ -193,6 +193,59 @@ describe('createBackendSession', () => {
         expect(hist.map(st => st.At)).toEqual([100, 110]);
         expect(computeCCCoverage(hist, [803], 100, 120).onSec).toBe(10);
         vi.unstubAllGlobals();
+        s.clearData();
+    });
+
+    const gm = (id: string, at = 1) => ({ EventId: 45, At: at, AtMs: at * 1000, Id: id, Opcode: '526C', Type: '*/1', From: 'a', SenderKind: 0, Message: 'm' + id });
+
+    it('the user 清除 and a loaded record keep live chat', async () => {
+        const s = createBackendSession({ url: 'u', history: false });
+        sockets[0].onEvent([gm('1')]);
+        s.clearData();
+        expect(liveGameMessages.value).toHaveLength(1);
+        vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, text: async () => '' })));
+        await s.loadBattleRecord('x.ndjson');
+        expect(liveGameMessages.value).toHaveLength(1);
+        vi.unstubAllGlobals();
+        s.clearData();
+    });
+
+    it('a history reconnect and a source change empty chat and bump the epoch', () => {
+        createBackendSession({ url: 'u', history: true });
+        const before = chatEpoch.value;
+        sockets[0].onEvent([gm('1')]);
+        sockets[0].onConnect(true);
+        expect(liveGameMessages.value).toHaveLength(0);
+        sockets[0].onEvent([gm('2'), { EventId: -2, At: 2, Id: '0', Reason: 'live' }]);
+        expect(liveGameMessages.value).toHaveLength(0);
+        expect(chatEpoch.value).toBe(before + 2);
+    });
+
+    it('reloadFromServer routes buffered live chat and keeps it', async () => {
+        const s = createBackendSession({ url: 'u', history: false });
+        sockets[0].onEvent([gm('1')]);
+        vi.stubGlobal('fetch', vi.fn(async () => {
+            sockets[0].onEvent([gm('2')]);
+            return { ok: true, status: 200, text: async () => '' };
+        }));
+        await s.reloadFromServer();
+        expect(liveGameMessages.value.map(e => e.Id)).toEqual(['1', '2']);
+        vi.unstubAllGlobals();
+        s.clearData();
+    });
+
+    it('rewards survive a battle boundary and reset when a new dungeon run starts', () => {
+        resetRewards();
+        const s = createBackendSession({ url: 'u', history: false });
+        sockets[0].onEvent([{ EventId: -7, At: 0, Id: '0', InDungeon: true }]);
+        sockets[0].onEvent([{ EventId: 43, Id: '1', At: 2, Items: [{ ItemClass: 6, Count: 1 }] }]);
+        sockets[0].onEvent([{ EventId: -3, At: 3, Id: '0' }]);
+        expect(liveRewards.value.chests).toHaveLength(1);
+        sockets[0].onEvent([{ EventId: -7, At: 4, Id: '0', InDungeon: false }]);
+        expect(liveRewards.value.chests).toHaveLength(1);
+        sockets[0].onEvent([{ EventId: -7, At: 5, Id: '0', InDungeon: true }]);
+        expect(liveRewards.value.chests).toHaveLength(0);
+        expect(s.inDungeon.value).toBe(true);
         s.clearData();
     });
 

@@ -30,7 +30,7 @@ const ROWS: BattleRow[] = [
 describe('aggregateDrops', () => {
     it('counts runs, party runs and chests', () => {
         const s = aggregateDrops(ROWS, { source: 'all' });
-        expect([s.runs, s.runsWithParty, s.chestsSeen]).toEqual([3, 2, 3]);
+        expect([s.runs, s.runsWithParty, s.chestsSeen]).toEqual([2, 2, 3]);
     });
 
     it('aggregates lines, party first then occurrences desc', () => {
@@ -41,10 +41,10 @@ describe('aggregateDrops', () => {
         const p1 = s.lines[0];
         expect(p1.occurrences).toBe(3);
         expect(p1.mine).toBe(2);
-        expect(p1.perRun).toBeCloseTo(1);
+        expect(p1.perRun).toBeCloseTo(1.5);
         const c10 = s.lines[2];
         expect([c10.occurrences, c10.mine]).toEqual([3, 2]);
-        expect(c10.perRun).toBeCloseTo(1);
+        expect(c10.perRun).toBeCloseTo(1.5);
         expect(s.lines[3].occurrences).toBe(1);
     });
 
@@ -65,9 +65,20 @@ describe('aggregateDrops', () => {
             rewards: { PartyChest: { Members: [], Items: null as never }, Chests: [{ Owner: '1', OwnerName: '我', Items: null as never }] },
         });
         const all = [...ROWS, odd];
-        expect(aggregateDrops(all, { source: 'all', dungeon: 'NTD' }).runs).toBe(3);
+        expect(aggregateDrops(all, { source: 'all', dungeon: 'NTD' }).runs).toBe(2);
         expect(aggregateDrops(all, { source: 'all', boss: 'Z' }).runs).toBe(1);
         expect(aggregateDrops(all, { source: 'all', boss: 'Z' }).lines).toEqual([]);
+    });
+
+    it('counts a multi-stage record once and skips reward-less rows', () => {
+        const stage1 = row('s1', { bossName: 'S1' });
+        const stage2 = row('s2', {
+            bossName: 'S2',
+            rewards: { PartyChest: { Members: ['1'], Items: [{ ItemClass: 1, Count: 1, Winner: '我' }] }, Chests: [] },
+        });
+        const s = aggregateDrops([stage1, stage2, row('legacy', {})], { source: 'all' });
+        expect(s.runs).toBe(1);
+        expect(s.lines[0].perRun).toBe(1);
     });
 
     it('perRun is 0 with no runs', () => {

@@ -176,6 +176,7 @@ type EventStatUpdate struct {
 	Data []byte
 }
 
+// Only found in old records; no longer produced.
 type EventChat struct {
 	EventBase
 	Channel uint8
@@ -183,6 +184,7 @@ type EventChat struct {
 	Message string
 }
 
+// Only found in old records; no longer produced.
 // EventNotice carries a 0x526D notice. Category separates a message about
 // the local character (4) from server-wide (2) and world-event (3) broadcasts;
 // it is on the event because consumers cannot recover it from Message.

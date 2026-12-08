@@ -32,15 +32,18 @@ export async function searchChat(
     p: { q: string; name: string; from?: string; to?: string },
     visible: (e: eventGameMessage) => boolean,
     max = 500,
+    isCurrent?: () => boolean,
 ): Promise<ChatHit[]> {
     const hits: ChatHit[] = [];
     let cursor = '';
     do {
+        if (isCurrent && !isCurrent()) return hits;
         const qs = new URLSearchParams({ q: p.q, name: p.name, limit: '500' });
         if (p.from) qs.set('from', p.from);
         if (p.to) qs.set('to', p.to);
         if (cursor) qs.set('cursor', cursor);
         const page = await getJson<{ items: ChatHit[]; next: string }>(`/api/chat/search?${qs}`);
+        if (isCurrent && !isCurrent()) return hits;
         for (const h of page.items ?? []) {
             if (!visible(h.event)) continue;
             hits.push(h);

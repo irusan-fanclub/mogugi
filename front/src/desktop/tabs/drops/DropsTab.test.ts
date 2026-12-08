@@ -43,7 +43,7 @@ afterEach(() => {
 describe('DropsTab', () => {
     it('renders the stat tiles', async () => {
         await flushPromises();
-        expect(document.querySelector('[data-stat="runs"]')!.textContent).toContain('2');
+        expect(document.querySelector('[data-stat="runs"]')!.textContent).toContain('1'); // 'b' has no rewards
         expect(document.querySelector('[data-stat="party"]')!.textContent).toContain('1');
         expect(document.querySelector('[data-stat="chests"]')!.textContent).toContain('1');
         expect(document.querySelectorAll('[data-drop-line]').length).toBe(2);

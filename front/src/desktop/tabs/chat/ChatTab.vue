@@ -4,7 +4,7 @@ import type { eventGameMessage } from '@/protocols';
 import { getChatDay, getChatDays, searchChat, type ChatHit } from '@/lib/chatApi';
 import { buildRows, rowVisible, type ChatRow } from '@/lib/chatDisplay';
 import { classify, isKindVisible, kindById, type ChatGroup, type KindVisibility } from '@/lib/chatKinds';
-import { liveGameMessages, localDate, mergeDay } from '@/lib/chatStore';
+import { chatEpoch, liveGameMessages, localDate, mergeDay, pruneGameMessagesBefore } from '@/lib/chatStore';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { useLicenseGuard, useSession } from '../../session';
 import DButton from '../../ui/DButton.vue';
@@ -129,6 +129,8 @@ async function runSearch() {
         const res = await searchChat(
             { q: q.value.trim(), name: who.value, ...(scope.value === 'range' ? { from, to } : {}) },
             e => kindPass({ e, kind: classify(e), alsoKinds: [], index: 0 }),
+            undefined,
+            () => my === searchSeq,
         );
         if (my === searchSeq) hits.value = res;
     } catch (e) {
@@ -205,6 +207,7 @@ async function setToday(next: string) {
     if (next <= today.value) return;
     const wasOnToday = curDate.value === today.value;
     today.value = next;
+    if (!replaying.value) pruneGameMessagesBefore(next);
     if (wasOnToday) { curDate.value = next; fileEvents.value = []; }
     await Promise.all([loadDays(), wasOnToday ? loadDay(next) : Promise.resolve()]);
 }
@@ -213,6 +216,12 @@ onBeforeUnmount(() => clearInterval(dayTimer));
 watch(() => liveGameMessages.value.length, n => {
     const last = liveGameMessages.value[n - 1];
     if (last && !replaying.value) void setToday(localDate(last.At));
+});
+
+// The store was cleared (source change or reconnect): messages flushed since the
+// last load now live only in today's file.
+watch(chatEpoch, () => {
+    if (!replaying.value && curDate.value === today.value) void loadDay(today.value);
 });
 
 watch(replaying, async r => {

@@ -1,12 +1,19 @@
 // chatStore.ts — live game messages of the current source, merged with a day file on demand.
-import { ref } from 'vue';
+import { ref, shallowRef } from 'vue';
 import type { eventGameMessage } from '@/protocols';
 
 /** Since page load, or since the current replay started. */
-export const liveGameMessages = ref<eventGameMessage[]>([]);
+export const liveGameMessages = shallowRef<eventGameMessage[]>([]);
+/** Bumps on every clear, so views can reload what the store dropped. */
+export const chatEpoch = ref(0);
 
-export function pushGameMessage(e: eventGameMessage): void { liveGameMessages.value.push(e); }
-export function clearGameMessages(): void { liveGameMessages.value = []; }
+export function pushGameMessage(e: eventGameMessage): void { liveGameMessages.value = [...liveGameMessages.value, e]; }
+export function clearGameMessages(): void { liveGameMessages.value = []; chatEpoch.value++; }
+/** Drops live messages older than local day `date` (day rollover). */
+export function pruneGameMessagesBefore(date: string): void {
+    const kept = liveGameMessages.value.filter(e => localDate(e.At) >= date);
+    if (kept.length !== liveGameMessages.value.length) liveGameMessages.value = kept;
+}
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
