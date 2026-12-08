@@ -302,6 +302,11 @@ func (u *Updater) fetchPlan(ctx context.Context) (update.Plan, error) {
 	return update.Decide(feed, u.version, local, lerr), nil
 }
 
+// devDirsSet reports a dev setup (relocated data or gamedata dir): check only, never apply.
+func devDirsSet() bool {
+	return strings.TrimSpace(os.Getenv("MOGUGI_DATA_DIR")) != "" || strings.TrimSpace(os.Getenv("MOGUGI_GAMEDATA_DIR")) != ""
+}
+
 // begin moves to downloading; ok is false when there is nothing to start.
 func (u *Updater) begin() bool {
 	if u == nil || !u.enabled {
@@ -310,6 +315,10 @@ func (u *Updater) begin() bool {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	if u.busy() || u.plan.Empty() {
+		return false
+	}
+	if devDirsSet() {
+		u.state, u.errMsg = UpdateError, "開發模式不套用更新"
 		return false
 	}
 	u.state, u.errMsg, u.progress = UpdateDownloading, "", UpdateProgress{}

@@ -588,3 +588,28 @@ func TestUpdaterTruncatedDataFileIsOffered(t *testing.T) {
 		t.Fatalf("intact file offered: %+v", st)
 	}
 }
+
+func TestUpdaterDevDirsCheckButNeverApply(t *testing.T) {
+	for _, env := range []string{"MOGUGI_DATA_DIR", "MOGUGI_GAMEDATA_DIR"} {
+		t.Run(env, func(t *testing.T) {
+			body := []byte("exe-bytes")
+			fx := newUpdFixture(t, body, body, nil)
+			t.Setenv(env, t.TempDir())
+			called := false
+			old := ApplyHook
+			ApplyHook = func(update.Plan, string) error { called = true; return nil }
+			defer func() { ApplyHook = old }()
+			u := fx.updater()
+			if st := u.Check(context.Background()); st.State != UpdateAvailable {
+				t.Fatalf("check: %+v", st)
+			}
+			st := u.Start(context.Background())
+			if st.State != UpdateError || st.Error != "開發模式不套用更新" || called {
+				t.Fatalf("apply: %+v called=%v", st, called)
+			}
+			if _, err := os.Stat(filepath.Join(fx.exeDir, UpdateWorkDirName)); err == nil {
+				t.Fatal("staging dir created")
+			}
+		})
+	}
+}
