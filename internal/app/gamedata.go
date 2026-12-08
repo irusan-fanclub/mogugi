@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"sync"
@@ -78,6 +79,19 @@ func (g *gameData) logMissing(file string, err error) {
 	logger.Printf("gamedata: %s unavailable: %v", filepath.Join(g.dir, file), err)
 }
 
+// logQueryError logs the first icons.sqlite query failure only, so a corrupt
+// file does not flood the log on every request.
+func (g *gameData) logQueryError(kind string, id int64, err error) {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	const key = gameDataIconsFile + ":query"
+	if g.logged[key] {
+		return
+	}
+	g.logged[key] = true
+	logger.Printf("gamedata: icon %s/%d: %v (further query errors suppressed)", kind, id, err)
+}
+
 func (g *gameData) serveDb(w http.ResponseWriter, r *http.Request) {
 	f, err := os.Open(filepath.Join(g.dir, gameDataDbFile))
 	if err != nil {
@@ -114,7 +128,9 @@ func (g *gameData) openIcons() (*sql.DB, time.Time, error) {
 	if err != nil {
 		return nil, time.Time{}, err
 	}
-	// immutable: the file is never written while mogugi runs (it ships with the exe).
+	// immutable: never written while mogugi runs. The handle stays open for the process
+	// lifetime, so on Windows icons.sqlite can't be replaced while the app runs;
+	// an updater must swap it before launch.
 	u := url.URL{Scheme: "file", Path: "/" + strings.TrimPrefix(filepath.ToSlash(abs), "/"), RawQuery: "mode=ro&immutable=1"}
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
@@ -138,12 +154,19 @@ func (g *gameData) close() {
 	}
 }
 
+// iconNameRe is canonical decimal ids only: no sign, no leading zero.
+var iconNameRe = regexp.MustCompile(`^[1-9][0-9]*\.png$`)
+
 func (g *gameData) iconHandler(kind string) http.Handler {
 	prefix := "/icons/" + kind + "/"
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		name := strings.TrimPrefix(r.URL.Path, prefix)
+		if !iconNameRe.MatchString(name) {
+			http.NotFound(w, r)
+			return
+		}
 		id, err := strconv.ParseInt(strings.TrimSuffix(name, ".png"), 10, 64)
-		if err != nil || !strings.HasSuffix(name, ".png") {
+		if err != nil {
 			http.NotFound(w, r)
 			return
 		}
@@ -159,7 +182,7 @@ func (g *gameData) iconHandler(kind string) http.Handler {
 			kind, id).Scan(&png)
 		if err != nil {
 			if !errors.Is(err, sql.ErrNoRows) {
-				logger.Printf("gamedata: icon %s/%d: %v", kind, id, err)
+				g.logQueryError(kind, id, err)
 			}
 			http.NotFound(w, r)
 			return

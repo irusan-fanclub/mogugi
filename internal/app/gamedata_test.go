@@ -89,7 +89,8 @@ func TestGameDataIcons(t *testing.T) {
 			t.Fatalf("%s: headers %v", p, rec.Header())
 		}
 	}
-	for _, p := range []string{"/icons/skill/2.png", "/icons/item/1.png", "/icons/skill/abc.png", "/icons/skill/1.jpg"} {
+	for _, p := range []string{"/icons/skill/2.png", "/icons/item/1.png", "/icons/skill/abc.png", "/icons/skill/1.jpg",
+		"/icons/skill/+1.png", "/icons/skill/-1.png", "/icons/skill/01.png", "/icons/skill/1.0.png", "/icons/skill/.png"} {
 		if rec := get(mux, p); rec.Code != http.StatusNotFound {
 			t.Fatalf("%s: want 404, got %d", p, rec.Code)
 		}
@@ -147,5 +148,34 @@ func TestNewMuxServesGameDataFromEnvDir(t *testing.T) {
 	}
 	if rec := get(mux, "/db/mabi_tw.sqlite"); rec.Code != http.StatusOK {
 		t.Fatalf("NewMux db: %d", rec.Code)
+	}
+}
+
+func TestGameDataIconQueryErrorLoggedOnce(t *testing.T) {
+	dir := t.TempDir()
+	// A valid sqlite file without the map table: it opens, every query fails.
+	db, err := sql.Open("sqlite", filepath.Join(dir, gameDataIconsFile))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec(`CREATE TABLE icon (icon_id INTEGER PRIMARY KEY)`); err != nil {
+		t.Fatal(err)
+	}
+	db.Close()
+	gd := newGameData(dir)
+	t.Cleanup(gd.close)
+	mux := http.NewServeMux()
+	gd.register(mux)
+	key := gameDataIconsFile + ":query"
+	for i := 0; i < 3; i++ {
+		if rec := get(mux, "/icons/skill/1.png"); rec.Code != http.StatusNotFound {
+			t.Fatalf("request %d: want 404, got %d", i, rec.Code)
+		}
+		gd.mu.Lock()
+		logged := gd.logged[key]
+		gd.mu.Unlock()
+		if !logged {
+			t.Fatalf("request %d: query error not recorded in the once-guard", i)
+		}
 	}
 }
