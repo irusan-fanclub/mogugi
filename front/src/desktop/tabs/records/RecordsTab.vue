@@ -9,6 +9,8 @@ import {
     BATTLE_COL_LABELS, PAGE_SIZE_CHOICES, createArmedConfirm, paginate, parsePageSize, pipeline,
 } from '@/lib/battleRecordsView';
 import { LicenseRequiredError } from '@/lib/configApi';
+import { recordsItemFilter, rowHasItem } from '@/lib/recordsItemFilter';
+import { itemNameMap } from '@/store';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { useApiFetch } from '../../apiFetch';
 import { useLicenseGuard, useSession, useTabSwitch } from '../../session';
@@ -96,7 +98,9 @@ const rows = computed(() => pipeline(battles.value, {
     to: toInput.value || null,
     clientFrom: clientFromFilter.value || null,
     clientTo: clientToFilter.value || null,
-}, sort.value));
+}, sort.value).filter(r => recordsItemFilter.value === null || rowHasItem(r, recordsItemFilter.value)));
+const itemChipName = computed(() => recordsItemFilter.value === null ? ''
+    : itemNameMap.value[recordsItemFilter.value] ?? `Item ${recordsItemFilter.value}`);
 // Same basis as the size: files that still have a visible row.
 const fileCount = computed(() => new Set(rows.value.map(r => r.file)).size);
 const sizeText = computed(() => humanReadableBytes(totalSizeBytes(rows.value)));
@@ -279,6 +283,11 @@ defineExpose({ reload });
       </div>
     </div>
 
+    <div v-if="recordsItemFilter !== null" class="chips">
+      <span class="chip" data-item-chip role="button" tabindex="0" @click="recordsItemFilter = null" @keydown.enter="recordsItemFilter = null">
+        只看開到 {{ itemChipName }} 的場次 ✕
+      </span>
+    </div>
     <div v-if="error" class="sheet" data-error>{{ error }}</div>
     <div v-else-if="loading && !battles.length" class="sheet"><DSpinner :size="16" /></div>
     <div v-else-if="!loading && battles.length === 0" class="sheet" data-empty>
@@ -334,6 +343,11 @@ defineExpose({ reload });
 
 <style scoped>
 .records { padding: var(--space-3); }
+.chips { margin-bottom: var(--space-3); }
+.chip {
+  display: inline-block; padding: 2px 10px; border-radius: 12px; cursor: pointer; font-size: var(--fs-sm);
+  background: var(--c-surface-2); border: 1px solid var(--c-line);
+}
 .toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .toolbar > .w-code { width: 170px; }
 .toolbar > .w-boss { width: 160px; }

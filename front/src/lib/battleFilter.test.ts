@@ -454,3 +454,23 @@ describe('shortStartedAt', () => {
         expect(shortStartedAt('', 2026)).toBe('');
     });
 });
+
+describe('rowHasItem / rewards flatten', () => {
+    const rec = (rewards?: unknown) => ({
+        file: 'f', code: 'c', tier: '', player: 'p', startedAtLocal: '', sizeBytes: 1,
+        fights: [{ stage: 's', bossRace: 1, bossName: 'b', fightStartAt: 1, fightEndAt: 2, durationSec: 1, partySize: 1, players: [], rewards }],
+    }) as unknown as import('./battleFilter').BattleRecord;
+    it('carries rewards onto the row and matches party and personal items', async () => {
+        const { rowHasItem } = await import('./recordsItemFilter');
+        const { flattenBattles } = await import('./battleFilter');
+        const r = flattenBattles([rec({
+            PartyChest: { Members: [], Items: [{ ItemClass: 5, Count: 1, Winner: '' }] },
+            Chests: [{ Owner: '1', OwnerName: 'a', Items: [{ ItemClass: 6, Count: 1 }] }],
+        })])[0];
+        expect(r.rewards?.PartyChest?.Items).toHaveLength(1);
+        expect(rowHasItem(r, 5)).toBe(true);
+        expect(rowHasItem(r, 6)).toBe(true);
+        expect(rowHasItem(r, 7)).toBe(false);
+        expect(rowHasItem(flattenBattles([rec()])[0], 5)).toBe(false);
+    });
+});
