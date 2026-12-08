@@ -85,7 +85,7 @@ func TestGameDataIcons(t *testing.T) {
 		if rec.Code != http.StatusOK || !bytes.Equal(rec.Body.Bytes(), testPNG) {
 			t.Fatalf("%s: %d %q", p, rec.Code, rec.Body.Bytes())
 		}
-		if rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") == "" {
+		if rec.Header().Get("Content-Type") != "image/png" || rec.Header().Get("Cache-Control") != "no-cache" {
 			t.Fatalf("%s: headers %v", p, rec.Header())
 		}
 	}

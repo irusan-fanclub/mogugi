@@ -221,7 +221,7 @@ func (g *gameData) iconHandler(kind string) http.Handler {
 			http.NotFound(w, r)
 			return
 		}
-		w.Header().Set("Cache-Control", "max-age=86400")
+		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("Content-Type", "image/png")
 		http.ServeContent(w, r, name, modTime, bytes.NewReader(png))
 	})
