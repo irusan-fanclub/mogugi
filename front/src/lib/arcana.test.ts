@@ -132,4 +132,21 @@ describe('createArcanaTracker', () => {
         t.observe([pc('a', hits)]);
         expect(t.of('a')).toBe(2);
     });
+    it('infers the arcana from a puppet cast, under its owner', () => {
+        const t = createArcanaTracker(map);
+        t.observe([
+            { id: 'pup', isPC: false, raceId: 990211, ownerId: 'a', applyDamages: [], skillUses: [{ At: 5, SkillId: 59165 }] },
+        ]);
+        expect(t.of('a')).toBe(9);
+        expect(t.of('pup')).toBeNull();
+    });
+    it('reads a puppet cast again once its owner is known', () => {
+        const t = createArcanaTracker(map);
+        const uses = [{ At: 5, SkillId: 59165 }];
+        const pup = (ownerId: string) => ({ id: 'pup', isPC: false, raceId: 990211, ownerId, applyDamages: [], skillUses: uses });
+        t.observe([pup('')]);
+        expect(t.of('a')).toBeNull();
+        t.observe([pup('a')]);
+        expect(t.of('a')).toBe(9);
+    });
 });

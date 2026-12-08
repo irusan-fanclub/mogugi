@@ -204,3 +204,50 @@ describe('cooldown tracker (信念值強化 reset)', () => {
         expect(rem(w, 115, 'p', 59143)).toBe(0);
     });
 });
+
+describe('cooldown tracker (puppet attribution)', () => {
+    const LAVISH: CooldownSkill = { skillId: 59163, cooldownSec: 60, ccId: 0 };
+    const summon = (w: ReturnType<typeof world>, id: string, ownerId: string) =>
+        w.mgr.onEvent({ EventId: 1, At: 1, Id: id, Name: id, RaceId: 990211, ...base, OwnerId: ownerId } as unknown as eventBase);
+
+    it('counts a puppet cast on the owner', () => {
+        const w = world([BY_CAST]);
+        summon(w, 'pup', 'p');
+        w.use('pup', 100);
+        expect(w.rows(110)).toEqual([one('p', 20018, 20, 30)]);
+    });
+    it('resolves an owner that arrives after the cast', () => {
+        const w = world([BY_CAST]);
+        summon(w, 'pup', '');
+        w.use('pup', 100);
+        expect(w.rows(110)).toEqual([]);
+        summon(w, 'pup', 'p');
+        expect(w.rows(110)).toEqual([one('p', 20018, 20, 30)]);
+    });
+    it('counts a puppet CC on the owner', () => {
+        const w = world();
+        summon(w, 'pup', 'p');
+        w.cast('b1', 100, 160, 'pup');
+        expect(w.rows(150)).toEqual([one('p', 59005, 130, 180)]);
+    });
+    it('counts a puppet CC whose owner arrives later', () => {
+        const w = world();
+        summon(w, 'pup', '');
+        w.cast('b1', 100, 160, 'pup');
+        expect(w.rows(150)).toEqual([]);
+        summon(w, 'pup', 'p');
+        expect(w.rows(150)).toEqual([one('p', 59005, 130, 180)]);
+    });
+    it('does not count a pet or an unowned non-PC cast', () => {
+        const w = world([BY_CAST]);
+        w.mgr.onEvent({ EventId: 1, At: 1, Id: 'pet', Name: 'pet', RaceId: 7600, ...base, OwnerId: 'p' } as unknown as eventBase);
+        w.use('pet', 100);
+        expect(w.rows(110)).toEqual([]);
+    });
+    it('tracks 華麗終曲 (59163) from the puppets casting its follow-up 59169', () => {
+        const w = world([LAVISH]);
+        summon(w, 'pup1', 'p'); summon(w, 'pup2', 'p');
+        w.use('pup1', 100, 59169); w.use('pup2', 100, 59169);
+        expect(w.rows(130)).toEqual([one('p', 59163, 30, 60)]);
+    });
+});

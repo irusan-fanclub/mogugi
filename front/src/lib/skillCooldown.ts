@@ -1,6 +1,7 @@
-import type { EntityActor } from '@/eventActor';
+import { ActorManager, type EntityActor } from '@/eventActor';
 import type { CooldownSkill } from './overlaySettings';
 import { NO_TUAIRIM_RESET } from './skillTags.gen';
+import { attributionId, isOrphanSummon } from './attribution';
 
 // 信念值強化: starting it makes the player's tracked cooldowns ready.
 export const COOLDOWN_RESET_CC = 428;
@@ -16,6 +17,11 @@ export const UNTRACKED_KEEP_SEC = 1800;
 export const SKILL_TRIGGER_CC: Readonly<Record<number, number>> = { 59005: 803, 59045: 931 };
 const withTrigger = (s: CooldownSkill): CooldownSkill =>
     s.ccId > 0 || !SKILL_TRIGGER_CC[s.skillId] ? s : { ...s, ccId: SKILL_TRIGGER_CC[s.skillId] };
+
+// A puppet's follow-up cast stands for the puppeteer's skill, which sends no skill-use
+// event (prepare-start only): 壯麗終曲 (華麗終曲) 59163 → puppet cast 59169.
+export const PUPPET_CAST_OF: Readonly<Record<number, number>> = { 59169: 59163 };
+const MAX_PENDING_CC = 500;
 
 export interface CooldownIconVM { skillId: number; remaining: number; total: number }
 export interface CooldownRowVM { id: string; name: string; isSelf?: boolean; skills: CooldownIconVM[] }
@@ -35,6 +41,7 @@ export function createCooldownTracker() {
     // pcId → latest 428 start; a use at or before it is ready
     const reset = new Map<string, number>();
     const names = new Map<string, string>();
+    let pending: { CCId: number; At: number; AttackerId: string }[] = [];
     // Per event list: how far it was read, and its first entry (eviction drops the front).
     const read = new WeakMap<object, { n: number; first: unknown }>();
     function unread<T>(list: T[]): T[] {
@@ -63,12 +70,28 @@ export function createCooldownTracker() {
                 for (const c of unread(a.casts)) {
                     if (c.CCId === COOLDOWN_RESET_CC) reset.set(a.id, Math.max(reset.get(a.id) ?? 0, c.At));
                 }
-            } else {
-                for (const c of unread(a.casts)) {
-                    if (actors[c.AttackerId]?.isPC) count(ccUses, c.CCId, c.AttackerId, c.At, ccCd.get(c.CCId));
+            } else if (ActorManager.isSummonRace(a.raceId)) {
+                // Left unread until the owner is a known PC, so a late owner still gets the casts.
+                const owner = attributionId(a);
+                if (owner === a.id || !actors[owner]?.isPC) continue;
+                for (const u of unread(a.skillUses)) {
+                    const id = PUPPET_CAST_OF[u.SkillId] ?? u.SkillId;
+                    count(uses, id, owner, u.At, castCd.get(id));
                 }
+            } else {
+                for (const c of unread(a.casts)) pending.push(c);
             }
         }
+        // A CC from a summon without an owner yet waits here; a late owner releases it.
+        const waiting: typeof pending = [];
+        for (const c of pending) {
+            const who = actors[c.AttackerId];
+            if (!who) continue;
+            if (isOrphanSummon(who)) { waiting.push(c); continue; }
+            const pc = attributionId(who);
+            if (actors[pc]?.isPC) count(ccUses, c.CCId, pc, c.At, ccCd.get(c.CCId));
+        }
+        pending = waiting.slice(-MAX_PENDING_CC);
     }
 
     // Drops uses long past ready; an untracked skill's cooldown is unknown.
@@ -108,7 +131,7 @@ export function createCooldownTracker() {
      * Forgets every use, for a new event source. Read marks stay: actor cast lists outlive
      * ActorManager.clear(), and the old source's entries must not be counted again.
      */
-    function clear() { uses.clear(); ccUses.clear(); reset.clear(); names.clear(); }
+    function clear() { uses.clear(); ccUses.clear(); reset.clear(); names.clear(); pending = []; }
     /** Marks every list read without counting: data that must not reach the rows (a replay). */
     function skip(actors: Record<string, EntityActor>) {
         for (const a of Object.values(actors)) { unread(a.skillUses); unread(a.casts); }
