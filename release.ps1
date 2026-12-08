@@ -43,8 +43,9 @@ if ([string]::IsNullOrWhiteSpace($Version)) {
     Write-Host "Using version from $constsPath -> $Version" -ForegroundColor Gray
 }
 
-if ($Version -notmatch '^\d+\.\d+\.\d+(-[\w.]+)?$') {
-    Write-Host "Invalid version '$Version' (expected semver like 0.2.0)" -ForegroundColor Red
+# Plain MAJOR.MINOR.PATCH only: lib/update parseVersion rejects prerelease suffixes at signing time.
+if ($Version -notmatch '^\d+\.\d+\.\d+$') {
+    Write-Host "Invalid version '$Version' (expected MAJOR.MINOR.PATCH like 0.2.0; a suffix such as -rc.1 cannot be signed into the update feed)" -ForegroundColor Red
     exit 1
 }
 
