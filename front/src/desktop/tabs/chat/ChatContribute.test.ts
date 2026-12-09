@@ -11,7 +11,8 @@ import ChatContribute from './ChatContribute.vue';
 
 let w: VueWrapper | null = null;
 const sw = () => w!.find('[data-contribute-switch]');
-const off = { enabled: false, lastCount: 0, lastAtMs: 0 };
+const off = { enabled: false, lastCount: 0, lastAtMs: 0, state: 'off' };
+const dot = () => w!.find('[data-contribute-state]');
 
 afterEach(() => {
     w?.unmount(); w = null;
@@ -31,7 +32,7 @@ describe('ChatContribute', () => {
 
     it('turning on saves through the API and shows no upload message', async () => {
         api.getDrops.mockResolvedValue(off);
-        api.putDrops.mockResolvedValue({ enabled: true, lastCount: 12, lastAtMs: 1 });
+        api.putDrops.mockResolvedValue({ enabled: true, lastCount: 12, lastAtMs: 1, state: 'on' });
         w = mount(ChatContribute);
         await flushPromises();
         await sw().trigger('click');
@@ -49,6 +50,37 @@ describe('ChatContribute', () => {
         await sw().trigger('click');
         await flushPromises();
         expect(sw().attributes('aria-checked')).toBe('false');
+    });
+
+    it('no state dot while off', async () => {
+        api.getDrops.mockResolvedValue(off);
+        w = mount(ChatContribute);
+        await flushPromises();
+        expect(dot().exists()).toBe(false);
+    });
+
+    it('an enabled switch that cannot upload shows a grey dot', async () => {
+        api.getDrops.mockResolvedValue({ ...off, enabled: true, state: 'replay' });
+        w = mount(ChatContribute);
+        await flushPromises();
+        expect(dot().attributes('data-contribute-state')).toBe('replay');
+        expect(dot().classes()).not.toContain('on');
+    });
+
+    it('polls so the dot follows the uploader', async () => {
+        vi.useFakeTimers();
+        try {
+            api.getDrops.mockResolvedValueOnce({ ...off, enabled: true, state: 'noServer' })
+                .mockResolvedValue({ ...off, enabled: true, state: 'on' });
+            w = mount(ChatContribute);
+            await flushPromises();
+            expect(dot().classes()).not.toContain('on');
+            await vi.advanceTimersByTimeAsync(5000);
+            await flushPromises();
+            expect(dot().classes()).toContain('on');
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('the link button opens the drops page', async () => {
