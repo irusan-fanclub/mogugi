@@ -109,7 +109,7 @@ type dynRegion struct {
 
 type eventClient struct {
 	ctx context.Context
-	ch  chan<- []event.IEvent
+	ch  chan []event.IEvent
 	// skipReadOnly clients (the packet-log writer) get nothing while a
 	// replay is read-only, decided at flush time.
 	skipReadOnly bool
@@ -394,6 +394,9 @@ drainLoop:
 		t.flushNow()
 	}
 	t.Lock()
+	if resetHist {
+		t.purgeClientQueuesLocked()
+	}
 	t.ownerItems = nil
 	t.lastOwnerPanel = nil
 	t.lastOwnerStatsAt = 0
@@ -546,6 +549,48 @@ func (t *eventPublisher) dropBacklogged() {
 		if !c.skipReadOnly && len(c.ch)*2 >= cap(c.ch) {
 			delete(t.clientMap, k)
 			logger.Println("replay: client stuck backlogged, force close socket", k)
+		}
+	}
+}
+
+// keptOnPurge are the system events a source switch must still deliver.
+func keptOnPurge(e event.IEvent) bool {
+	switch e.GetEventId() {
+	case event.EventIdMessageBox, event.EventIdConfigChanged, event.EventIdSourceChanged, event.EventIdSessionReset:
+		return true
+	}
+	return false
+}
+
+// purgeClientQueuesLocked drops what UI clients have not read yet from the old
+// source, so stopping a replay does not wait for the UI to chew through its
+// backlog. Writer clients (skipReadOnly) keep everything. Caller holds t.Lock.
+func (t *eventPublisher) purgeClientQueuesLocked() {
+	for _, c := range t.clientMap {
+		if c.skipReadOnly {
+			continue
+		}
+		var kept []event.IEvent
+		dropped := 0
+	drain:
+		for {
+			select {
+			case b := <-c.ch:
+				dropped++
+				for _, e := range b {
+					if keptOnPurge(e) {
+						kept = append(kept, e)
+					}
+				}
+			default:
+				break drain
+			}
+		}
+		if len(kept) > 0 {
+			c.ch <- kept // room: at least one batch was just taken out
+		}
+		if dropped > 0 {
+			logger.Printf("source switch: dropped %d unread batch(es) for a client", dropped)
 		}
 	}
 }
@@ -2678,17 +2723,17 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 // addClient registers a new WebSocket client and sends it a snapshot of
 // the current entity cache so the UI can render without waiting for new
 // packets. Safe to call from its own goroutine.
-func (t *eventPublisher) addClient(ctx context.Context, ch chan<- []event.IEvent) uint32 {
+func (t *eventPublisher) addClient(ctx context.Context, ch chan []event.IEvent) uint32 {
 	return t.addClientOpt(ctx, ch, false)
 }
 
 // addClientOpt is addClient; skipReadOnly drops batches while read-only.
-func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool) uint32 {
+func (t *eventPublisher) addClientOpt(ctx context.Context, ch chan []event.IEvent, skipReadOnly bool) uint32 {
 	return t.addClientFiltered(ctx, ch, skipReadOnly, nil)
 }
 
 // addClientFiltered is addClientOpt that also drops events filter rejects.
-func (t *eventPublisher) addClientFiltered(ctx context.Context, ch chan<- []event.IEvent, skipReadOnly bool, filter func(event.IEvent) bool) uint32 {
+func (t *eventPublisher) addClientFiltered(ctx context.Context, ch chan []event.IEvent, skipReadOnly bool, filter func(event.IEvent) bool) uint32 {
 	t.Lock()
 	t.currentClientId++
 	clientId := t.currentClientId
@@ -2717,7 +2762,7 @@ func (t *eventPublisher) addClientFiltered(ctx context.Context, ch chan<- []even
 // (plus entity state when history was truncated) and the event history, all
 // under one lock so no live batch can slip between snapshot and registration.
 // ch must have room for the whole backlog.
-func (t *eventPublisher) addClientWithHistory(ctx context.Context, ch chan<- []event.IEvent, o historyOpts) {
+func (t *eventPublisher) addClientWithHistory(ctx context.Context, ch chan []event.IEvent, o historyOpts) {
 	t.Lock()
 	defer t.Unlock()
 	t.currentClientId++
