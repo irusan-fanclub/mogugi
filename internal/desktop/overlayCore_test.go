@@ -286,6 +286,51 @@ func TestOnGameForegroundRaises(t *testing.T) {
 	}
 }
 
+func TestOnGameChangeRaisesShownOverlay(t *testing.T) {
+	f := &fakeOverlay{licensed: true}
+	c := newTestCore(f, nil)
+	c.EnsureOpen()
+	g := gameState{Found: true, Rect: rect{X: 0, Y: 0, W: 1920, H: 1080}}
+	c.OnGame(g)
+	if f.raises != 1 {
+		t.Fatalf("raises after first state = %d", f.raises)
+	}
+	c.OnGame(g) // unchanged: no raise
+	if f.raises != 1 {
+		t.Fatalf("raises after same state = %d", f.raises)
+	}
+	g.Rect.W = 2560 // display-mode switch
+	c.OnGame(g)
+	if f.raises != 2 {
+		t.Fatalf("raises after resize = %d", f.raises)
+	}
+	c.OnGame(gameState{Found: true, Minimized: true, Rect: g.Rect}) // hidden now: nothing to raise
+	if f.raises != 2 {
+		t.Fatalf("raises while minimized = %d", f.raises)
+	}
+}
+
+func TestOnTopTickRaisesOnlyShownOverlayInFrontOfGame(t *testing.T) {
+	f := &fakeOverlay{licensed: true}
+	c := newTestCore(f, nil)
+	c.OnTopTick(true) // not open
+	c.EnsureOpen()
+	c.OnTopTick(true) // open but game not found, so not shown
+	if f.raises != 0 {
+		t.Fatalf("raises before shown = %d", f.raises)
+	}
+	c.OnGame(gameState{Found: true, Rect: rect{W: 800, H: 600}})
+	n := f.raises
+	c.OnTopTick(false)
+	if f.raises != n {
+		t.Fatalf("raised with the game in the background")
+	}
+	c.OnTopTick(true)
+	if f.raises != n+1 {
+		t.Fatalf("raises = %d, want %d", f.raises, n+1)
+	}
+}
+
 func TestSetLayoutSavesAndEmits(t *testing.T) {
 	f := &fakeOverlay{}
 	c := newTestCore(f, nil)

@@ -246,11 +246,32 @@ func (c *overlayCore) OnGame(g gameState) {
 	defer c.opMu.Unlock()
 	c.mu.Lock()
 	changed := c.game.Found != g.Found
+	moved := c.game != g
 	c.game = g
 	c.mu.Unlock()
 	c.applyGame()
 	if changed {
 		c.emitState()
+	}
+	// A display-mode switch resizes the game without a foreground change and can cover the overlay.
+	if moved {
+		c.raiseIfShown()
+	}
+}
+
+// OnTopTick is the periodic safety net: re-raise while the game is in front.
+func (c *overlayCore) OnTopTick(gameForeground bool) {
+	if gameForeground {
+		c.raiseIfShown()
+	}
+}
+
+func (c *overlayCore) raiseIfShown() {
+	c.mu.Lock()
+	ok := c.isOpen && c.shown
+	c.mu.Unlock()
+	if ok {
+		c.d.raise()
 	}
 }
 
