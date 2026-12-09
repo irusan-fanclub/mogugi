@@ -148,6 +148,15 @@ describe('ItemsTab', () => {
         expect(JSON.parse(settingsStorage.getItem('itemsColumns')!)).toContain('metalware');
     });
 
+    it('still opens when the saved seen-column list is not a list', async () => {
+        settingsStorage.setItem('itemsColumns', JSON.stringify(['item', 'qty']));
+        settingsStorage.setItem('itemsColumnsSeen', '5');
+        mountTab();
+        await flushPromises();
+        expect(bodyRows()).toHaveLength(4);
+        expect(JSON.parse(settingsStorage.getItem('itemsColumnsSeen')!)).toContain('bagPocket');
+    });
+
     it('pages 50 rows by default and shows the range', async () => {
         const many: IndexEntity[] = [{ entity: '甲', master: '', items: Array.from({ length: 120 }, (_, i) => mk(1000 + i)) }];
         fetchMock.mockImplementation(async () => new Response(JSON.stringify(many)));

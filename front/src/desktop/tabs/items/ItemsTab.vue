@@ -11,7 +11,7 @@ import {
 import { PAGE_SIZE_CHOICES, paginate, parsePageSize } from '@/lib/battleRecordsView';
 import { buildCsv, downloadCsv, sortRows } from '@/lib/csvExport';
 import { LicenseRequiredError } from '@/lib/configApi';
-import { saveSetting, settingsStorage } from '@/lib/settingsStorage';
+import { loadSetting, saveSetting, settingsStorage } from '@/lib/settingsStorage';
 import { makeTooltipDeps } from '@/lib/tooltipDeps';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap,
@@ -110,9 +110,11 @@ function addExclude(col: ExcludeColumn, value: string) {
 const removeExclude = (i: number) => { excludes.value = excludes.value.filter((_, j) => j !== i); };
 
 // --- columns ---
+// A hand-edited config may hold anything here; a non-list reads as never seen.
+const isStringList = (v: unknown): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string');
 const savedCols = settingsStorage.getItem('itemsColumns');
 const merged = savedCols
-    ? mergeNewDefaultCols(parseVisibleCols(savedCols), JSON.parse(settingsStorage.getItem('itemsColumnsSeen') ?? 'null'))
+    ? mergeNewDefaultCols(parseVisibleCols(savedCols), loadSetting<string[] | null>('itemsColumnsSeen', null, isStringList))
     : null;
 const visibleCols = ref<string[]>(merged ? merged.cols : parseVisibleCols(null));
 saveSetting('itemsColumnsSeen', merged ? merged.seen : ITEM_COLUMNS.map(c => c.key));
