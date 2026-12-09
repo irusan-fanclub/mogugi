@@ -64,4 +64,21 @@ describe('TabBar', () => {
         expect(about.attributes('title')).toBe('關於');
         expect(w.find('[data-tab=settings] i.mdi-cog-outline').exists()).toBe(true);
     });
+    it('label mode: text, icon (label in title), or both', async () => {
+        setWidth(800);
+        const iconTabs = [{ id: 'battle', label: '戰鬥', icon: 'mdi-sword-cross' }];
+        const tab = () => w!.find('[data-tab="battle"]');
+        w = mount(TabBar, { props: { tabs: iconTabs, pinned, modelValue: 'battle' } });
+        await flushPromises();
+        expect(tab().find('.mdi').exists()).toBe(false);
+        expect(tab().text()).toBe('戰鬥');
+        await w.setProps({ mode: 'icon' });
+        expect(tab().find('.mdi-sword-cross').exists()).toBe(true);
+        expect(tab().text()).toBe('');
+        expect(tab().attributes('title')).toBe('戰鬥');
+        await w.setProps({ mode: 'both' });
+        expect(tab().find('.mdi-sword-cross').exists()).toBe(true);
+        expect(tab().text()).toBe('戰鬥');
+        expect(tab().attributes('title')).toBeUndefined();
+    });
 });

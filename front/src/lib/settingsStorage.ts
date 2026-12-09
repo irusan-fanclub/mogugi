@@ -30,6 +30,7 @@ const ENTRIES: Entry[] = [
     { key: 'skillAnalysis.hiddenCc', section: 'ui', name: 'skillHiddenCc', json: true },
     { key: 'statusTimeline.picks', section: 'ui', name: 'statusPicks', json: true },
     { key: 'chatKindVisibility', section: 'ui', name: 'chatKinds', json: true },
+    { key: 'tabLabelMode', section: 'ui', name: 'tabLabels', json: false },
 ];
 const byKey = new Map(ENTRIES.map(e => [e.key, e]));
 

@@ -14,6 +14,7 @@ import DButton from '../../ui/DButton.vue';
 import DDialog from '../../ui/DDialog.vue';
 import DIconButton from '../../ui/DIconButton.vue';
 import DSegmented from '../../ui/DSegmented.vue';
+import { setTabLabelMode, TAB_LABEL_OPTIONS, tabLabelMode } from '../../tabLabelMode';
 import DSwitch from '../../ui/DSwitch.vue';
 import DTextField from '../../ui/DTextField.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
@@ -250,6 +251,13 @@ function urlMenu(e: MouseEvent) {
           />
         </div>
       </template>
+    </section>
+
+    <section data-tab-labels>
+      <h2>介面</h2>
+      <div class="label">分頁顯示</div>
+      <DSegmented data-tab-label-mode :model-value="tabLabelMode" :options="TAB_LABEL_OPTIONS" @update:model-value="setTabLabelMode" />
+      <div class="hint">上方分頁列顯示文字、ICON，或兩者都顯示。立即生效。</div>
     </section>
 
     <section v-if="file" data-web-block>

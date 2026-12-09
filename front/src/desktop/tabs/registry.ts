@@ -11,24 +11,24 @@ import OverlayTab from './overlay/OverlayTab.vue';
 import SettingsTab from './settings/SettingsTab.vue';
 import AboutTab from './about/AboutTab.vue';
 
-export interface TabDef { id: string; label: string; component: Component }
+export interface TabDef { id: string; label: string; icon: string; component: Component }
 
 // Later tasks swap the placeholder component here; order is the bar order.
 const ALL_TABS: TabDef[] = [
-    { id: 'battle', label: '戰鬥', component: BattleTab },
-    { id: 'records', label: '紀錄', component: RecordsTab },
-    { id: 'drops', label: '掉落', component: DropsTab },
-    { id: 'chat', label: '遊戲訊息', component: ChatTab },
-    { id: 'characters', label: '角色', component: CharactersTab },
-    { id: 'items', label: '物品', component: ItemsTab },
-    { id: 'equipment', label: '裝備', component: EquipmentTab },
-    { id: 'overlay', label: 'Overlay', component: OverlayTab },
+    { id: 'battle', label: '戰鬥', icon: 'mdi-sword-cross', component: BattleTab },
+    { id: 'records', label: '紀錄', icon: 'mdi-history', component: RecordsTab },
+    { id: 'drops', label: '掉落', icon: 'mdi-treasure-chest', component: DropsTab },
+    { id: 'chat', label: '遊戲訊息', icon: 'mdi-message-text-outline', component: ChatTab },
+    { id: 'characters', label: '角色', icon: 'mdi-account-outline', component: CharactersTab },
+    { id: 'items', label: '物品', icon: 'mdi-bag-personal-outline', component: ItemsTab },
+    { id: 'equipment', label: '裝備', icon: 'mdi-shield-sword-outline', component: EquipmentTab },
+    { id: 'overlay', label: 'Overlay', icon: 'mdi-layers-outline', component: OverlayTab },
 ];
 
 // Overlays are desktop-only, so the browser has no overlay tab.
 export const TABS: TabDef[] = ALL_TABS.filter(t => t.id !== 'overlay' || isDesktop());
 
-export interface PinnedTabDef extends TabDef { icon: string }
+export type PinnedTabDef = TabDef;
 
 // Icon-only tabs pinned at the far right of the tab bar, in order.
 export const PINNED_TABS: PinnedTabDef[] = [
