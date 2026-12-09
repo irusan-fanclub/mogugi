@@ -19,7 +19,7 @@ vi.mock('@/lib/desktopBridge', () => ({
 
 import type { EntityDamage } from '@/eventActor';
 import {
-    actorManager, dcManager, clearTimeRange, setTimeRange, condNameMap, skillNameMap,
+    actorManager, dcManager, clearTimeRange, setTimeRange, condNameMap, skillNameMap, setShowPetSkills,
 } from '@/store';
 import { EV, type ChartData } from '@/lib/chartProtocol';
 import { selectedTargetId } from '../tabs/battle/battleSelection';
@@ -119,6 +119,13 @@ describe('condition kind', () => {
         fightContext.value = { ...fightContext.value, laneColorOrder: [5, 912] };
         hello('m', COND, pick('3', [913], 1));
         expect(msgs<ConditionPayload>('m')[0].payload.rows[0].color).toBe(`var(${laneColorVar(1)})`);
+    });
+    it('an alias fills its canonical row and is not offered on its own', () => {
+        feed(ccOn(913, 12), ccOff(913, 18));
+        hello('m', COND, pick('3', [912], 1));
+        const p = msgs<ConditionPayload>('m')[0].payload;
+        expect(p.rows[0].segs).toEqual([{ a: 12, b: 18, by: 'Hero' }]);
+        expect(p.options.map(o => o.ccId)).not.toContain(913);
     });
     it('players with the same arcana share one list; a null arcana uses "none"', () => {
         hello('a', COND, pick('3', [5], 1));
@@ -287,6 +294,26 @@ describe('skill kind', () => {
         expect(m.payload.hits.at(-1)!.at).toBe(1000 + 5000);
         expect(m.payload.header).toContain('最近 5000 筆');
         expect(m.payload.header).toContain('5001');
+    });
+    it('pet hits follow the skill table pet setting', () => {
+        dcManager.value.onDamage(hit(1000, 100));
+        dcManager.value.onDamage(hit(1001, 50, { PetId: 'pet1' }));
+        try {
+            hello('s', SKILL);
+            expect(msgs<SkillPayload>('s').at(-1)!.payload.stats.damage).toBe(100);
+            setShowPetSkills(true);
+            hello('p', SKILL);
+            expect(msgs<SkillPayload>('p').at(-1)!.payload.stats.damage).toBe(150);
+        } finally {
+            setShowPetSkills(false);
+        }
+    });
+    it('hit rows show an alias CC as its canonical id', () => {
+        dcManager.value.onDamage(hit(1000, 1, { Conditions: [{ CCId: 913 }] as never }));
+        hello('s', SKILL);
+        const p = msgs<SkillPayload>('s')[0].payload;
+        expect(p.hits[0].cond.map(c => c.id)).toEqual([912]);
+        expect(p.options.map(o => o.ccId)).toEqual([912]);
     });
     it('skill hit rows carry the full damage with separators and the new title', () => {
         dcManager.value.onDamage(hit(1000, 1234567));

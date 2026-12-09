@@ -9,6 +9,9 @@ import { filterByTimeRange } from './timeRangeFilter';
 // Alias CC id -> the id it is shown (and counted) as.
 export const CC_MERGE_MAP: Record<number, number> = { 913: 912, 504: 392, 1094: 1093 };
 
+/** The id a CC is shown and counted as. */
+export const canonCC = (ccId: number): number => CC_MERGE_MAP[ccId] ?? ccId;
+
 export function mergedIds(ccId: number): number[] {
     const aliases = Object.entries(CC_MERGE_MAP)
         .filter(([, c]) => c === ccId).map(([a]) => Number(a));

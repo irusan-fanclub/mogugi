@@ -28,6 +28,11 @@ describe('matchesGroup', () => {
         expect(matchesGroup([7], [], g)).toBe(false);
         expect(matchesGroup([], [7], g)).toBe(true);
     });
+    it('treats an alias as the id it merges into', () => {
+        const g = grp('a', [{ side: 'self', ccId: 912, has: true }]);
+        expect(matchesGroup([913], [], g)).toBe(true);
+        expect(matchesGroup([912], [], grp('b', [{ side: 'self', ccId: 913, has: true }]))).toBe(true);
+    });
     it('ANDs conditions', () => {
         const g = grp('a', [{ side: 'self', ccId: 1, has: true }, { side: 'target', ccId: 2, has: true }]);
         expect(matchesGroup([1], [], g)).toBe(false);
@@ -104,6 +109,12 @@ describe('skillStats', () => {
         expect(s.activeCasts).toBe(3);
         expect(s.activeHits).toBe(2);
         expect(s.activeHitRate).toBeCloseTo(2 / 3);
+    });
+    it('counts only active casts per active second', () => {
+        const s = skillStats({ hits: [hit(10, 5)], castAts: [0, 10, 20], excluded: [[0, 5]], activeSec: 20 });
+        expect(s.casts).toBe(3);
+        expect(s.activeCasts).toBe(2);
+        expect(s.castsPerSec).toBe(0.1);
     });
     it('uses nulls when there are no casts or samples', () => {
         const s = skillStats({ hits: [], castAts: [], excluded: [], activeSec: 20 });
