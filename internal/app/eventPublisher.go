@@ -556,7 +556,8 @@ func (t *eventPublisher) dropBacklogged() {
 // keptOnPurge are the system events a source switch must still deliver.
 func keptOnPurge(e event.IEvent) bool {
 	switch e.GetEventId() {
-	case event.EventIdMessageBox, event.EventIdConfigChanged, event.EventIdSourceChanged, event.EventIdSessionReset:
+	case event.EventIdMessageBox, event.EventIdConfigChanged, event.EventIdSourceChanged, event.EventIdSessionReset,
+		event.EventIdCaptureStatus:
 		return true
 	}
 	return false
