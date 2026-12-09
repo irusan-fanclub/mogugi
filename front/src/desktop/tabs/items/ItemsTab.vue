@@ -5,7 +5,7 @@ import {
 } from '@/lib/itemIndex';
 import { isRelicPocket } from '@/lib/itemTooltip';
 import {
-    ITEM_COLUMNS, buildRows, buildSearchCache, cellText, csvFileName, distinct, mergeNewDefaultCols, parseVisibleCols, searchError,
+    DEFAULT_COLS, ITEM_COLUMNS, buildRows, buildSearchCache, cellText, csvFileName, distinct, mergeItemColumnOrder, mergeNewDefaultCols, parseVisibleCols, searchError,
     storageText, type ItemRow,
 } from '@/lib/itemIndexView';
 import { PAGE_SIZE_CHOICES, paginate, parsePageSize } from '@/lib/battleRecordsView';
@@ -19,11 +19,11 @@ import {
 import { useApiFetch } from '../../apiFetch';
 import DAlert from '../../ui/DAlert.vue';
 import DButton from '../../ui/DButton.vue';
-import DCheckbox from '../../ui/DCheckbox.vue';
 import DIconButton from '../../ui/DIconButton.vue';
 import DMenu from '../../ui/DMenu.vue';
 import DMultiSelect, { type MultiItem } from '../../ui/DMultiSelect.vue';
 import DPaginator from '../../ui/DPaginator.vue';
+import DReorderList, { type ReorderItem } from '../../ui/DReorderList.vue';
 import DSelect from '../../ui/DSelect.vue';
 import DSpinner from '../../ui/DSpinner.vue';
 import DTable, { type SortSpec, type TableColumn } from '../../ui/DTable.vue';
@@ -124,8 +124,27 @@ const toggleCol = (key: string, on: boolean) => {
     visibleCols.value = on ? [...visibleCols.value, key] : visibleCols.value.filter(k => k !== key);
 };
 const RIGHT = new Set(['itemId', 'qty', 'pocket', 'bagPocket']);
-const columns = computed<TableColumn[]>(() => ITEM_COLUMNS
-    .filter(c => visibleCols.value.includes(c.key))
+const colOrder = ref(mergeItemColumnOrder(loadSetting<unknown>('itemsColumnOrder', null, (_v): _v is unknown => true)));
+watch(colOrder, v => saveSetting('itemsColumnOrder', v), { deep: true });
+const colByKey = new Map(ITEM_COLUMNS.map(c => [c.key, c]));
+const colItems = computed<ReorderItem[]>(() => colOrder.value.map(k => ({
+    key: k,
+    label: colByKey.get(k)!.title,
+    checked: visibleCols.value.includes(k),
+})));
+function onColReorder(from: number, to: number) {
+    const keys = [...colOrder.value];
+    const [k] = keys.splice(from, 1);
+    keys.splice(to, 0, k);
+    colOrder.value = keys;
+}
+function resetCols() {
+    colOrder.value = ITEM_COLUMNS.map(c => c.key);
+    visibleCols.value = [...DEFAULT_COLS];
+}
+const columns = computed<TableColumn[]>(() => colOrder.value
+    .filter(k => visibleCols.value.includes(k))
+    .map(k => colByKey.get(k)!)
     .map(c => ({ ...c, sortable: true, align: RIGHT.has(c.key) ? 'right' : 'left' })));
 
 // --- rows ---
@@ -218,14 +237,13 @@ defineExpose({ reload });
           <DIconButton icon="mdi-view-column" title="顯示欄位" :active="colMenuOpen" />
         </template>
         <div class="col-menu">
-          <DCheckbox
-            v-for="c in ITEM_COLUMNS"
-            :key="c.key"
-            :label="c.title"
-            :model-value="visibleCols.includes(c.key)"
-            data-col-opt
-            @update:model-value="toggleCol(c.key, $event)"
+          <DReorderList
+            :items="colItems"
+            checkable
+            @reorder="onColReorder"
+            @toggle="k => toggleCol(String(k), !visibleCols.includes(String(k)))"
           />
+          <DButton size="sm" data-col-reset @click="resetCols">重設</DButton>
         </div>
       </DMenu>
       <DButton data-export @click="exportCsv">匯出 CSV</DButton>
@@ -310,7 +328,15 @@ defineExpose({ reload });
 .toolbar > .w-storage { width: 150px; }
 .count { align-self: center; font-size: var(--fs-sm); color: var(--c-text-dim); white-space: nowrap; }
 .dim { color: var(--c-text-dim); font-size: var(--fs-sm); }
-.col-menu { display: flex; flex-direction: column; min-width: 140px; padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+.col-menu {
+    display: flex;
+    flex-direction: column;
+    min-width: 200px;
+    max-height: 60vh;
+    overflow-y: auto;
+    padding: var(--space-2) var(--space-3);
+    gap: var(--space-2);
+}
 .excludes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
 .chip {
     display: inline-flex;
