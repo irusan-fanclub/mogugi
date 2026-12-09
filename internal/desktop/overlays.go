@@ -13,7 +13,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/w32"
 )
 
-const overlayTopInterval = 30 * time.Second
+const overlayTopInterval = time.Second
 
 // overlayWindows is the Wails side of the overlay core.
 type overlayWindows struct {
@@ -329,9 +329,20 @@ func (ow *overlayWindows) hide() {
 	ow.onWindow(w, func() { w.Hide() })
 }
 
+// raise puts the overlay back on top without activating it; Wails' SetAlwaysOnTop
+// omits SWP_NOACTIVATE, and activation can minimise an exclusive-fullscreen game.
 func (ow *overlayWindows) raise() {
 	w := ow.current()
-	ow.onWindow(w, func() { w.SetAlwaysOnTop(true) })
+	ow.onWindow(w, func() {
+		w32.SetWindowPos(w32.HWND(w.NativeWindow()), w32.HWND_TOPMOST, 0, 0, 0, 0,
+			w32.SWP_NOMOVE|w32.SWP_NOSIZE|w32.SWP_NOACTIVATE|w32.SWP_NOOWNERZORDER)
+	})
+}
+
+// gameIsForeground reports whether the foreground window is the game's.
+func gameIsForeground() bool {
+	fg := w32.GetForegroundWindow()
+	return fg != 0 && w32.GetClassName(fg) == gameClass
 }
 
 func (ow *overlayWindows) setClickThrough(locked bool) {
@@ -347,8 +358,8 @@ func (ow *overlayWindows) setClickThrough(locked bool) {
 	})
 }
 
-// keepOnTop re-asserts always-on-top as a safety net; the tracker raises the
-// overlay whenever the game takes the foreground.
+// keepOnTop re-asserts always-on-top as a safety net; the tracker also raises the
+// overlay whenever the game takes the foreground or changes its window.
 func (ow *overlayWindows) keepOnTop() {
 	t := time.NewTicker(overlayTopInterval)
 	defer t.Stop()
@@ -357,7 +368,7 @@ func (ow *overlayWindows) keepOnTop() {
 		case <-ow.stop:
 			return
 		case <-t.C:
-			ow.raise()
+			ow.core.OnTopTick(gameIsForeground())
 		}
 	}
 }
