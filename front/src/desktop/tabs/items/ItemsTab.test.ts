@@ -16,6 +16,7 @@ import { useContextMenu } from '../../ui/useContextMenu';
 import { LICENSE_GUARD_KEY, SESSION_KEY, TAB_SWITCH_KEY } from '../../session';
 import { db, itemNameMap } from '@/store';
 import type { IndexEntity } from '@/lib/itemIndex';
+import { DEFAULT_COLS, ITEM_COLUMNS } from '@/lib/itemIndexView';
 
 const mk = (id: number, o: object = {}) => ({ id, qty: 1, storage: 'inventory', container: 'inv', x: 0, y: 0, ...o });
 const DATA: IndexEntity[] = [
@@ -135,17 +136,79 @@ describe('ItemsTab', () => {
         expect(bodyRows()).toHaveLength(2);
     });
 
+    const openColMenu = async () => {
+        document.querySelector<HTMLElement>('button[aria-label="顯示欄位"], [title="顯示欄位"]')!.click();
+        await nextTick();
+    };
+    const colRows = () => Array.from(document.querySelectorAll<HTMLElement>('.d-reorder [role="listitem"]'));
+    const colRow = (title: string) => colRows().find(r => r.textContent!.includes(title))!;
+    const headerKeys = () => Array.from(document.querySelectorAll('th[data-col]')).map(t => t.getAttribute('data-col'));
+    const orderWithQtyFirst = () => ['qty', ...ITEM_COLUMNS.map(c => c.key).filter(k => k !== 'qty')];
+
     it('column menu toggles columns and stores them', async () => {
         mountTab();
         await flushPromises();
         expect(th('metalware')).toBeNull();
-        document.querySelector<HTMLElement>('button[aria-label="顯示欄位"], [title="顯示欄位"]')!.click();
-        await nextTick();
-        const opt = Array.from(document.querySelectorAll<HTMLElement>('[data-col-opt]')).find(o => o.textContent!.includes('細工'))!;
-        opt.click();
+        await openColMenu();
+        colRow('細工').querySelector<HTMLElement>('[role="checkbox"]')!.click();
         await flushPromises();
         expect(th('metalware')).not.toBeNull();
         expect(JSON.parse(settingsStorage.getItem('itemsColumns')!)).toContain('metalware');
+    });
+
+    it('dragging in the column menu reorders the table and is saved', async () => {
+        mountTab();
+        await flushPromises();
+        await openColMenu();
+        const rows = colRows();
+        const from = rows.findIndex(r => r.textContent!.includes('數量'));
+        rows[from].dispatchEvent(new Event('dragstart', { bubbles: true }));
+        rows[0].dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+        await nextTick();
+        expect(headerKeys()[0]).toBe('qty');
+        expect(JSON.parse(settingsStorage.getItem('itemsColumnOrder')!)[0]).toBe('qty');
+    });
+
+    it('a hidden column comes back in its old place', async () => {
+        settingsStorage.setItem('itemsColumnOrder', JSON.stringify(orderWithQtyFirst()));
+        mountTab();
+        await flushPromises();
+        await openColMenu();
+        const box = () => colRow('數量').querySelector<HTMLElement>('[role="checkbox"]')!;
+        box().click();
+        await flushPromises();
+        expect(headerKeys()).not.toContain('qty');
+        box().click();
+        await flushPromises();
+        expect(headerKeys()[0]).toBe('qty');
+    });
+
+    it('CSV export follows the column order', async () => {
+        settingsStorage.setItem('itemsColumnOrder', JSON.stringify(orderWithQtyFirst()));
+        mountTab();
+        await flushPromises();
+        document.querySelector<HTMLElement>('[data-export]')!.click();
+        expect(downloaded[0].csv.split('\r\n')[0].startsWith('數量,')).toBe(true);
+    });
+
+    it('重設 restores the default order and columns', async () => {
+        settingsStorage.setItem('itemsColumnOrder', JSON.stringify(orderWithQtyFirst()));
+        mountTab();
+        await flushPromises();
+        await openColMenu();
+        document.querySelector<HTMLElement>('[data-col-reset]')!.click();
+        await flushPromises();
+        const want = ITEM_COLUMNS.map(c => c.key).filter(k => DEFAULT_COLS.includes(k));
+        expect(headerKeys()).toEqual(want);
+    });
+
+    it('重設 sits above the column list so the popover never hides it', async () => {
+        mountTab();
+        await flushPromises();
+        await openColMenu();
+        const reset = document.querySelector('[data-col-reset]')!;
+        const list = document.querySelector('.d-reorder')!;
+        expect(reset.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('still opens when the saved seen-column list is not a list', async () => {

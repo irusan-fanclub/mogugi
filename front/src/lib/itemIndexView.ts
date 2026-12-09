@@ -53,6 +53,15 @@ export function mergeNewDefaultCols(cols: string[], seen: string[] | null): { co
     return { cols: [...cols, ...add], seen: ITEM_COLUMNS.map(c => c.key) };
 }
 
+// Saved order first (known keys, de-duplicated), then missing keys in ITEM_COLUMNS order.
+export function mergeItemColumnOrder(saved: unknown): string[] {
+    const known = new Set(ITEM_COLUMNS.map(c => c.key));
+    const valid = Array.isArray(saved) && saved.every(k => typeof k === 'string') ? saved as string[] : [];
+    const ordered = [...new Set(valid.filter(k => known.has(k)))];
+    const placed = new Set(ordered);
+    return [...ordered, ...ITEM_COLUMNS.map(c => c.key).filter(k => !placed.has(k))];
+}
+
 // Keeps still-existing keys; nothing valid (or bad JSON) falls back to the defaults.
 export function parseVisibleCols(raw: string | null): string[] {
     try {

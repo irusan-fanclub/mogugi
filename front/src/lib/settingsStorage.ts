@@ -23,6 +23,7 @@ const ENTRIES: Entry[] = [
     { key: 'recordsColumns', section: 'ui', name: 'recordsColumns', json: true },
     { key: 'itemsColumns', section: 'ui', name: 'itemsColumns', json: true },
     { key: 'itemsColumnsSeen', section: 'ui', name: 'itemsColumnsSeen', json: true },
+    { key: 'itemsColumnOrder', section: 'ui', name: 'itemsColumnOrder', json: true },
     { key: 'equipmentAutoFetch', section: 'ui', name: 'equipmentAutoFetch', json: true },
     { key: 'importBattles', section: 'ui', name: 'importBattles', json: true },
     { key: 'skillAnalysis.groups', section: 'ui', name: 'skillGroups', json: true },

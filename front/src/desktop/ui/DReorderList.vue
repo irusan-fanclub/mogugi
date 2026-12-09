@@ -48,6 +48,7 @@ function onDragEnd() { dragIdx.value = -1; }
       draggable="true"
       @dragstart="onDragStart($event, i)"
       @dragover="onDragOver($event, i)"
+      @drop.prevent
       @dragend="onDragEnd"
     >
       <i class="mdi mdi-drag-horizontal-variant handle" />

@@ -3,7 +3,7 @@ import type { Holder } from './itemIndex';
 import { makeTooltipDeps } from './tooltipDeps';
 import {
     buildRows, containerText, csvFileName, distinct, metalwareText, searchError, storageText, ITEM_COLUMNS,
-    parseVisibleCols, DEFAULT_COLS, mergeNewDefaultCols,
+    parseVisibleCols, DEFAULT_COLS, mergeNewDefaultCols, mergeItemColumnOrder,
 } from './itemIndexView';
 
 const deps = makeTooltipDeps({
@@ -94,5 +94,17 @@ describe('itemIndexView', () => {
         expect(parseVisibleCols('not json')).toEqual(DEFAULT_COLS);
         expect(parseVisibleCols(null)).toEqual(DEFAULT_COLS);
         expect(ITEM_COLUMNS).toHaveLength(12);
+    });
+});
+
+describe('mergeItemColumnOrder', () => {
+    const ALL = ITEM_COLUMNS.map(c => c.key);
+    it('falls back to the built-in order for missing or malformed input', () => {
+        for (const v of [null, undefined, 5, 'x', {}, [1, 2], ['item', 3]]) expect(mergeItemColumnOrder(v)).toEqual(ALL);
+    });
+    it('keeps the saved order, drops unknown and duplicate keys, appends new ones', () => {
+        const out = mergeItemColumnOrder(['qty', 'gone', 'item', 'qty']);
+        expect(out.slice(0, 2)).toEqual(['qty', 'item']);
+        expect(out.slice(2)).toEqual(ALL.filter(k => k !== 'qty' && k !== 'item'));
     });
 });
