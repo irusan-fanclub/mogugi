@@ -489,3 +489,32 @@ func TestDropsRunEndToEnd(t *testing.T) {
 		t.Fatalf("replay (read-only): %d requests", n)
 	}
 }
+
+func TestDropsStatusState(t *testing.T) {
+	u := newDropsUploader()
+	replaying, code, server := false, true, "娜歐"
+	u.replaying = func() bool { return replaying }
+	u.code = func() (string, bool) { return testDropsCode, code }
+	u.server = func() string { return server }
+	want := func(s string) {
+		t.Helper()
+		if got := u.status().State; got != s {
+			t.Fatalf("state = %q, want %q", got, s)
+		}
+	}
+	want("off")
+	u.SetEnabled(true)
+	want("on")
+	server = ""
+	want("noServer")
+	code = false
+	want("noLicense")
+	u.mu.Lock()
+	u.stopped = true
+	u.mu.Unlock()
+	want("rejected")
+	replaying = true
+	want("replay")
+	u.SetEnabled(false)
+	want("off")
+}

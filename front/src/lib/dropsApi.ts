@@ -1,10 +1,14 @@
 import { LicenseRequiredError } from './configApi';
 
-/** The 貢獻資料 switch and the last successful upload (no error details). */
+/** Whether uploads can happen right now (no error details). */
+export type DropsState = 'off' | 'on' | 'replay' | 'rejected' | 'noLicense' | 'noServer';
+
+/** The 貢獻資料 switch and the last successful upload. */
 export interface DropsStatus {
     enabled: boolean;
     lastCount: number;
     lastAtMs: number;
+    state: DropsState;
 }
 
 async function call(init?: RequestInit): Promise<DropsStatus> {

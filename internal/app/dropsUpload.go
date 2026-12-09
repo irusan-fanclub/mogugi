@@ -92,8 +92,9 @@ type dropsUploader struct {
 	url    string
 	client *http.Client
 	now    func() time.Time
-	code   func() (string, bool)
-	server func() string
+	code      func() (string, bool)
+	server    func() string
+	replaying func() bool
 
 	enabled atomic.Bool
 	wake    chan struct{}
@@ -116,7 +117,11 @@ func newDropsUploader() *dropsUploader {
 		now:    time.Now,
 		code:   license.Code,
 		server: getCurrentGameServer,
-		wake:   make(chan struct{}, 1),
+		replaying: func() bool {
+			pub := currentPub
+			return pub != nil && pub.readOnly.Load()
+		},
+		wake: make(chan struct{}, 1),
 		gap:    dropsDefaultGap,
 	}
 }
@@ -316,12 +321,33 @@ type dropsStatus struct {
 	Enabled   bool  `json:"enabled"`
 	LastCount int   `json:"lastCount"`
 	LastAtMs  int64 `json:"lastAtMs"`
+	// State says whether uploads can happen now: off, on, replay, rejected, noLicense, noServer.
+	State string `json:"state"`
+}
+
+// stateLocked explains why an enabled uploader may still send nothing. Caller holds u.mu.
+func (u *dropsUploader) stateLocked() string {
+	switch {
+	case !u.enabled.Load():
+		return "off"
+	case u.replaying != nil && u.replaying():
+		return "replay"
+	case u.stopped:
+		return "rejected"
+	}
+	if _, ok := u.code(); !ok {
+		return "noLicense"
+	}
+	if u.server() == "" {
+		return "noServer"
+	}
+	return "on"
 }
 
 func (u *dropsUploader) status() dropsStatus {
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	return dropsStatus{Enabled: u.enabled.Load(), LastCount: u.lastCount, LastAtMs: u.lastAtMs}
+	return dropsStatus{Enabled: u.enabled.Load(), LastCount: u.lastCount, LastAtMs: u.lastAtMs, State: u.stateLocked()}
 }
 
 // run feeds live game messages into the queue and sends on schedule.
@@ -405,5 +431,10 @@ func currentDropsStatus() dropsStatus {
 	}
 	appCfgMu.Lock()
 	defer appCfgMu.Unlock()
-	return dropsStatus{Enabled: appCfg.ContributeDrops}
+	// No uploader: this process only replays files.
+	st := dropsStatus{Enabled: appCfg.ContributeDrops, State: "off"}
+	if st.Enabled {
+		st.State = "replay"
+	}
+	return st
 }
