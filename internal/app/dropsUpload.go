@@ -20,13 +20,13 @@ import (
 const dropsReportURL = "https://mabinogi.elden-mogu.com/api/drops/report"
 
 const (
-	dropsQueueMax      = 2000
-	dropsBatchMax      = 200
-	dropsBodyMax       = 64 * 1024
-	dropsTextMax       = 200 // UTF-16 units, like JS String.length
-	dropsMaxAge        = 23 * time.Hour
-	dropsDefaultGap    = 30 * time.Second
-	dropsBackoffMax    = 10 * time.Minute
+	dropsQueueMax       = 2000
+	dropsBatchMax       = 200
+	dropsBodyMax        = 64 * 1024
+	dropsTextMax        = 200 // UTF-16 units, like JS String.length
+	dropsMaxAge         = 23 * time.Hour
+	dropsDefaultGap     = 30 * time.Second
+	dropsBackoffMax     = 10 * time.Minute
 	dropsRequestTimeout = 15 * time.Second
 )
 
@@ -89,9 +89,9 @@ type dropsWireBody struct {
 // dropsUploader queues matching 上廣 in memory and posts them in batches.
 // While disabled no event is queued and no request is made.
 type dropsUploader struct {
-	url    string
-	client *http.Client
-	now    func() time.Time
+	url       string
+	client    *http.Client
+	now       func() time.Time
 	code      func() (string, bool)
 	server    func() string
 	replaying func() bool
@@ -122,7 +122,7 @@ func newDropsUploader() *dropsUploader {
 			return pub != nil && pub.readOnly.Load()
 		},
 		wake: make(chan struct{}, 1),
-		gap:    dropsDefaultGap,
+		gap:  dropsDefaultGap,
 	}
 }
 

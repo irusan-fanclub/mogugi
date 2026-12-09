@@ -2,7 +2,7 @@ package desktop
 
 import (
 	"runtime"
-		"sync"
+	"sync"
 	"syscall"
 	"time"
 	"unsafe"

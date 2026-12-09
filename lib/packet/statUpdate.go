@@ -7,10 +7,11 @@ package packet
 // Stat ids, verified against capture 2026-08-19_16-53-16 by correlating a
 // mob's stream with the damage dealt to it (deltas match to within float32
 // quantization at the 7e8 magnitude):
-//   28 = current life (dropped 840 / 17,160 against hits of 848.4 / 17,143.1)
-//   30 = max life (constant 698,517,000)
-//   29 = same value as 30 every time; meaning unresolved, not exported
-//   31 = wound  (matches the pet appear-string's LIFEWOUND)
+//
+//	28 = current life (dropped 840 / 17,160 against hits of 848.4 / 17,143.1)
+//	30 = max life (constant 698,517,000)
+//	29 = same value as 30 every time; meaning unresolved, not exported
+//	31 = wound  (matches the pet appear-string's LIFEWOUND)
 const (
 	StatIdLife    uint32 = 28
 	StatIdLifeMax uint32 = 30

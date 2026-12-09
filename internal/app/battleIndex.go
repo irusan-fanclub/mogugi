@@ -104,8 +104,8 @@ func readBattleRecord(dir string, entry os.DirEntry) (BattleRecord, bool) {
 	}
 	path := filepath.Join(dir, entry.Name())
 	var (
-		meta dungeonLogMeta
-		sum  dungeonLogSummary
+		meta   dungeonLogMeta
+		sum    dungeonLogSummary
 		hasSum bool
 	)
 	if isGzBattleFile(entry.Name()) {

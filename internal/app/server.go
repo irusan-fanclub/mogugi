@@ -79,7 +79,7 @@ func StartServer(ctx context.Context, opt ServerOptions) (*Server, error) {
 	if opt.Replay != nil {
 		logger.Println("file replay mode:", opt.Replay.Path, "realtime:", opt.Replay.Realtime)
 		r, err := packet.NewGameServerPacketReader(&packet.GameServerPacketReaderOpt{
-			Ctx:      ctx,
+			Ctx:           ctx,
 			FileName:      opt.Replay.Path,
 			Realtime:      opt.Replay.Realtime,
 			NoCaptureFile: true,

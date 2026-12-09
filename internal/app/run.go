@@ -24,6 +24,7 @@ import (
 var port = 8030
 
 // all: keeps Vite chunks whose names start with "_".
+//
 //go:embed all:static
 var staticFiles embed.FS
 

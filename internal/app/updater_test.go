@@ -27,7 +27,7 @@ type updFixture struct {
 	gameDir string
 	body    []byte
 	feed    []byte
-	served  []byte // bytes served for the exe
+	served  []byte                    // bytes served for the exe
 	exeFn   func(http.ResponseWriter) // overrides served when set
 }
 

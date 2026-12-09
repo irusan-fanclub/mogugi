@@ -332,7 +332,6 @@ func TestDungeonLogSummaryPhase1Wipe(t *testing.T) {
 	}
 }
 
-
 // No boss damage at all: an empty summary marker is still written, so a
 // later backfill pass knows the file was already analyzed.
 func TestDungeonLogNoBossWritesEmptyMarker(t *testing.T) {
