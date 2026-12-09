@@ -81,22 +81,22 @@ describe('ChatTab', () => {
 
     it('an eye off hides the kind under 全部, saves it, and clicking the kind still shows it', async () => {
         api.getChatDay.mockResolvedValue([
-            ev('526C', '<TRADE>/1', '', 'server', '交易一號'),
-            ev('526C', '<SYSTEM>/1', '', 'server', '系統一號'),
+            ev('8EA8', '-', '甲', 'player', '隊伍一號'),
+            ev('5276', '-', '乙', 'player', '密語一號'),
         ]);
         mountTab();
         await flushPromises();
-        expect(texts().join()).toContain('交易一號');
-        await click('[data-group="system"]');
-        await click('[data-kind="sys.trade"] [data-eye]');
-        expect(settings.saveSetting).toHaveBeenLastCalledWith('chatKindVisibility', { 'sys.trade': false });
+        expect(texts().join()).toContain('隊伍一號');
+        await click('[data-group="chat"]');
+        await click('[data-kind="chat.party"] [data-eye]');
+        expect(settings.saveSetting).toHaveBeenLastCalledWith('chatKindVisibility', { 'chat.party': false });
         await click('[data-group="all"]');
-        expect(texts().join()).not.toContain('交易一號');
-        expect(texts().join()).toContain('系統一號');
-        await click('[data-group="system"]');
-        await click('[data-kind="sys.trade"]');
+        expect(texts().join()).not.toContain('隊伍一號');
+        expect(texts().join()).toContain('密語一號');
+        await click('[data-group="chat"]');
+        await click('[data-kind="chat.party"]');
         expect(texts()).toHaveLength(1);
-        expect(texts()[0]).toContain('交易一號');
+        expect(texts()[0]).toContain('隊伍一號');
     });
 
     it('a merged duplicate announcement renders once', async () => {
@@ -171,7 +171,7 @@ describe('ChatTab', () => {
     });
 
     it('message-row badges carry the full label in the title', async () => {
-        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        api.getChatDay.mockResolvedValue([ev('526D', '2', '', 'server', '全服一號')]);
         mountTab();
         await flushPromises();
         const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;
@@ -180,7 +180,7 @@ describe('ChatTab', () => {
     });
 
     it('the badge width var follows the longest visible label', async () => {
-        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        api.getChatDay.mockResolvedValue([ev('526D', '2', '', 'server', '全服一號')]);
         mountTab();
         await flushPromises();
         const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;

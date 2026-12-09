@@ -22,6 +22,11 @@ describe('chat kinds', () => {
         expect(classify(ev('526C', '<ALL_CHANNELS>/8', 'server')).id).toBe('ann.server');
         expect(classify(ev('526D', '2', 'server')).id).toBe('ann.server');
     });
+    it('defaults: only 全服公告 among announcements, no system kinds', () => {
+        const on = (g: string) => CHAT_KINDS.filter(k => k.group === g && k.defaultVisible).map(k => k.id);
+        expect(on('announce')).toEqual(['ann.server']);
+        expect(on('system')).toEqual([]);
+    });
     it('unsupported kinds never match', () => {
         expect(CHAT_KINDS.filter(k => k.unsupported).map(k => k.id)).toEqual(['chat.guild', 'chat.family']);
     });
