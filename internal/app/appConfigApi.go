@@ -114,7 +114,7 @@ func httpHandlerConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		path := appConfigPath()
 		if err := saveAppConfig(path, c); err != nil {
-			writeConfigError(w, http.StatusInternalServerError, fmt.Sprintf("寫入設定檔失敗:%v", err))
+			writeConfigError(w, http.StatusInternalServerError, fmt.Sprintf("寫入設定檔失敗：%v", err))
 			return
 		}
 		appCfg, appCfgLoadError = c, ""

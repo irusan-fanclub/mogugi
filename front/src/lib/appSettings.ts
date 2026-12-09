@@ -75,5 +75,5 @@ export function saveHints(saved: AppConfig, previous: AppConfig, restartRequired
 }
 
 export function loadErrorNote(msg: string): string {
-    return `設定檔有問題,已改用預設值:${msg}。修好檔案後重啟即可。`;
+    return `設定檔有問題，已改用預設值：${msg}。修好檔案後重啟即可。`;
 }

@@ -171,11 +171,11 @@ func parseAppConfig(text string) (appConfig, string) {
 		OverlayLayoutVersion int                      `toml:"overlayLayoutVersion"`
 	}
 	if _, err := toml.Decode(text, &raw); err != nil {
-		return defaultAppConfig(), fmt.Sprintf("設定檔格式錯誤:%v", err)
+		return defaultAppConfig(), fmt.Sprintf("設定檔格式錯誤：%v", err)
 	}
 	var all map[string]any
 	if _, err := toml.Decode(text, &all); err != nil {
-		return defaultAppConfig(), fmt.Sprintf("設定檔格式錯誤:%v", err)
+		return defaultAppConfig(), fmt.Sprintf("設定檔格式錯誤：%v", err)
 	}
 	cfg := defaultAppConfig()
 	if raw.SavePcapng != nil {
@@ -225,7 +225,7 @@ func parseAppConfig(text string) (appConfig, string) {
 	msg := ""
 	if raw.DpsDisplay != nil {
 		if err := validateAppConfig(appConfig{Port: portMin, DpsDisplay: *raw.DpsDisplay}); err != nil {
-			msg = fmt.Sprintf("%v,已改用 %q", err, cfg.DpsDisplay)
+			msg = fmt.Sprintf("%v，已改用 %q", err, cfg.DpsDisplay)
 		} else {
 			cfg.DpsDisplay = *raw.DpsDisplay
 		}
@@ -233,7 +233,7 @@ func parseAppConfig(text string) (appConfig, string) {
 	if raw.MemoryLimitMB != nil {
 		if err := validateAppConfig(appConfig{Port: portMin, MemoryLimitMB: *raw.MemoryLimitMB}); err != nil {
 			if msg == "" {
-				msg = fmt.Sprintf("%v,已改用 %d", err, cfg.MemoryLimitMB)
+				msg = fmt.Sprintf("%v，已改用 %d", err, cfg.MemoryLimitMB)
 			}
 		} else if *raw.MemoryLimitMB != 0 {
 			cfg.MemoryLimitMB = *raw.MemoryLimitMB
@@ -242,7 +242,7 @@ func parseAppConfig(text string) (appConfig, string) {
 	if raw.Port != nil {
 		if err := validateAppConfig(appConfig{Port: *raw.Port}); err != nil {
 			if msg == "" {
-				msg = fmt.Sprintf("%v,已改用 %d", err, cfg.Port)
+				msg = fmt.Sprintf("%v，已改用 %d", err, cfg.Port)
 			}
 		} else {
 			cfg.Port = *raw.Port
@@ -252,30 +252,29 @@ func parseAppConfig(text string) (appConfig, string) {
 }
 
 // appConfigTemplate is the whole file: comments are re-emitted on every save.
-const appConfigTemplate = `# mogugi 設定檔。改完存檔後重新啟動 mogugi 才會生效。
-# 也可以在 mogugi 網頁的「設定」分頁修改,不必手動編輯。
-# 這個檔案由 mogugi 產生;在分頁儲存時會整份重寫,只保留下列選項與說明。
+const appConfigTemplate = `# mogugi 設定檔。手動修改後要重新啟動 mogugi 才會生效。
+# 也可以在 mogugi 的「設定」分頁修改，不必手動編輯。
+# 這個檔案由 mogugi 產生；每次儲存設定都會整份重寫，自己加的註解和不認得的選項不會保留。
 
-# 是否保存封包原始紀錄(logs/packet_capture_*.pcapng)。
-# 保留可以拿到其他家 DPS Meter 還原,但檔案會隨時間變大。true 或 false。
+# 是否保存封包原始紀錄（logs/packet_capture_*.pcapng）。
+# 可以拿到其他家 DPS Meter 還原，但檔案會隨時間變大。true 或 false。
 savePcapng = %t
 
-# 是否保存除錯用的封包紀錄(logs/packet_log_*.ndjson)。
-# 回報問題時可附上;檔案會隨時間變大。改完需重新啟動。true 或 false。
+# 是否保存除錯用的封包紀錄（logs/packet_log_*.ndjson）。
+# 回報問題時可附上；檔案會隨時間變大。true 或 false。
 savePacketLog = %t
 
 # 啟動時是否自動開啟瀏覽器。true 或 false。
 autoOpenBrowser = %t
 
-# 自動切換 port:port 被占用時從 8030 往後試到 8040,並偵測已開啟的 mogugi。
+# 自動切換 port：port 被占用時從 8030 往後試到 8040，並偵測已開啟的 mogugi。
 # 開啟時下方的 port 設定無效。true 或 false。
 autoPort = %t
 
-# 網頁使用的 port。想同時開別家 DPS Meter 可以改,建議 8030 到 8040。
+# 網頁使用的 port。想同時開別家 DPS Meter 可以改，建議 8030 到 8040。
 port = %d
 
-# 是否允許區網內其他裝置連線（聽 0.0.0.0）。預設 false 只允許本機。true 或 false。
-# 改完需重新啟動。
+# 是否允許區網內其他裝置連線（聽 0.0.0.0）。預設 false，只允許本機。true 或 false。
 allowLan = %t
 
 # DPS 顯示方式："desktop" 在桌面視窗內顯示，"web" 改在瀏覽器顯示（桌面視窗變成控制面板）。
@@ -289,7 +288,7 @@ autoCheckUpdate = %t
 
 # 貢獻資料：把收到的全服上廣（副本掉寶、轉蛋、製作、開箱）送到魔古工坊的出貨紀錄。
 # 不送聊天、密語、隊伍、公會訊息，也不送玩家廣播；網頁上名字只顯示第一個字。
-# 平常在「訊息」分頁左下角切換，立即生效。預設 false。true 或 false。
+# 也可以在「訊息」分頁左下角切換，切換後立即生效。預設 false。true 或 false。
 contributeDrops = %t
 
 # 以下由 mogugi 自動維護，不需要手動修改。
@@ -417,12 +416,12 @@ func loadAppConfig(path string) (cfg appConfig, loadError string, created bool) 
 	if errors.Is(err, os.ErrNotExist) {
 		cfg = defaultAppConfig()
 		if werr := saveAppConfig(path, cfg); werr != nil {
-			return cfg, fmt.Sprintf("無法建立設定檔:%v", werr), false
+			return cfg, fmt.Sprintf("無法建立設定檔：%v", werr), false
 		}
 		return cfg, "", true
 	}
 	if err != nil {
-		return defaultAppConfig(), fmt.Sprintf("無法讀取設定檔:%v", err), false
+		return defaultAppConfig(), fmt.Sprintf("無法讀取設定檔：%v", err), false
 	}
 	cfg, loadError = parseAppConfig(string(b))
 	return cfg, loadError, false

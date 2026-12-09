@@ -56,10 +56,10 @@ func TestConfigGet_ShowsFileAndEffective(t *testing.T) {
 	autoPort = true
 	noPcapFile, noBrowser = true, false
 	appCfg.SavePcapng = true
-	appCfgLoadError = "設定檔格式錯誤:x"
+	appCfgLoadError = "設定檔格式錯誤：x"
 
 	v := getConfig(t)
-	if v.Path != filepath.Join(dir, appConfigFileName) || v.LoadError != "設定檔格式錯誤:x" {
+	if v.Path != filepath.Join(dir, appConfigFileName) || v.LoadError != "設定檔格式錯誤：x" {
 		t.Fatalf("view=%+v", v)
 	}
 	if !v.File.SavePcapng || v.Effective.SavePcapng || v.Effective.Port != 8030 || !v.Effective.AutoPort {
