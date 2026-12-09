@@ -74,5 +74,6 @@ onUnmounted(() => window.clearInterval(timer));
 .contrib { flex: none; display: flex; align-items: center; gap: 4px; padding: 6px 8px 6px 12px; border-top: 1px solid var(--c-line); }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--c-text-dim); flex: none; }
 .dot.on { background: var(--c-ok); }
-.help { color: var(--c-text-dim); font-size: 14px; cursor: help; }
+/* Same box as DIconButton so the ⓘ and the link icon line up. */
+.help { display: inline-flex; align-items: center; justify-content: center; width: var(--row-h); height: var(--row-h); line-height: 1; color: var(--c-text-dim); font-size: var(--fs-lg); cursor: help; }
 </style>
