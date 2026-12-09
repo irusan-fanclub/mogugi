@@ -202,6 +202,15 @@ describe('ItemsTab', () => {
         expect(headerKeys()).toEqual(want);
     });
 
+    it('重設 sits above the column list so the popover never hides it', async () => {
+        mountTab();
+        await flushPromises();
+        await openColMenu();
+        const reset = document.querySelector('[data-col-reset]')!;
+        const list = document.querySelector('.d-reorder')!;
+        expect(reset.compareDocumentPosition(list) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
     it('still opens when the saved seen-column list is not a list', async () => {
         settingsStorage.setItem('itemsColumns', JSON.stringify(['item', 'qty']));
         settingsStorage.setItem('itemsColumnsSeen', '5');

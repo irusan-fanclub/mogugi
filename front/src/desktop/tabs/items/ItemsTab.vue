@@ -124,7 +124,9 @@ const toggleCol = (key: string, on: boolean) => {
     visibleCols.value = on ? [...visibleCols.value, key] : visibleCols.value.filter(k => k !== key);
 };
 const RIGHT = new Set(['itemId', 'qty', 'pocket', 'bagPocket']);
-const colOrder = ref(mergeItemColumnOrder(loadSetting<unknown>('itemsColumnOrder', null, (_v): _v is unknown => true)));
+// mergeItemColumnOrder does the real validation.
+const anyValue = (_v: unknown): _v is unknown => true;
+const colOrder = ref(mergeItemColumnOrder(loadSetting<unknown>('itemsColumnOrder', null, anyValue)));
 watch(colOrder, v => saveSetting('itemsColumnOrder', v), { deep: true });
 const colByKey = new Map(ITEM_COLUMNS.map(c => [c.key, c]));
 const colItems = computed<ReorderItem[]>(() => colOrder.value.map(k => ({
@@ -237,13 +239,13 @@ defineExpose({ reload });
           <DIconButton icon="mdi-view-column" title="顯示欄位" :active="colMenuOpen" />
         </template>
         <div class="col-menu">
+          <DButton size="sm" data-col-reset @click="resetCols">重設</DButton>
           <DReorderList
             :items="colItems"
             checkable
             @reorder="onColReorder"
             @toggle="k => toggleCol(String(k), !visibleCols.includes(String(k)))"
           />
-          <DButton size="sm" data-col-reset @click="resetCols">重設</DButton>
         </div>
       </DMenu>
       <DButton data-export @click="exportCsv">匯出 CSV</DButton>
@@ -332,8 +334,6 @@ defineExpose({ reload });
     display: flex;
     flex-direction: column;
     min-width: 200px;
-    max-height: 60vh;
-    overflow-y: auto;
     padding: var(--space-2) var(--space-3);
     gap: var(--space-2);
 }

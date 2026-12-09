@@ -28,6 +28,13 @@ describe('DReorderList', () => {
         expect(w.emitted('reorder')).toEqual([[3, 1]]);
     });
 
+    it('a drop on a row is default-prevented so text fields do not take the key', async () => {
+        w = mount(DReorderList, { props: { items } });
+        const ev = new Event('drop', { bubbles: true, cancelable: true });
+        rows()[0].element.dispatchEvent(ev);
+        expect(ev.defaultPrevented).toBe(true);
+    });
+
     it('checkable rows emit toggle(key)', async () => {
         w = mount(DReorderList, { props: { items, checkable: true } });
         await rows()[2].find('[role="checkbox"]').trigger('click');
