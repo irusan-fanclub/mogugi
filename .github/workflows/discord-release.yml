@@ -234,11 +234,11 @@ jobs:
       R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       JSON_URL: https://cdn.elden-mogu.com/mogugi/releases.json
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           sparse-checkout: .github/scripts
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 24
 
@@ -324,10 +324,10 @@ jobs:
       R2_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
       FEED_URL: https://cdn.elden-mogu.com/mogugi/update.json
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         if: ${{ env.R2_KEY_ID != '' }}
 
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         if: ${{ env.R2_KEY_ID != '' }}
         with:
           go-version-file: go.mod
