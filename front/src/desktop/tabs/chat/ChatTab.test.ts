@@ -8,6 +8,10 @@ const api = vi.hoisted(() => ({
     getChatDays: vi.fn(), getChatDay: vi.fn(), searchChat: vi.fn(),
 }));
 vi.mock('@/lib/chatApi', () => api);
+vi.mock('@/lib/dropsApi', () => ({
+    getDrops: vi.fn().mockResolvedValue({ enabled: false, lastCount: 0, lastAtMs: 0 }),
+    putDrops: vi.fn(),
+}));
 const settings = vi.hoisted(() => ({ saveSetting: vi.fn() }));
 vi.mock('@/lib/settingsStorage', () => ({
     loadSetting: (_k: string, fallback: unknown) => fallback,
@@ -77,22 +81,22 @@ describe('ChatTab', () => {
 
     it('an eye off hides the kind under 全部, saves it, and clicking the kind still shows it', async () => {
         api.getChatDay.mockResolvedValue([
-            ev('526C', '<TRADE>/1', '', 'server', '交易一號'),
-            ev('526C', '<SYSTEM>/1', '', 'server', '系統一號'),
+            ev('8EA8', '-', '甲', 'player', '隊伍一號'),
+            ev('5276', '-', '乙', 'player', '密語一號'),
         ]);
         mountTab();
         await flushPromises();
-        expect(texts().join()).toContain('交易一號');
-        await click('[data-group="system"]');
-        await click('[data-kind="sys.trade"] [data-eye]');
-        expect(settings.saveSetting).toHaveBeenLastCalledWith('chatKindVisibility', { 'sys.trade': false });
+        expect(texts().join()).toContain('隊伍一號');
+        await click('[data-group="chat"]');
+        await click('[data-kind="chat.party"] [data-eye]');
+        expect(settings.saveSetting).toHaveBeenLastCalledWith('chatKindVisibility', { 'chat.party': false });
         await click('[data-group="all"]');
-        expect(texts().join()).not.toContain('交易一號');
-        expect(texts().join()).toContain('系統一號');
-        await click('[data-group="system"]');
-        await click('[data-kind="sys.trade"]');
+        expect(texts().join()).not.toContain('隊伍一號');
+        expect(texts().join()).toContain('密語一號');
+        await click('[data-group="chat"]');
+        await click('[data-kind="chat.party"]');
         expect(texts()).toHaveLength(1);
-        expect(texts()[0]).toContain('交易一號');
+        expect(texts()[0]).toContain('隊伍一號');
     });
 
     it('a merged duplicate announcement renders once', async () => {
@@ -139,14 +143,15 @@ describe('ChatTab', () => {
         expect(texts().join()).toContain('重播內容');
     });
 
-    it('shows 即時 without a count, keeping the explanatory foot line', async () => {
+    it('shows 即時 without a count and no foot status line', async () => {
         api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
         mountTab();
         await flushPromises();
         const text = document.body.textContent ?? '';
         expect(document.querySelector('.live')!.textContent).toBe('● 即時');
         expect(text).not.toMatch(/顯示 \d+ \/ \d+ 則/);
-        expect(text).toContain('已記錄全部種類；隱藏的種類只是不顯示');
+        expect(text).not.toContain('已記錄全部種類');
+        expect(document.querySelector('[data-side] [data-contribute]')).not.toBeNull();
     });
 
     it('a fully hidden group chip stays clickable, faded, and shows its count not 隱藏中', async () => {
@@ -166,7 +171,7 @@ describe('ChatTab', () => {
     });
 
     it('message-row badges carry the full label in the title', async () => {
-        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        api.getChatDay.mockResolvedValue([ev('526D', '2', '', 'server', '全服一號')]);
         mountTab();
         await flushPromises();
         const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;
@@ -175,7 +180,7 @@ describe('ChatTab', () => {
     });
 
     it('the badge width var follows the longest visible label', async () => {
-        api.getChatDay.mockResolvedValue([ev('526C', '<SYSTEM>/1', '', 'server', '系統一號')]);
+        api.getChatDay.mockResolvedValue([ev('526D', '2', '', 'server', '全服一號')]);
         mountTab();
         await flushPromises();
         const badge = document.querySelector<HTMLElement>('[data-chat-row] [data-badge]')!;

@@ -35,7 +35,7 @@ type effectiveConfig struct {
 
 // effectiveAppConfig reports the values this process is actually running with.
 func effectiveAppConfig() appConfig {
-	return appConfig{SavePcapng: !noPcapFile, SavePacketLog: savePacketLogRun, AutoOpenBrowser: !noBrowser, AutoPort: autoPort, Port: port, AllowLan: allowLan, AutoCheckUpdate: appCfg.AutoCheckUpdate, DpsDisplay: dpsMode(appCfg.DpsDisplay), MemoryLimitMB: memoryLimitOrDefault(appCfg.MemoryLimitMB)}
+	return appConfig{SavePcapng: !noPcapFile, SavePacketLog: savePacketLogRun, AutoOpenBrowser: !noBrowser, AutoPort: autoPort, Port: port, AllowLan: allowLan, AutoCheckUpdate: appCfg.AutoCheckUpdate, ContributeDrops: appCfg.ContributeDrops, DpsDisplay: dpsMode(appCfg.DpsDisplay), MemoryLimitMB: memoryLimitOrDefault(appCfg.MemoryLimitMB)}
 }
 
 func currentAppConfigView() appConfigView {
@@ -82,6 +82,7 @@ func httpHandlerConfig(w http.ResponseWriter, r *http.Request) {
 		c.TrayHintShown, c.Window, c.ChartWindows = appCfg.TrayHintShown, appCfg.Window, appCfg.ChartWindows // desktop state survives PUT
 		c.OverlayHotkey, c.OverlayVisibleHotkey, c.Overlays = appCfg.OverlayHotkey, appCfg.OverlayVisibleHotkey, appCfg.Overlays
 		c.UI = appCfg.UI
+		c.ContributeDrops = appCfg.ContributeDrops // toggled from the chat tab via /api/drops
 		if body.SavePacketLog != nil {
 			c.SavePacketLog = *body.SavePacketLog
 		} else {
@@ -113,7 +114,7 @@ func httpHandlerConfig(w http.ResponseWriter, r *http.Request) {
 		}
 		path := appConfigPath()
 		if err := saveAppConfig(path, c); err != nil {
-			writeConfigError(w, http.StatusInternalServerError, fmt.Sprintf("寫入設定檔失敗:%v", err))
+			writeConfigError(w, http.StatusInternalServerError, fmt.Sprintf("寫入設定檔失敗：%v", err))
 			return
 		}
 		appCfg, appCfgLoadError = c, ""

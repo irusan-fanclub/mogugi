@@ -38,6 +38,18 @@ func Status() bool {
 	return d.MachineID == currentMachineID()
 }
 
+// Code returns license.dat's code string verbatim, only while Status() holds.
+func Code() (string, bool) {
+	if !Status() {
+		return "", false
+	}
+	d, err := readLicenseData()
+	if err != nil {
+		return "", false
+	}
+	return d.Code, true
+}
+
 // Activate validates a freshly issued code (signature + activation window) and, on success,
 // binds it to this machine by writing license.dat. Returns ErrInvalid or ErrExpired on failure.
 func Activate(code string) error {

@@ -1,7 +1,7 @@
 import type { eventGameMessage } from '../protocols';
-import { classify, kindById, isKindVisible, type ChatKind, type KindVisibility } from './chatKinds';
+import { classify, isKindVisible, type ChatKind, type KindVisibility } from './chatKinds';
 
-export interface ChatRow { e: eventGameMessage; kind: ChatKind; alsoKinds: string[]; index: number }
+export interface ChatRow { e: eventGameMessage; kind: ChatKind; index: number }
 
 const MERGE_WINDOW_MS = 1000;
 const isAnn1 = (e: eventGameMessage) => e.Opcode === '526C' && e.Type === '<ALL_CHANNELS>/8';
@@ -14,7 +14,7 @@ export function buildRows(events: eventGameMessage[]): ChatRow[] {
     for (let i = 0; i < events.length; i++) {
         if (used.has(i)) continue;
         const e = events[i];
-        const row: ChatRow = { e, kind: classify(e), alsoKinds: [], index: i };
+        const row: ChatRow = { e, kind: classify(e), index: i };
         const wantAnn1 = isAnn2(e);
         if (wantAnn1 || isAnn1(e)) {
             for (let j = i + 1; j < events.length && events[j].AtMs - e.AtMs <= MERGE_WINDOW_MS; j++) {
@@ -22,8 +22,6 @@ export function buildRows(events: eventGameMessage[]): ChatRow[] {
                 if (used.has(j) || o.Message !== e.Message || !(wantAnn1 ? isAnn1(o) : isAnn2(o))) continue;
                 used.add(j);
                 row.e = wantAnn1 ? o : e;
-                row.kind = kindById('ann.server1')!;
-                row.alsoKinds = ['ann.server2'];
                 break;
             }
         }
@@ -33,7 +31,7 @@ export function buildRows(events: eventGameMessage[]): ChatRow[] {
 }
 
 export function rowVisible(row: ChatRow, v: KindVisibility): boolean {
-    return isKindVisible(row.kind.id, v) || row.alsoKinds.some(id => isKindVisible(id, v));
+    return isKindVisible(row.kind.id, v);
 }
 
 export function displayText(row: ChatRow): string {
@@ -52,7 +50,7 @@ export function displayName(row: ChatRow): string {
     return e.From;
 }
 
-/** Badge text: variants that share a name (全服公告1/2) show as one label. */
+/** Badge text: variants that share a name (野外Boss1/2) show as one label. */
 export function badgeLabel(kind: ChatKind): string {
     return kind.label.replace(/\d+$/, '');
 }

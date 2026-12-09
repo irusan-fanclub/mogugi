@@ -3,6 +3,8 @@ import type { eventGameMessage } from '../protocols';
 export type ChatGroup = 'chat' | 'broadcast' | 'announce' | 'system' | 'combat' | 'other';
 export interface ChatKind {
     id: string; group: ChatGroup; label: string; opcode?: string; type?: string;
+    /** More opcode/type pairs that also map to this kind (the game sends 全服公告 twice). */
+    alt?: Array<{ opcode: string; type: string }>;
     senders?: Array<'server' | 'self' | 'player' | 'npc'>; defaultVisible: boolean; unsupported?: boolean;
 }
 
@@ -28,16 +30,15 @@ export const CHAT_KINDS: ChatKind[] = [
     k('bc.player1', 'broadcast', '玩家廣播1', '526C', '<ALL_CHANNELS>/11', true),
     k('bc.player2', 'broadcast', '玩家廣播2', '526D', '13', true),
     k('bc.shop', 'broadcast', '個人商店', '526C', '<PERSONALSHOP>/7', true),
-    k('ann.server1', 'announce', '全服公告1', '526C', '<ALL_CHANNELS>/8', true),
-    k('ann.server2', 'announce', '全服公告2', '526D', '2', true),
-    k('ann.fieldBoss1', 'announce', '野外Boss1', '526D', '14', true),
-    k('ann.fieldBoss2', 'announce', '野外Boss2', '526D', '1', true, ['server']),
-    k('ann.event', 'announce', '活動預告', '526D', '8', true),
-    k('ann.world', 'announce', '世界事件', '526D', '6', true),
+    { ...k('ann.server', 'announce', '全服公告', '526C', '<ALL_CHANNELS>/8', true), alt: [{ opcode: '526D', type: '2' }] },
+    k('ann.fieldBoss1', 'announce', '野外Boss1', '526D', '14', false),
+    k('ann.fieldBoss2', 'announce', '野外Boss2', '526D', '1', false, ['server']),
+    k('ann.event', 'announce', '活動預告', '526D', '8', false),
+    k('ann.world', 'announce', '世界事件', '526D', '6', false),
     k('ann.region', 'announce', '區域事件', '526D', '3', false, ['server']),
-    k('sys.msg1', 'system', '系統訊息1', '526C', '<SYSTEM>/1', true),
-    k('sys.msg2', 'system', '系統訊息2', '5287', '<SYSTEM>', true),
-    k('sys.trade', 'system', '交易', '526C', '<TRADE>/1', true),
+    k('sys.msg1', 'system', '系統訊息1', '526C', '<SYSTEM>/1', false),
+    k('sys.msg2', 'system', '系統訊息2', '5287', '<SYSTEM>', false),
+    k('sys.trade', 'system', '交易', '526C', '<TRADE>/1', false),
     k('sys.livingExp', 'system', '生產經驗值', '526C', '<LIVING>/1', false),
     k('sys.skillExp', 'system', '探險經驗值', '526C', '<SKILL>/10', false),
     k('sys.subskill1', 'system', '生活技能1', '526C', '<SUBSKILL>/1', false),
@@ -59,7 +60,9 @@ export function kindById(id: string): ChatKind | undefined { return byId.get(id)
 export function classify(e: eventGameMessage): ChatKind {
     for (const kind of CHAT_KINDS) {
         if (kind.unsupported || !kind.opcode) continue;
-        if (kind.opcode !== e.Opcode || kind.type !== e.Type) continue;
+        const hit = (kind.opcode === e.Opcode && kind.type === e.Type)
+            || !!kind.alt?.some(a => a.opcode === e.Opcode && a.type === e.Type);
+        if (!hit) continue;
         if (kind.senders && !(kind.senders as string[]).includes(e.SenderKind)) continue;
         return kind;
     }

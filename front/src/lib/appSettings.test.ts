@@ -52,7 +52,7 @@ describe('saveHints', () => {
 
 describe('notes', () => {
     it('formats the load-error note', () => {
-        expect(loadErrorNote('設定檔格式錯誤:x')).toBe('設定檔有問題,已改用預設值:設定檔格式錯誤:x。修好檔案後重啟即可。');
+        expect(loadErrorNote('設定檔格式錯誤：x')).toBe('設定檔有問題，已改用預設值：設定檔格式錯誤：x。修好檔案後重啟即可。');
     });
 });
 

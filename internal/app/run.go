@@ -316,6 +316,7 @@ func startConnectionWatchdog(ctx context.Context, pub *eventPublisher, ctl *capt
 				continue
 			}
 			publishStatus(len(conns) > 0)
+			setCurrentGameServer(gameServerForConns(conns))
 			if len(conns) == 0 {
 				continue
 			}

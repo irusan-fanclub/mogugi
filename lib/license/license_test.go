@@ -249,3 +249,21 @@ func TestLicenseFilePathOverrideBeatsEnv(t *testing.T) {
 		t.Errorf("licenseFilePath() = %q, want %q", got, want)
 	}
 }
+
+func TestCode_VerbatimOnlyWhenActive(t *testing.T) {
+	priv := setupActivated(t)
+	if c, ok := Code(); ok || c != "" {
+		t.Fatalf("no license: Code()=%q,%v", c, ok)
+	}
+	code := mintCode(t, priv, time.Now().Unix(), 42, "u")
+	if err := Activate(code); err != nil {
+		t.Fatal(err)
+	}
+	if c, ok := Code(); !ok || c != code {
+		t.Fatalf("Code()=%q,%v want %q", c, ok, code)
+	}
+	writeActivatedAt(t, priv, time.Now().Add(-31*24*time.Hour).Unix())
+	if _, ok := Code(); ok {
+		t.Fatal("expired code still returned")
+	}
+}

@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { fitTabs } from './tabFit';
+import type { TabLabelMode } from '../tabLabelMode';
 
-interface TabItem { id: string; label: string }
+interface TabItem { id: string; label: string; icon?: string }
 interface PinnedItem extends TabItem { icon: string }
 
-const props = defineProps<{ tabs: TabItem[]; pinned: PinnedItem[] }>();
+const props = withDefaults(defineProps<{ tabs: TabItem[]; pinned: PinnedItem[]; mode?: TabLabelMode }>(), { mode: 'text' });
+const showIcon = (t: TabItem) => !!t.icon && props.mode !== 'text';
+const showText = (t: TabItem) => !t.icon || props.mode !== 'icon';
 const model = defineModel<string>();
 
 const MORE_W = 36;
@@ -48,7 +51,7 @@ onBeforeUnmount(() => {
     ro?.disconnect();
     document.removeEventListener('pointerdown', onDocDown);
 });
-watch([() => props.tabs, model], () => nextTick(measure), { deep: true });
+watch([() => props.tabs, model, () => props.mode], () => nextTick(measure), { deep: true });
 
 function pick(id: string) {
     model.value = id;
@@ -68,9 +71,12 @@ function pick(id: string) {
         :class="{ on: model === t.id }"
         :aria-selected="model === t.id"
         :data-tab="t.id"
+        :title="showText(t) ? undefined : t.label"
+        :aria-label="t.label"
         @click="pick(t.id)"
       >
-        {{ t.label }}
+        <i v-if="showIcon(t)" class="mdi" :class="t.icon" />
+        <span v-if="showText(t)">{{ t.label }}</span>
       </button>
       <div v-if="hidden.length" class="more-wrap" data-more-wrap>
         <button
@@ -93,7 +99,7 @@ function pick(id: string) {
             :data-menu-tab="t.id"
             @click="pick(t.id)"
           >
-            {{ t.label }}
+            <i v-if="t.icon" class="mdi" :class="t.icon" /> {{ t.label }}
           </button>
         </div>
       </div>
@@ -116,7 +122,10 @@ function pick(id: string) {
       </button>
     </div>
     <div ref="ghost" class="ghost" aria-hidden="true">
-      <span v-for="t in tabs" :key="t.id" class="tab">{{ t.label }}</span>
+      <span v-for="t in tabs" :key="t.id" class="tab">
+        <i v-if="showIcon(t)" class="mdi" :class="t.icon" />
+        <span v-if="showText(t)">{{ t.label }}</span>
+      </span>
     </div>
   </div>
 </template>
@@ -144,7 +153,9 @@ function pick(id: string) {
     font-size: var(--fs-md);
     white-space: nowrap;
     cursor: pointer;
+    gap: 5px;
 }
+.tab .mdi { font-size: var(--fs-lg); }
 .tab:hover { color: var(--c-text); background: var(--c-surface); }
 .tab:focus-visible { outline: 1px solid var(--c-accent); outline-offset: -2px; }
 .tab.on { color: var(--c-text); border-bottom-color: var(--c-accent); }

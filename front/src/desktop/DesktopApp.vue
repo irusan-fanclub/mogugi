@@ -16,6 +16,7 @@ import Notices from './shell/Notices.vue';
 import LicenseScreen from './shell/LicenseScreen.vue';
 import { LICENSE_GUARD_KEY, SESSION_KEY, TAB_SWITCH_KEY } from './session';
 import { PINNED_TABS, TABS } from './tabs/registry';
+import { tabLabelMode } from './tabLabelMode';
 import { startChartHub } from './windows/chartHub';
 import { startOverlayLink } from './overlay/overlayLink';
 import { startFrameRecords } from './overlay/frameRecords';
@@ -169,7 +170,7 @@ onBeforeUnmount(() => {
         :source="session.source.value"
       />
       <Notices :session="session" />
-      <TabBar v-model="tab" :tabs="TABS" :pinned="PINNED_TABS" />
+      <TabBar v-model="tab" :tabs="TABS" :pinned="PINNED_TABS" :mode="tabLabelMode" />
       <main class="content">
         <KeepAlive>
           <component :is="current.component" :key="current.id" />

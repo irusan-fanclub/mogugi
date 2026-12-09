@@ -118,6 +118,9 @@ func StartServer(ctx context.Context, opt ServerOptions) (*Server, error) {
 	} else {
 		go runPacketWriter(ctx, pub)
 		go runChatLogWriter(ctx, pub)
+		currentDrops = newDropsUploader()
+		currentDrops.SetEnabled(appCfg.ContributeDrops)
+		go currentDrops.run(ctx, pub)
 	}
 
 	if opt.Replay == nil {

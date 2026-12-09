@@ -36,7 +36,7 @@ func TestParseAppConfig_AutoPortKey(t *testing.T) {
 func TestParseAppConfig_TypeAndSyntaxErrors(t *testing.T) {
 	for _, text := range []string{`port = "8030"`, "savePcapng = maybe\n", "port = 8030\nport = 8031\n"} {
 		got, msg := parseAppConfig(text)
-		if !strings.HasPrefix(msg, "設定檔格式錯誤:") || !reflect.DeepEqual(got, defaultAppConfig()) {
+		if !strings.HasPrefix(msg, "設定檔格式錯誤：") || !reflect.DeepEqual(got, defaultAppConfig()) {
 			t.Fatalf("%q -> %+v msg=%q", text, got, msg)
 		}
 	}
