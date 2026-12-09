@@ -7,8 +7,8 @@ function ev(opcode: string, type: string, sender: string, extra: Partial<eventGa
 }
 
 describe('chat kinds', () => {
-    it('has the 30 table rows and six groups', () => {
-        expect(CHAT_KINDS).toHaveLength(30);
+    it('has the 29 table rows and six groups', () => {
+        expect(CHAT_KINDS).toHaveLength(29);
         expect(CHAT_GROUPS.map(g => g.label)).toEqual(['聊天', '廣播', '公告', '系統', '戰鬥', '其他']);
     });
     it('every supported kind is reachable from its own opcode/type/first sender', () => {
@@ -17,6 +17,10 @@ describe('chat kinds', () => {
             const got = classify(ev(k.opcode!, k.type!, k.senders?.[0] ?? 'server'));
             expect(got.id).toBe(k.id);
         }
+    });
+    it('both 全服公告 copies are one kind', () => {
+        expect(classify(ev('526C', '<ALL_CHANNELS>/8', 'server')).id).toBe('ann.server');
+        expect(classify(ev('526D', '2', 'server')).id).toBe('ann.server');
     });
     it('unsupported kinds never match', () => {
         expect(CHAT_KINDS.filter(k => k.unsupported).map(k => k.id)).toEqual(['chat.guild', 'chat.family']);

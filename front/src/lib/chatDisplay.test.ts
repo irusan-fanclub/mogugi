@@ -13,29 +13,27 @@ describe('buildRows', () => {
     it('merges duplicate announcements within 1000 ms', () => {
         const rows = buildRows([a(1000), b(2000)]);
         expect(rows).toHaveLength(1);
-        expect(rows[0].kind.id).toBe('ann.server1');
-        expect(rows[0].alsoKinds).toEqual(['ann.server2']);
+        expect(rows[0].kind.id).toBe('ann.server');
         expect(rows[0].index).toBe(0);
     });
     it('merges when 526D comes first and keeps the earlier index', () => {
         const rows = buildRows([b(1000), a(1500)]);
         expect(rows).toHaveLength(1);
-        expect(rows[0].kind.id).toBe('ann.server1');
+        expect(rows[0].kind.id).toBe('ann.server');
         expect(rows[0].index).toBe(0);
     });
     it('does not merge at 1001 ms or with different text', () => {
         expect(buildRows([a(1000), b(2001)])).toHaveLength(2);
         expect(buildRows([a(1000, 'p'), b(1100, 'q')])).toHaveLength(2);
     });
-    it('lone 526D is server2', () => {
-        const rows = buildRows([b(1000)]);
-        expect(rows[0].kind.id).toBe('ann.server2');
-        expect(rows[0].alsoKinds).toEqual([]);
+    it('either copy alone is still 全服公告', () => {
+        expect(buildRows([a(1000)])[0].kind.id).toBe('ann.server');
+        expect(buildRows([b(1000)])[0].kind.id).toBe('ann.server');
     });
-    it('a merged row is visible when only its second kind is', () => {
+    it('one switch hides both copies', () => {
         const row = buildRows([a(1000), b(1000)])[0];
-        expect(rowVisible(row, { 'ann.server1': false })).toBe(true);
-        expect(rowVisible(row, { 'ann.server1': false, 'ann.server2': false })).toBe(false);
+        expect(rowVisible(row, {})).toBe(true);
+        expect(rowVisible(row, { 'ann.server': false })).toBe(false);
     });
 });
 
@@ -62,8 +60,8 @@ describe('display', () => {
 
 describe('badgeLabel', () => {
     it('drops the trailing variant number', () => {
-        expect(badgeLabel(kindById('ann.server1')!)).toBe('全服公告');
-        expect(badgeLabel(kindById('ann.server2')!)).toBe('全服公告');
+        expect(badgeLabel(kindById('ann.fieldBoss1')!)).toBe('野外Boss');
+        expect(badgeLabel(kindById('ann.server')!)).toBe('全服公告');
         expect(badgeLabel(kindById('chat.npc')!)).toBe('NPC與怪物');
     });
 

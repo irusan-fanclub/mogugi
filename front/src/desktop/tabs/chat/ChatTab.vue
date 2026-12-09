@@ -105,7 +105,7 @@ const SCOPES: Array<{ value: Scope; label: string }> = [
 const dayItems = computed(() => dayList.value.map(d => ({ value: d.date, title: `${d.date.slice(0, 4)}/${mmdd(d.date)}` })));
 
 function kindPass(row: ChatRow): boolean {
-    if (sub.value) return row.kind.id === sub.value || row.alsoKinds.includes(sub.value);
+    if (sub.value) return row.kind.id === sub.value;
     if (!rowVisible(row, visibility.value)) return false;
     return group.value === 'all' || row.kind.group === group.value;
 }
@@ -130,7 +130,7 @@ async function runSearch() {
     try {
         const res = await searchChat(
             { q: q.value.trim(), name: who.value, ...(scope.value === 'range' ? { from, to } : {}) },
-            e => kindPass({ e, kind: classify(e), alsoKinds: [], index: 0 }),
+            e => kindPass({ e, kind: classify(e), index: 0 }),
             undefined,
             () => my === searchSeq,
         );
@@ -237,7 +237,7 @@ watch(replaying, async r => {
 }, { immediate: true });
 
 const hitDate = (h: ChatHit) => mmdd(h.date);
-const hitRow = (h: ChatHit): ChatRow => ({ e: h.event, kind: classify(h.event), alsoKinds: [], index: h.index });
+const hitRow = (h: ChatHit): ChatRow => ({ e: h.event, kind: classify(h.event), index: h.index });
 const liveText = computed(() => {
     if (replaying.value) return '重播中';
     if (curDate.value !== today.value) return '過去的紀錄';

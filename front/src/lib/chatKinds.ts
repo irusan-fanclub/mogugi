@@ -3,6 +3,8 @@ import type { eventGameMessage } from '../protocols';
 export type ChatGroup = 'chat' | 'broadcast' | 'announce' | 'system' | 'combat' | 'other';
 export interface ChatKind {
     id: string; group: ChatGroup; label: string; opcode?: string; type?: string;
+    /** More opcode/type pairs that also map to this kind (the game sends 全服公告 twice). */
+    alt?: Array<{ opcode: string; type: string }>;
     senders?: Array<'server' | 'self' | 'player' | 'npc'>; defaultVisible: boolean; unsupported?: boolean;
 }
 
@@ -28,8 +30,7 @@ export const CHAT_KINDS: ChatKind[] = [
     k('bc.player1', 'broadcast', '玩家廣播1', '526C', '<ALL_CHANNELS>/11', true),
     k('bc.player2', 'broadcast', '玩家廣播2', '526D', '13', true),
     k('bc.shop', 'broadcast', '個人商店', '526C', '<PERSONALSHOP>/7', true),
-    k('ann.server1', 'announce', '全服公告1', '526C', '<ALL_CHANNELS>/8', true),
-    k('ann.server2', 'announce', '全服公告2', '526D', '2', true),
+    { ...k('ann.server', 'announce', '全服公告', '526C', '<ALL_CHANNELS>/8', true), alt: [{ opcode: '526D', type: '2' }] },
     k('ann.fieldBoss1', 'announce', '野外Boss1', '526D', '14', true),
     k('ann.fieldBoss2', 'announce', '野外Boss2', '526D', '1', true, ['server']),
     k('ann.event', 'announce', '活動預告', '526D', '8', true),
@@ -59,7 +60,9 @@ export function kindById(id: string): ChatKind | undefined { return byId.get(id)
 export function classify(e: eventGameMessage): ChatKind {
     for (const kind of CHAT_KINDS) {
         if (kind.unsupported || !kind.opcode) continue;
-        if (kind.opcode !== e.Opcode || kind.type !== e.Type) continue;
+        const hit = (kind.opcode === e.Opcode && kind.type === e.Type)
+            || !!kind.alt?.some(a => a.opcode === e.Opcode && a.type === e.Type);
+        if (!hit) continue;
         if (kind.senders && !(kind.senders as string[]).includes(e.SenderKind)) continue;
         return kind;
     }
