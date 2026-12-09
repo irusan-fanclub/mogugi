@@ -15,7 +15,7 @@ Mabinogi damage meter for the Taiwan region. Go backend + Vue frontend, forked f
 
 ## 貢獻資料（出貨紀錄）
 
-「遊戲訊息」分頁左下角的「貢獻資料」開關，預設關閉，設定存在 `mogugi-config.toml` 的 `contributeDrops`。
+「訊息」分頁左下角的「貢獻資料」開關，預設關閉，設定存在 `mogugi-config.toml` 的 `contributeDrops`。
 
 - 開啟後，mogugi 會把收到的全服上廣（副本掉寶、轉蛋、製作、開箱）送到魔古工坊的[出貨紀錄](https://mabinogi.elden-mogu.com/drops/)。
 - 只送 0x526D 第 2 類、符合這四種句型的上廣原文；不送聊天、密語、隊伍、公會訊息，也不送玩家廣播。網頁上名字只顯示第一個字。

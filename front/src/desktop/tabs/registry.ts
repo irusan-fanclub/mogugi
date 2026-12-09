@@ -18,7 +18,7 @@ const ALL_TABS: TabDef[] = [
     { id: 'battle', label: '戰鬥', icon: 'mdi-sword-cross', component: BattleTab },
     { id: 'records', label: '紀錄', icon: 'mdi-history', component: RecordsTab },
     { id: 'drops', label: '掉落', icon: 'mdi-treasure-chest', component: DropsTab },
-    { id: 'chat', label: '遊戲訊息', icon: 'mdi-message-text-outline', component: ChatTab },
+    { id: 'chat', label: '訊息', icon: 'mdi-message-text-outline', component: ChatTab },
     { id: 'characters', label: '角色', icon: 'mdi-account-outline', component: CharactersTab },
     { id: 'items', label: '物品', icon: 'mdi-bag-personal-outline', component: ItemsTab },
     { id: 'equipment', label: '裝備', icon: 'mdi-shield-sword-outline', component: EquipmentTab },

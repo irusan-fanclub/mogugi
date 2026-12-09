@@ -15,7 +15,7 @@ const senders = (s?: string[]) => (s ?? []).map(x => SENDER[x]).join('、');
 </script>
 
 <template>
-  <DDialog v-model="open" title="遊戲訊息：分類一覽" :width="760">
+  <DDialog v-model="open" title="訊息：分類一覽" :width="760">
     <table class="tbl" data-kind-table :style="{ '--badge-w': badgeW }">
       <thead>
         <tr><th /><th>類別</th><th>標籤</th><th class="op">Opcode</th><th class="op">Type</th><th class="op">發送者</th><th class="num">當天數量</th></tr>
