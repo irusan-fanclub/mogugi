@@ -45,8 +45,9 @@ func TestSessionResetClearsZone(t *testing.T) {
 	p.handleSetLocation(setLocationPacket(1, 35001))
 	p.switchReader(nil, "replay", true)
 	p.flushNow()
-	if got := zonesOf(ch); len(got) != 2 || !got[0] || got[1] {
-		t.Fatalf("zone events = %v, want [true false]", got)
+	// The unread old zone (true) is dropped by the switch; only the reset's remains.
+	if got := zonesOf(ch); len(got) != 1 || got[0] {
+		t.Fatalf("zone events = %v, want [false]", got)
 	}
 	if z := p.zoneEvt.Load(); z == nil || z.InDungeon {
 		t.Fatalf("stored zone = %+v, want InDungeon=false", z)

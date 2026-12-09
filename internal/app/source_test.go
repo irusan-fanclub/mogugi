@@ -379,3 +379,58 @@ func TestReplayNoGameStreamReturnsLiveWithErr(t *testing.T) {
 		t.Fatalf("resume=%d", hook.resume)
 	}
 }
+
+// Stopping a replay drops what the UI had not read yet, keeping only the
+// system events it still needs; writer clients keep every batch.
+func TestStopReplayDropsUnreadUIBacklog(t *testing.T) {
+	c, pub, _ := sourceFixture(t)
+	file := filepath.Join(t.TempDir(), "cap.pcapng")
+	synthPcapng(t, file, snapshotPacket())
+	t.Cleanup(c.StopReplay)
+	if err := c.StartReplay(file, ReplayOptions{}); err != nil {
+		t.Fatal(err)
+	}
+	waitFinished(t, c)
+
+	ui := make(chan []event.IEvent, 100)
+	writer := make(chan []event.IEvent, 100)
+	pub.addClient(context.Background(), ui)
+	pub.addClientOpt(context.Background(), writer, true)
+	for len(ui) > 0 { // the join snapshot
+		<-ui
+	}
+	stale := &event.EventGameMessage{EventBase: event.EventBase{EventId: event.EventIdGameMessage, Id: "0"}}
+	cfg := &event.EventConfigChanged{EventBase: event.EventBase{EventId: event.EventIdConfigChanged, Id: "0"}}
+	for i := 0; i < 5; i++ {
+		pub.publish(stale)
+		pub.flushNow()
+	}
+	pub.publish(cfg)
+	pub.flushNow()
+	if len(ui) < 6 {
+		t.Fatalf("ui backlog = %d batches, want the 6 just published", len(ui))
+	}
+
+	c.StopReplay()
+	sawCfg, sawReset := false, false
+	for len(ui) > 0 {
+		for _, e := range <-ui {
+			switch e.GetEventId() {
+			case event.EventIdGameMessage:
+				if !sawReset {
+					t.Fatal("stale replay event delivered after StopReplay")
+				}
+			case event.EventIdConfigChanged:
+				sawCfg = true
+			case event.EventIdSessionReset:
+				sawReset = true
+			}
+		}
+	}
+	if !sawCfg || !sawReset {
+		t.Fatalf("config kept=%v reset seen=%v", sawCfg, sawReset)
+	}
+	if len(writer) == 0 { // its join snapshot must survive the purge
+		t.Fatal("writer queue was purged")
+	}
+}
