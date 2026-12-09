@@ -101,7 +101,7 @@ func openItemStore(path string) (*itemStore, error) {
 
 func (s *itemStore) Close() { _ = s.db.Close() }
 
-// upsertEntityTx keeps a previously learned account (excluded row has '').
+// upsertEntityTx keeps a previously learned account when the new row's is empty.
 func upsertEntityTx(tx *sql.Tx, m entityMeta) error {
 	_, err := tx.Exec(`INSERT INTO entities (id, name, master, race_id, updated_at)
 		VALUES (?, ?, ?, ?, ?)
@@ -249,8 +249,8 @@ func (s *itemStore) ReadIndex() ([]IndexEntity, error) {
 			Balance: uint32(bal.Int64), Critical: uint32(crit.Int64),
 			BagItemID: uint32(bagId.Int64), Pocket: uint32(pocket.Int64),
 			BagPocket: uint32(bagPocket.Int64),
-			BagName: bagName.String, Colors: decodeColors(colors.String),
-			Metalware: decodeMetalware(metalware.String),
+			BagName:   bagName.String, Colors: decodeColors(colors.String),
+			Metalware:     decodeMetalware(metalware.String),
 			PrefixEffects: decodeEffects(pfx.String), SuffixEffects: decodeEffects(sfx.String),
 			BlessEffects: decodeEffects(bless.String), RelicEffects: decodeEffects(relic.String),
 			Metadata: metadata.String,

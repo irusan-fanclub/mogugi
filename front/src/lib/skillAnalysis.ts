@@ -1,6 +1,7 @@
 import type { EntityDamage } from '@/eventActor';
 import { isExcluded, type Span } from './activeDps';
 import { computeCritStats } from './critStats';
+import { canonCC } from './effectTimeline';
 import { activeCounts } from './skillRows';
 
 export const MAX_GROUPS = 6;
@@ -29,8 +30,10 @@ export function isGroupsState(v: unknown): v is SkillGroupsState {
     return ok && s.groups.some(g => g.id === s.baseId);
 }
 
+// Ids compare after alias merging, so a stored 913 still matches 912 and back.
 export function matchesGroup(self: number[], target: number[], g: SkillGroup): boolean {
-    return g.conds.every(c => (c.side === 'self' ? self : target).includes(c.ccId) === c.has);
+    const has = (list: number[], id: number) => list.some(x => canonCC(x) === canonCC(id));
+    return g.conds.every(c => has(c.side === 'self' ? self : target, c.ccId) === c.has);
 }
 
 export function addGroup(s: SkillGroupsState): SkillGroupsState {
@@ -86,7 +89,8 @@ export function skillStats(i: { hits: EntityDamage[]; castAts: number[]; exclude
     const act = activeCounts(hits, castAts.map(At => ({ At })), excluded);
     return {
         casts,
-        castsPerSec: casts && perSec ? casts / perSec : null,
+        // Active casts over active seconds: both sides skip excluded time.
+        castsPerSec: act.casts && perSec ? act.casts / perSec : null,
         castGapAvg: casts >= 2 ? (castAts[casts - 1] - castAts[0]) / (casts - 1) : null,
         castGapMax: gapMax,
         ...samplesOf(hits),
@@ -137,7 +141,8 @@ export function groupStats(hits: EntityDamage[], castAts: number[], s: SkillGrou
 
 export function coverage(hits: EntityDamage[], side: CondSide, ccId: number): number {
     if (!hits.length) return 0;
-    const n = hits.filter(d => (side === 'self' ? d.Conditions : d.TargetConditions).some(c => c.CCId === ccId)).length;
+    const want = canonCC(ccId);
+    const n = hits.filter(d => (side === 'self' ? d.Conditions : d.TargetConditions).some(c => canonCC(c.CCId) === want)).length;
     return n / hits.length;
 }
 

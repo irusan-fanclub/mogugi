@@ -22,6 +22,15 @@ describe('segmentsOf', () => {
     });
 });
 
+describe('segmentsOf aliases', () => {
+    it('counts an alias as the id it merges into', () => {
+        const alias = (At: number, CCId: number | null): EntityConditionState => ({ At, List: CCId ? [{ CCId, AttackerId: '' } as any] : [] });
+        const h = [alias(0, 912), alias(5, 913), alias(10, null)];
+        expect(segmentsOf(h, 912, resolve, 99)).toEqual([{ a: 0, b: 10, by: '' }]);
+        expect(segmentsOf(h, 913, resolve, 99)).toEqual([{ a: 0, b: 10, by: '' }]);
+    });
+});
+
 describe('gapsOf', () => {
     it('subtracts invincible', () => {
         const segs = [{ a: 0, b: 10, by: '' }, { a: 30, b: 40, by: '' }];

@@ -141,7 +141,7 @@ func TestSweepSetsAsideCorruptGzAndKeepsPlain(t *testing.T) {
 	}
 	sweepBattleFiles(context.Background(), dir, func() string { return "" })
 	// The plain record is kept; the same sweep may then compress it afresh.
-	if !fileExists(p+".gz.corrupt") {
+	if !fileExists(p + ".gz.corrupt") {
 		t.Fatal("corrupt gz must be set aside")
 	}
 	if fileExists(p) {

@@ -251,6 +251,7 @@ func TestReplayGzDeliversEventsAndClient(t *testing.T) {
 }
 
 const metaLine = `{"Kind":"meta","Code":"brileith","Tier":"NRD_1S","Player":"a","StartedAtLocal":"2026-08-17T09:00:00+08:00"}` + "\n"
+
 var sumLine = fmt.Sprintf(`{"Kind":"summary","SummaryVersion":%d}`+"\n", summaryVersion)
 
 func TestReopenAfterCompressKeepsBothRecords(t *testing.T) {

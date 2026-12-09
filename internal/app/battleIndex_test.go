@@ -163,7 +163,6 @@ func TestScanBattleRecordsReadsSummaryTail(t *testing.T) {
 	}
 }
 
-
 // Backfill: summary-less closed files get a current-version summary
 // appended (Cleared unknown without down events); stale (v1 / outdated
 // version) summaries are replaced in place; files already at the current
@@ -234,7 +233,6 @@ func TestBackfillSummaries(t *testing.T) {
 		}
 	}
 }
-
 
 func TestBattleNotesRoundTrip(t *testing.T) {
 	dir := t.TempDir()

@@ -1,6 +1,7 @@
 import type { EntityConditionState } from '@/eventActor';
 import { activeSeconds, type Span } from './activeDps';
 import type { ResolveAttacker } from './conditionTimeline';
+import { canonCC } from './effectTimeline';
 
 // Segments closer than this are one refresh, not a gap.
 export const MERGE_GAP_SEC = 0.05;
@@ -14,10 +15,12 @@ export function segmentsOf(
     resolve: ResolveAttacker,
     endSec: number,
 ): StatusSeg[] {
+    // Aliases (913 for 912 …) count as the id they merge into, like the battle tab.
+    const want = canonCC(ccId);
     const raw: StatusSeg[] = [];
     let open: StatusSeg | null = null;
     for (const state of history) {
-        const c = state.List.find(x => x.CCId === ccId);
+        const c = state.List.find(x => canonCC(x.CCId) === want);
         if (c && !open) {
             open = { a: state.At, b: endSec, by: c.AttackerId ? resolve(c.AttackerId).name : '' };
         } else if (!c && open) {

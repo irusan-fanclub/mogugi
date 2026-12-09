@@ -434,3 +434,12 @@ func TestStopReplayDropsUnreadUIBacklog(t *testing.T) {
 		t.Fatal("writer queue was purged")
 	}
 }
+
+// CaptureStatus is sent only on change and is not in history, so a purge
+// must keep it or the status dot stays stale.
+func TestKeptOnPurgeKeepsCaptureStatus(t *testing.T) {
+	e := &event.EventCaptureStatus{EventBase: event.EventBase{EventId: event.EventIdCaptureStatus}}
+	if !keptOnPurge(e) {
+		t.Fatal("CaptureStatus dropped by the purge")
+	}
+}

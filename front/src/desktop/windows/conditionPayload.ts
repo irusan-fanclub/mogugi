@@ -2,7 +2,7 @@ import type { ChartSpec } from '@/lib/chartProtocol';
 import { actorManager, condNameMap, raceNameMap, timeRangeMax, timeRangeMin } from '@/store';
 import { activeSeconds, type Span } from '@/lib/activeDps';
 import { arcanaTitle } from '@/lib/arcana';
-import { CC_MERGE_MAP } from '@/lib/effectTimeline';
+import { canonCC } from '@/lib/effectTimeline';
 import { statsWindow, type ResolveAttacker } from '@/lib/conditionTimeline';
 import { loadSetting, saveSetting, settingsStorage } from '@/lib/settingsStorage';
 import { loadSelfTracked } from '@/lib/ccTracking';
@@ -112,7 +112,7 @@ export const conditionProvider: KindProvider = (spec: ChartSpec, opts, env) => {
             };
             const rows = picks.map((ccId): StatusRow => {
                 // Same merged-id lookup as the battle tab's lanes.
-                const canon = CC_MERGE_MAP[ccId] ?? ccId;
+                const canon = canonCC(ccId);
                 const idx = fight.laneColorOrder.indexOf(canon);
                 return {
                     ccId, name: ccName(ccId), icon: ccIconUrl('', ccId),
@@ -123,8 +123,9 @@ export const conditionProvider: KindProvider = (spec: ChartSpec, opts, env) => {
 
             const options: StatusOption[] = [];
             if (win) {
+                const picked = new Set(picks.map(canonCC));
                 const seen = new Set<number>();
-                for (const st of history) for (const c of st.List) if (!picks.includes(c.CCId)) seen.add(c.CCId);
+                for (const st of history) for (const c of st.List) if (!picked.has(canonCC(c.CCId))) seen.add(canonCC(c.CCId));
                 for (const ccId of seen) {
                     const { stats } = analyse(ccId);
                     if (stats.n > 0) options.push({ ccId, name: ccName(ccId), icon: ccIconUrl('', ccId), n: stats.n, covActive: stats.covActive });

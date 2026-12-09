@@ -1,6 +1,7 @@
 import type { EntityDamage } from '@/eventActor';
 import type { ChartSpec } from '@/lib/chartProtocol';
-import { condNameMap, actorManager, timeRangeMax, timeRangeMin } from '@/store';
+import { condNameMap, actorManager, showPetSkills, timeRangeMax, timeRangeMin } from '@/store';
+import { canonCC } from '@/lib/effectTimeline';
 import { ccIconUrl, ccName, formatThousands } from '@/lib/util';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { castsOrHits, fightUses } from '@/lib/skillRows';
@@ -72,7 +73,8 @@ const MAX_HIDDEN = 500;
 export const cleanHiddenIds = (ids: unknown[]): string[] => [...new Set(ids.filter((x): x is string => typeof x === 'string' && HIDDEN_ID.test(x)))].slice(0, MAX_HIDDEN);
 
 const condName = (id: number) => ccName(condNameMap.value, id);
-const condList = (list: { CCId: number }[]) => list.map(c => ({ id: c.CCId, name: condName(c.CCId) }));
+// Aliases show as the id they merge into, like the battle tab.
+const condList = (list: { CCId: number }[]) => [...new Set(list.map(c => canonCC(c.CCId)))].map(id => ({ id, name: condName(id) }));
 
 // One pass counts the hits carrying each (side, ccId), once per hit.
 function optionsOf(hits: EntityDamage[]): SkillCondOption[] {
@@ -80,7 +82,7 @@ function optionsOf(hits: EntityDamage[]): SkillCondOption[] {
     for (const d of hits) {
         for (const side of ['self', 'target'] as const) {
             const m = counts[side];
-            for (const id of new Set((side === 'self' ? d.Conditions : d.TargetConditions).map(x => x.CCId))) m.set(id, (m.get(id) ?? 0) + 1);
+            for (const id of new Set((side === 'self' ? d.Conditions : d.TargetConditions).map(x => canonCC(x.CCId)))) m.set(id, (m.get(id) ?? 0) + 1);
         }
     }
     const out: SkillCondOption[] = [];
@@ -132,7 +134,9 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
 
     const dc = env.collector(attackerId);
     const { damages, sum } = skillBucket(dc, targetId, skillId);
-    const hits = inTimeRange(damages);
+    // Same pet filter as the skill table, so the row and this window agree.
+    const showPet = showPetSkills.value;
+    const hits = inTimeRange(showPet ? damages : damages.filter(d => d.PetId === ''));
     const lo = timeRangeMin.value, hi = timeRangeMax.value;
     // The window's own target, not the battle tab's current selection.
     const fight = env.fight().forTarget(targetId);
@@ -147,7 +151,7 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
 
     return {
         title,
-        key: ['skill', JSON.stringify(groups), groupsT, split, splitStored?.t,  hiddenStored?.t, hiddenCc.join(','), hits.length, sum, hits[0]?.At, hits[hits.length - 1]?.At,
+        key: ['skill', showPet, JSON.stringify(groups), groupsT, split, splitStored?.t,  hiddenStored?.t, hiddenCc.join(','), hits.length, sum, hits[0]?.At, hits[hits.length - 1]?.At,
             castAts.length, castAts[castAts.length - 1], rangeKey(), rangeSec, activeSec,
             JSON.stringify(excluded), title].join('|'),
         build: (): SkillPayload => {
