@@ -36,6 +36,15 @@ func itemAppear(at time.Time, cls, count uint32, flag uint32) *packet.GamePacket
 	return &packet.GamePacket{At: at, Op: packet.OpcodeItemAppear, Id: 3458764513820540928, Msg: msg}
 }
 
+// itemAppearV174 is the client v174 shape: an extra Int sits between the
+// flag and the trailing 1, so the flag stays at index 9.
+func itemAppearV174(at time.Time, cls, count uint32, flag uint32) *packet.GamePacket {
+	p := itemAppear(at, cls, count, flag)
+	n := len(p.Msg)
+	p.Msg = append(p.Msg[:n-1:n-1], packet.NewMessageElemInt(0), p.Msg[n-1])
+	return p
+}
+
 func ms(d int) time.Time { return chestT0.Add(time.Duration(d) * time.Millisecond) }
 
 func chestEvents(p *eventPublisher) []*event.EventChestOpened {
@@ -108,6 +117,20 @@ func TestChestOpenedIgnoresUnflaggedDrop(t *testing.T) {
 		t.Fatalf("got %d events, want 1", len(evs))
 	}
 	wantItems(t, evs[0].Items, event.ChestItem{ItemClass: 5300296, Count: 1}, event.ChestItem{ItemClass: 5100439, Count: 1}, event.ChestItem{ItemClass: 2004, Count: 1})
+}
+
+func TestChestOpenedV174ItemShape(t *testing.T) {
+	p := newEventPublisherForTest(t)
+	p.handlePacket(propOpen(ms(0), "open", pmrow(chestOwner)))
+	p.handlePacket(itemAppearV174(ms(0), 5300296, 1, 1))
+	p.handlePacket(itemAppearV174(ms(1), 777, 1, 0))
+	p.handlePacket(itemAppearV174(ms(2), 2004, 1, 1))
+	p.handlePacket(tick(ms(50)))
+	evs := chestEvents(p)
+	if len(evs) != 1 {
+		t.Fatalf("got %d events, want 1", len(evs))
+	}
+	wantItems(t, evs[0].Items, event.ChestItem{ItemClass: 5300296, Count: 1}, event.ChestItem{ItemClass: 2004, Count: 1})
 }
 
 func TestChestOpenedIgnoresOpenWithoutPmrow(t *testing.T) {

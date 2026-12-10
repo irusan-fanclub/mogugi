@@ -11,6 +11,7 @@ import { useApiFetch } from '../../apiFetch';
 import { useTabSwitch } from '../../session';
 import DSelect, { type SelectItem } from '../../ui/DSelect.vue';
 import DDateTimeField from '../../ui/DDateTimeField.vue';
+import DIconButton from '../../ui/DIconButton.vue';
 import DSpinner from '../../ui/DSpinner.vue';
 import ItemIcon from '../../ui/ItemIcon.vue';
 
@@ -80,6 +81,8 @@ defineExpose({ reload });
       <DSelect v-model="boss" class="w-boss" :items="bossItems" clearable placeholder="BOSS 名稱" aria-label="BOSS 名稱" />
       <DSelect v-model="source" class="w-src" :items="SOURCE_ITEMS" clearable placeholder="來源：全部" aria-label="來源" />
       <DDateTimeField v-model="sinceInput" label="從" />
+      <span class="grow" />
+      <DIconButton icon="mdi-refresh" title="重新整理" :disabled="loading" data-refresh @click="reload" />
     </div>
 
     <div v-if="error" class="sheet" data-error>{{ error }}</div>
@@ -123,6 +126,7 @@ defineExpose({ reload });
 .toolbar > .w-code { width: 170px; }
 .toolbar > .w-boss { width: 160px; }
 .toolbar > .w-src { width: 140px; }
+.grow { flex: 1; }
 .tiles { display: flex; gap: var(--space-3); margin-bottom: var(--space-3); }
 .tile { border: 1px solid var(--c-line); background: var(--c-surface); border-radius: 4px; padding: 8px 14px; min-width: 150px; }
 .tile .v { font-size: 22px; color: var(--c-number); font-family: Consolas, monospace; }
