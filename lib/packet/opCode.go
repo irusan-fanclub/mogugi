@@ -53,7 +53,7 @@ const (
 	OpcodeSetCombatTarget          OpCode = 31008 // 0x7920
 	OpcodeSetFinisher              OpCode = 31009 // 0x7921
 	OpcodeSetFinisher2             OpCode = 31010 // 0x7922
-	OpcodeCombatAction             OpCode = 31014 // 0x7926
+	OpcodeCombatAction             OpCode = 31030 // 0x7936 (0x7926 before client v174)
 	OpcodeCombatAttackRes          OpCode = 32001 // 0x7d01
 	OpcodeEquipTitleReply          OpCode = 36807 // 0x8fc7 server confirms an equipped-title change: (int first title, int second title)
 	OpcodeEffect                   OpCode = 37009 // 0x9091

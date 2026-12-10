@@ -1250,7 +1250,7 @@ func combatSubPacketBytes(s combatSub) []byte {
 	return buf
 }
 
-// combatActionPacket builds a 0x7926 CombatActionPackPacket GamePacket
+// combatActionPacket builds a 0x7936 CombatActionPackPacket GamePacket
 // containing subs as sub-packets, mirroring
 // lib/packet/combatActionPacket.go's ParseCombatActionPackPacket: (int
 // actionPackId, int prevId, byte hit, byte type, byte unk1, byte flag=0,

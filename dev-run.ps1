@@ -22,6 +22,12 @@ try {
     Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1
 }
+$ldflags = $lic.LDFlag
+try {
+    $ldflags = "$ldflags $((Get-ProtocolLDFlag).LDFlag)"
+} catch {
+    Write-Host "$($_.Exception.Message) - encrypted damage is skipped" -ForegroundColor Yellow
+}
 
 if (-not $env:MOGUGI_DATA_DIR) {
     $env:MOGUGI_DATA_DIR = $PSScriptRoot
@@ -40,4 +46,4 @@ if (Test-Path $licenseFile) {
     Write-Host "license: none at $licenseFile - activate once in the UI and it will persist" -ForegroundColor Yellow
 }
 
-go run -ldflags $lic.LDFlag ./cmd/mogugi @args
+go run -ldflags $ldflags ./cmd/mogugi @args

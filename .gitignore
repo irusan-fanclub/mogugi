@@ -25,6 +25,8 @@ front/public/icons/
 license.key
 release-keys.txt
 license-build.txt
+# combat-hit AES key/IV injected via -ldflags (keys-lib.ps1)
+protocol-keys.txt
 dev-run-live.log
 # activated licence the dev runs read via MOGUGI_DATA_DIR
 license.dat

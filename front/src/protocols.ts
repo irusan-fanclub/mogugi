@@ -185,7 +185,7 @@ export type eventBardsongPulse = eventBase & {
     Stop: boolean;
 }
 
-/** Fires from the broadcast combat-action packet (0x7926), damaging or not
+/** Fires from the broadcast combat-action packet (0x7936), damaging or not
  *  — the only broadcast source that also sees buff and utility skills. */
 export type eventSkillUse = eventBase & {
     EventId: 17;

@@ -2,7 +2,9 @@ package packet
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"sync"
 )
 
 type CombatActionPackPacket struct {
@@ -73,6 +75,8 @@ const (
 	CombatActionHitOptionsFinishingHit = 0x1000
 	CombatActionHitOptionsMultiHit     = 0x200_0000
 )
+
+var warnCombatHitKeyMissing sync.Once
 
 func ParseCombatActionPackPacket(p *GamePacket) (*CombatActionPackPacket, error) {
 	msg := p.Msg
@@ -163,6 +167,10 @@ func ParseCombatActionPackPacket(p *GamePacket) (*CombatActionPackPacket, error)
 		// }
 
 		subPacket, err := parseCombatActionPacket(id, subMsg)
+		if errors.Is(err, ErrCombatHitKeyMissing) {
+			warnCombatHitKeyMissing.Do(func() { logger.Println("encrypted hit damage skipped:", err) })
+			continue
+		}
 		if err != nil {
 			logger.Println("parseCombatActionPacket failed:", err)
 
@@ -291,6 +299,20 @@ func parseCombatActionPacket(id uint64, msg Message) (*CombatActionPacket, error
 		if msg[0].Type() != MessageElemTypeInt {
 			return nil, fmt.Errorf("parseCombatActionPacket: hit options has unexpected type %v", msg[0].Type())
 		}
+		// Client v174+ puts an encoding Byte before the damage block.
+		if msg[1].Type() == MessageElemTypeByte {
+			hv, err := parseCombatHitBlock(msg[1:])
+			if err != nil {
+				return nil, err
+			}
+			v.Hit = &CombatActionPacketHitInfo{
+				Options:    CombatActionHitOptions(msg[0].Data().(uint32)),
+				Damage:     hv.Damage,
+				Wound:      hv.Wound,
+				ManaDamage: hv.ManaDamage,
+			}
+			return v, nil
+		}
 		if msg[1].Type() != MessageElemTypeFloat {
 			return nil, fmt.Errorf("parseCombatActionPacket: hit damage has unexpected type %v", msg[1].Type())
 		}
@@ -354,4 +376,36 @@ func parseCombatActionPacket(id uint64, msg Message) (*CombatActionPacket, error
 	*/
 
 	return v, nil
+}
+
+// parseCombatHitBlock reads the v174 damage block starting at the encoding Byte:
+// 0 = (Float damage, Float wound, Int manaDamage, Int extra);
+// 1 = (Int length, Bin ciphertext) decrypted by decryptCombatHit.
+func parseCombatHitBlock(msg Message) (combatHitValues, error) {
+	enc := msg[0].Data().(uint8)
+	msg = msg[1:]
+	switch enc {
+	case combatHitEncodingPlain:
+		if len(msg) < 4 || msg[0].Type() != MessageElemTypeFloat || msg[1].Type() != MessageElemTypeFloat ||
+			msg[2].Type() != MessageElemTypeInt || msg[3].Type() != MessageElemTypeInt {
+			return combatHitValues{}, fmt.Errorf("parseCombatHitBlock: bad plain block")
+		}
+		return combatHitValues{
+			Damage:     msg[0].Data().(float32),
+			Wound:      msg[1].Data().(float32),
+			ManaDamage: msg[2].Data().(uint32),
+			Extra:      msg[3].Data().(uint32),
+		}, nil
+	case combatHitEncodingEncrypted:
+		if len(msg) < 2 || msg[0].Type() != MessageElemTypeInt || msg[1].Type() != MessageElemTypeBin {
+			return combatHitValues{}, fmt.Errorf("parseCombatHitBlock: bad encrypted block")
+		}
+		ct := msg[1].Data().([]byte)
+		if n := msg[0].Data().(uint32); int(n) != len(ct) {
+			return combatHitValues{}, fmt.Errorf("parseCombatHitBlock: declared length %d, bin %d", n, len(ct))
+		}
+		return decryptCombatHit(ct)
+	default:
+		return combatHitValues{}, fmt.Errorf("parseCombatHitBlock: unknown encoding %d", enc)
+	}
 }

@@ -111,11 +111,12 @@ Write-Host "=== MOGUGI Release v$Version ===" -ForegroundColor Cyan
 . (Join-Path $PSScriptRoot 'keys-lib.ps1')
 try {
     $lic = Get-LicenseLDFlag
+    $proto = Get-ProtocolLDFlag
 } catch {
     Write-Host $_.Exception.Message -ForegroundColor Red
     exit 1
 }
-Write-Host "Embedding license public key + mac key" -ForegroundColor Gray
+Write-Host "Embedding license public key + mac key + combat hit keys" -ForegroundColor Gray
 
 # ── Icons ────────────────────────────────────────────────────────────────────
 # Fatal here, unlike build.ps1's dev build: a release must carry the icon.
@@ -268,7 +269,7 @@ try {
 $binDir = "bin"
 if (-not (Test-Path $binDir)) { New-Item -ItemType Directory -Path $binDir | Out-Null }
 
-$ldflags = "-s -w -H windowsgui -X github.com/irusan-fanclub/mogugi/internal/app.Version=$Version -X github.com/irusan-fanclub/mogugi/internal/app.ReleaseBuild=1 $($lic.LDFlag)"
+$ldflags = "-s -w -H windowsgui -X github.com/irusan-fanclub/mogugi/internal/app.Version=$Version -X github.com/irusan-fanclub/mogugi/internal/app.ReleaseBuild=1 $($lic.LDFlag) $($proto.LDFlag)"
 $apiBin  = "$binDir/mogugi.exe"
 
 go build -ldflags $ldflags -trimpath -o $apiBin ./cmd/mogugi

@@ -42,7 +42,7 @@ var OpCodeStringMap = map[uint32]string{
 	0x7920:    "OpcodeSetCombatTarget",
 	0x7921:    "OpcodeSetFinisher",
 	0x7922:    "OpcodeSetFinisher2",
-	0x7926:    "OpcodeCombatAction",
+	0x7936:    "OpcodeCombatAction",
 	0x7D01:    "OpcodeCombatAttackRes",
 	0x8CA0:    "OpcodeQuestInfo",
 	0x8EA8:    "OpcodePartyChat",

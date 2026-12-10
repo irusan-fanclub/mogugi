@@ -267,7 +267,7 @@ type EventBardsongPulse struct {
 	Stop    bool
 }
 
-// EventSkillUse fires from the broadcast combat-action packet (0x7926) for
+// EventSkillUse fires from the broadcast combat-action packet (0x7936) for
 // the attacker's sub-packet, damaging or not — the only broadcast source
 // that also sees buff and utility skills, unlike EventDamage's SkillId.
 type EventSkillUse struct {
