@@ -55,4 +55,13 @@ describe('DropsTab', () => {
         expect(recordsItemFilter.value).toBe(9);
         expect(switchTab).toHaveBeenCalledWith('records');
     });
+
+    it('the refresh button fetches battles again', async () => {
+        await flushPromises();
+        const more = [...DATA, rec('c', { Chests: [{ Owner: '1', OwnerName: '我', Items: [{ ItemClass: 9, Count: 1 }] }] })];
+        vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ battles: more }))));
+        document.querySelector<HTMLElement>('[data-refresh]')!.click();
+        await flushPromises();
+        expect(document.querySelector('[data-stat="runs"]')!.textContent).toContain('2');
+    });
 });
