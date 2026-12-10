@@ -109,11 +109,14 @@ func (t *eventPublisher) handlePropUpdate(p *packet.GamePacket) {
 	t.publishChest(prev)
 }
 
+// itemAppearFlag is the chest flag's index in 0x5211. Counted from the front:
+// client v174 added an Int after it.
+const itemAppearFlag = 9
+
 // handleItemAppear adds a chest item (flag 1, inside the window) to the
 // pending chest; flag 0 is an ordinary ground drop.
 func (t *eventPublisher) handleItemAppear(p *packet.GamePacket) {
-	n := len(p.Msg)
-	if n < 4 || p.Msg[2].Type() != packet.MessageElemTypeBin || fmt.Sprint(p.Msg[n-2].Data()) != "1" {
+	if len(p.Msg) <= itemAppearFlag || p.Msg[2].Type() != packet.MessageElemTypeBin || fmt.Sprint(p.Msg[itemAppearFlag].Data()) != "1" {
 		return
 	}
 	bin := p.Msg[2].Data().([]byte)
