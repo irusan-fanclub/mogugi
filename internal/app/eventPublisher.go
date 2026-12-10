@@ -1492,7 +1492,7 @@ func (t *eventPublisher) handleCombatAction(p *packet.GamePacket) {
 		}
 	}
 
-	// 0x7926 carries the skill even when the attacker's sub-packet deals no
+	// 0x7936 carries the skill even when the attacker's sub-packet deals no
 	// damage; that is the only broadcast source for buff and utility skills.
 	//
 	// The server can send one cast as two packs 0-3ms apart (間奏展擊 59165,

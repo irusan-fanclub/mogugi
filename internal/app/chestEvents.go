@@ -143,7 +143,7 @@ func partySnapshot(at time.Time, s *event.EventPartyChest) *event.EventPartyChes
 	return &cp
 }
 
-// handlePartyLootStart handles 0xAFEF; a new one replaces the previous state.
+// handlePartyLootStart handles 0xAFF5; a new one replaces the previous state.
 func (t *eventPublisher) handlePartyLootStart(p *packet.GamePacket) {
 	n64, ok := msgNum(p, 1)
 	if !ok || n64 > uint64(len(p.Msg)) {
@@ -200,7 +200,7 @@ func parseItemClass(s string) (uint32, bool) {
 	return uint32(v), err == nil
 }
 
-// handlePartyLootResult handles 0xAFF4 subtype 1: (1, 2, seq, winner, item).
+// handlePartyLootResult handles 0xAFFA subtype 1: (1, 2, seq, winner, item).
 func (t *eventPublisher) handlePartyLootResult(p *packet.GamePacket) {
 	if sub, ok := msgNum(p, 0); !ok || sub != 1 {
 		return
@@ -230,7 +230,7 @@ func (t *eventPublisher) handlePartyLootResult(p *packet.GamePacket) {
 }
 
 // endPartyChest closes the party chest when its owner warps away, so late
-// 0xAFF4 broadcasts after leaving the dungeon are not applied to it.
+// 0xAFFA broadcasts after leaving the dungeon are not applied to it.
 func (t *eventPublisher) endPartyChest(ownerEid uint64) {
 	t.chest.mu.Lock()
 	defer t.chest.mu.Unlock()
@@ -239,7 +239,7 @@ func (t *eventPublisher) endPartyChest(ownerEid uint64) {
 	}
 }
 
-// handlePartyLootOwn handles 0xAFF0: the share list that ends the party chest.
+// handlePartyLootOwn handles 0xAFF6: the share list that ends the party chest.
 func (t *eventPublisher) handlePartyLootOwn(p *packet.GamePacket) {
 	t.chest.mu.Lock()
 	st := t.chest.party

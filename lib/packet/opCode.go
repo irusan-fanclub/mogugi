@@ -16,9 +16,9 @@ const (
 	OpcodeItemAppear               OpCode = 21009 // 0x5211
 	OpcodeItemDisappear            OpCode = 21010 // 0x5212
 	OpcodePropUpdate               OpCode = 21202 // 0x52D2 prop state: ("open"/"close", long, byte, string xml with PMROW="<chest owner eid>", ...)
-	OpcodePartyLootStart           OpCode = 45039 // 0xAFEF party chest: (int, n, n member eids, m, m x (string "id:<cls>[ attrs]", int count), n order ints)
-	OpcodePartyLootOwn             OpCode = 45040 // 0xAFF0 own share of the party chest; "0 0" = none
-	OpcodePartyLootResult          OpCode = 45044 // 0xAFF4 subtype [0]==1: (1, 2, seq, winner name, item name)
+	OpcodePartyLootStart           OpCode = 45045 // 0xAFF5 (0xAFEF before client v174) party chest: (int, n, n member eids, m, m x (string "id:<cls>[ attrs]", int count), n order ints)
+	OpcodePartyLootOwn             OpCode = 45046 // 0xAFF6 (0xAFF0 before client v174) own share of the party chest; "0 0" = none
+	OpcodePartyLootResult          OpCode = 45050 // 0xAFFA (0xAFF4 before client v174) subtype [0]==1: (1, 2, seq, winner name, item name)
 	OpcodeChat                     OpCode = 21100 // 0x526c
 	OpcodeNotice                   OpCode = 21101 // 0x526d
 	OpcodeWhisper                  OpCode = 21110 // 0x5276 whisper: ([0] name, [1] name, [2] text)
@@ -41,7 +41,7 @@ const (
 	OpcodeBGMPlay                  OpCode = 43302 // (string "Xxx.mp3", int) — play BGM; Boss_*.mp3 marks a boss-fight start (43303 = preload list)
 	OpcodeSetLocation              OpCode = 26009 // 0x6599 own warp/spawn: (byte 1, region, x, y) — sent on map change & channel-in
 	OpcodeDynamicRegionList        OpCode = 43424 // 0xA9A0 warp into a dungeon instance + the whole instance's region table: (long eid, int fromRegion, int toRegion, int x, int y, int 16, int count) then count × (int dynamicId, string name, int flags, int baseId, string baseName, int lighting, byte, string variationPath, byte). TW multi-region form of Aura's 0x9571 EnterDynamicRegion
-	OpcodeForceWalk                OpCode = 25995 // 0x659b
+	OpcodeForceWalk                OpCode = 26011 // 0x659b
 	OpcodeFlying                   OpCode = 26031 // 0x65af
 	OpcodeChangeStanceRes          OpCode = 28201 // 0x6e29
 	OpcodeChangeStance             OpCode = 28202 // 0x6e2a
@@ -53,7 +53,7 @@ const (
 	OpcodeSetCombatTarget          OpCode = 31008 // 0x7920
 	OpcodeSetFinisher              OpCode = 31009 // 0x7921
 	OpcodeSetFinisher2             OpCode = 31010 // 0x7922
-	OpcodeCombatAction             OpCode = 31014 // 0x7926
+	OpcodeCombatAction             OpCode = 31030 // 0x7936 (0x7926 before client v174)
 	OpcodeCombatAttackRes          OpCode = 32001 // 0x7d01
 	OpcodeEquipTitleReply          OpCode = 36807 // 0x8fc7 server confirms an equipped-title change: (int first title, int second title)
 	OpcodeEffect                   OpCode = 37009 // 0x9091

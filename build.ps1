@@ -113,6 +113,13 @@ if (-not $FrontendOnly) {
     } catch {
         Write-Host "  license keys: NOT injected ($($_.Exception.Message)) - this binary cannot activate" -ForegroundColor Yellow
     }
+    # Combat-hit keys: without them encrypted hit damage (client v174+) is dropped.
+    try {
+        $licFlag = "$licFlag $((Get-ProtocolLDFlag).LDFlag)"
+        Write-Host "  combat hit keys: injected" -ForegroundColor DarkGray
+    } catch {
+        Write-Host "  combat hit keys: NOT injected ($($_.Exception.Message)) - encrypted damage is skipped" -ForegroundColor Yellow
+    }
 
     if (-not (Test-Path "bin")) { New-Item -ItemType Directory -Path "bin" | Out-Null }
     $apiBin = "bin/mogugi.exe"
@@ -129,7 +136,7 @@ if (-not $FrontendOnly) {
 
     if ($Test) {
         Write-Host "`n[backend] go build ./cmd/dilmetertest..." -ForegroundColor Yellow
-        go build -o bin/dilmetertest.exe ./cmd/dilmetertest
+        go build -ldflags $licFlag -o bin/dilmetertest.exe ./cmd/dilmetertest
         if ($LASTEXITCODE -ne 0) { Write-Host "dilmetertest build failed" -ForegroundColor Red; exit 1 }
     }
 }
