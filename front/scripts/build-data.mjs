@@ -15,7 +15,7 @@ import Database from 'better-sqlite3';
 const BUILD_VERSION = 9;
 
 const REGION = 'tw';
-const VER = 'v173';
+const VER = 'v174';
 const TAG = `${REGION}-${VER}`;
 const REPO = 'irusan-fanclub/mabitsequal-builds';
 const ASSET = `mabi_${REGION}_${VER}.sqlite`;
