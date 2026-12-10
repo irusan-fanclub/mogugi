@@ -16,9 +16,9 @@ const (
 	OpcodeItemAppear               OpCode = 21009 // 0x5211
 	OpcodeItemDisappear            OpCode = 21010 // 0x5212
 	OpcodePropUpdate               OpCode = 21202 // 0x52D2 prop state: ("open"/"close", long, byte, string xml with PMROW="<chest owner eid>", ...)
-	OpcodePartyLootStart           OpCode = 45039 // 0xAFEF party chest: (int, n, n member eids, m, m x (string "id:<cls>[ attrs]", int count), n order ints)
-	OpcodePartyLootOwn             OpCode = 45040 // 0xAFF0 own share of the party chest; "0 0" = none
-	OpcodePartyLootResult          OpCode = 45044 // 0xAFF4 subtype [0]==1: (1, 2, seq, winner name, item name)
+	OpcodePartyLootStart           OpCode = 45045 // 0xAFF5 (0xAFEF before client v174) party chest: (int, n, n member eids, m, m x (string "id:<cls>[ attrs]", int count), n order ints)
+	OpcodePartyLootOwn             OpCode = 45046 // 0xAFF6 (0xAFF0 before client v174) own share of the party chest; "0 0" = none
+	OpcodePartyLootResult          OpCode = 45050 // 0xAFFA (0xAFF4 before client v174) subtype [0]==1: (1, 2, seq, winner name, item name)
 	OpcodeChat                     OpCode = 21100 // 0x526c
 	OpcodeNotice                   OpCode = 21101 // 0x526d
 	OpcodeWhisper                  OpCode = 21110 // 0x5276 whisper: ([0] name, [1] name, [2] text)
