@@ -23,18 +23,15 @@ var classicDungeons = []struct{ prefix, code string }{
 	{"emain_runda_", "runda"}, // 倫達
 }
 
-// classicDungeonCode maps a 0x9470 dungeon name to its record code. Only the
-// 高級 (_high_) runs are recorded; 困難模式 (hardmode) adds "_hard".
+// classicDungeonCode maps a 0x9470 dungeon name to its record code. Only
+// 困難模式…高級 runs (_high_hardmode) are recorded; "" for the rest.
 func classicDungeonCode(name string) string {
-	if !strings.Contains(name, "_high_") {
+	if !strings.Contains(name, "_high_hardmode") {
 		return ""
 	}
 	for _, d := range classicDungeons {
 		if strings.HasPrefix(name, d.prefix) {
-			if strings.Contains(name, "hardmode") {
-				return d.code + "_high_hard"
-			}
-			return d.code + "_high"
+			return d.code + "_high_hard"
 		}
 	}
 	return ""

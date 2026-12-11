@@ -36,8 +36,7 @@ var dungeonCodes = map[uint32]string{
 // rewardsOnlyCodes record only the run's chests: no boss fights are built.
 var rewardsOnlyCodes = map[string]bool{
 	"crombas": true, "glenn_bearna": true, "rabbie": true,
-	"alby_high": true, "alby_high_hard": true, "ciar_high": true, "ciar_high_hard": true,
-	"runda_high": true, "runda_high_hard": true,
+	"alby_high_hard": true, "ciar_high_hard": true, "runda_high_hard": true,
 }
 
 // dungeonLog, on entering a whitelisted dungeon, tees the event stream to

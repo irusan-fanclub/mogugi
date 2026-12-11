@@ -249,11 +249,8 @@ export const DUNGEON_NAMES: Record<string, string> = {
     crombas: '喀輪巴斯',
     glenn_bearna: '格倫貝爾納',
     rabbie: '萊比地下城',
-    alby_high: '艾菲高級',
     alby_high_hard: '困難模式艾菲高級',
-    ciar_high: '賽維爾高級',
     ciar_high_hard: '困難模式賽維爾高級',
-    runda_high: '倫達高級',
     runda_high_hard: '困難模式倫達高級',
 };
 

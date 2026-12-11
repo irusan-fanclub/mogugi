@@ -54,10 +54,13 @@ func withDungeonDir(t *testing.T) string {
 func TestClassicHighRunIsRecorded(t *testing.T) {
 	dir := withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_hardmode_dungeon_renewal2021", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if !p.dgnLog.IsOpen() {
-		t.Fatal("runda high run not recorded")
+		t.Fatal("困難模式倫達高級 run not recorded")
+	}
+	if f := getOpenDungeonFile(); !strings.HasPrefix(f, "dungeon_runda_high_hard_") {
+		t.Fatalf("open file = %q, want dungeon_runda_high_hard_", f)
 	}
 	p.handleSetLocation(setLocationPacket(ownChar, 10001))
 	if !p.dgnLog.IsOpen() {
@@ -67,9 +70,8 @@ func TestClassicHighRunIsRecorded(t *testing.T) {
 	if p.dgnLog.IsOpen() {
 		t.Fatal("run still open in the lobby")
 	}
-	files := openedFiles(t, dir)
-	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_runda_high_") {
-		t.Fatalf("files = %v, want one dungeon_runda_high_ file", files)
+	if files := openedFiles(t, dir); len(files) != 1 {
+		t.Fatalf("files = %v, want the run kept even without chests", files)
 	}
 	// The instance is gone: its recycled region ids must not reopen a run.
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
@@ -79,21 +81,30 @@ func TestClassicHighRunIsRecorded(t *testing.T) {
 }
 
 func TestAlbyHardModeHasItsOwnCode(t *testing.T) {
-	dir := withDungeonDir(t)
+	withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
 	p.handlePacket(dungeonInfoPacket(ownChar, "tircho_alby_high_hardmode_dungeon_renewal2021", 10002, 10003))
 	p.handleSetLocation(setLocationPacket(ownChar, 10002))
-	p.handleSetLocation(setLocationPacket(ownChar, 27))
-	files := openedFiles(t, dir)
-	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_alby_high_hard_") {
-		t.Fatalf("files = %v, want one dungeon_alby_high_hard_ file", files)
+	if f := getOpenDungeonFile(); !strings.HasPrefix(f, "dungeon_alby_high_hard_") {
+		t.Fatalf("open file = %q, want dungeon_alby_high_hard_", f)
+	}
+	p.dgnLog.Close()
+}
+
+func TestNonHardHighRunIsNotRecorded(t *testing.T) {
+	withDungeonDir(t)
+	p := &eventPublisher{entityCache: make(entityCache)}
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_dungeon_renewal2021", 10007, 10008))
+	p.handleSetLocation(setLocationPacket(ownChar, 10007))
+	if p.dgnLog.IsOpen() {
+		t.Fatal("倫達高級 (not 困難模式) opened a run")
 	}
 }
 
 func TestOtherClassicDungeonIsNotRecorded(t *testing.T) {
 	withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_hardmode_dungeon_renewal2021", 10000, 10001))
 	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_veteran_dungeon", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if p.dgnLog.IsOpen() {
@@ -104,7 +115,7 @@ func TestOtherClassicDungeonIsNotRecorded(t *testing.T) {
 func TestDungeonInfoForAnotherEntityIsIgnored(t *testing.T) {
 	withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(4504699144764668, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(4504699144764668, "emain_runda_high_hardmode_dungeon_renewal2021", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if p.dgnLog.IsOpen() {
 		t.Fatal("0x9470 for another entity opened a run")
@@ -116,15 +127,14 @@ func TestRewardsOnlyMissionsAreRecorded(t *testing.T) {
 		mission uint32
 		code    string
 	}{{715500, "crombas"}, {716000, "glenn_bearna"}, {750003, "rabbie"}} {
-		dir := withDungeonDir(t)
+		withDungeonDir(t)
 		p := &eventPublisher{entityCache: make(entityCache)}
 		p.handleQuestInfo(questInfoPacket(7, c.mission, "x"))
 		p.handleSetLocation(setLocationPacket(1, 35005))
-		p.handleSetLocation(setLocationPacket(1, 4016))
-		files := openedFiles(t, dir)
-		if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_"+c.code+"_") {
-			t.Fatalf("mission %d: files = %v, want dungeon_%s_", c.mission, files, c.code)
+		if f := getOpenDungeonFile(); !strings.HasPrefix(f, "dungeon_"+c.code+"_") {
+			t.Fatalf("mission %d: open file = %q, want dungeon_%s_", c.mission, f, c.code)
 		}
+		p.handleSetLocation(setLocationPacket(1, 4016))
 	}
 }
 
@@ -180,11 +190,12 @@ func TestClassicDungeonCodes(t *testing.T) {
 	for name, want := range map[string]string{
 		"tircho_alby_high_hardmode_dungeon_renewal2021": "alby_high_hard",
 		"tircho_ciar_high_hardmode_dungeon_renewal2021": "ciar_high_hard",
-		"emain_runda_high_dungeon_renewal2021":          "runda_high",
+		"emain_runda_high_hardmode_dungeon_renewal2021": "runda_high_hard",
+		"emain_runda_high_dungeon_renewal2021":          "",
 		"tircho_alby_shininggem_dungeon":                "",
 		"tircho_ciar_dungeon_renewal2021":               "",
 		"emain_runda_veteran_dungeon":                   "",
-		"dunbarton_rabbie_high_dungeon":                 "",
+		"dunbarton_rabbie_high_hardmode_dungeon":        "",
 	} {
 		if got := classicDungeonCode(name); got != want {
 			t.Errorf("classicDungeonCode(%q) = %q, want %q", name, got, want)
