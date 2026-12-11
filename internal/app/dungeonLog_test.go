@@ -787,7 +787,7 @@ func TestBackfillDecodesInvincibleDisable(t *testing.T) {
 		`{"EventId":5,"At":1090,"Id":"900","CCId":277}`,
 		`{"EventId":3,"At":1100,"Id":"100","TargetId":"900","SkillId":59166,"Damage":5000}`,
 	}
-	acc := newRunAccum("MRD_1S")
+	acc := newRunAccum("brileith", "MRD_1S")
 	for _, l := range lines {
 		if e := decodeDungeonEvent([]byte(l)); e != nil {
 			acc.observe(e)
@@ -818,7 +818,7 @@ func TestBackfillDecodesInvincibleFlag(t *testing.T) {
 		`{"EventId":28,"At":1090,"Id":"900","On":false}`,
 		`{"EventId":3,"At":1100,"Id":"100","TargetId":"900","SkillId":59166,"Damage":5000}`,
 	}
-	acc := newRunAccum("MRD_3S")
+	acc := newRunAccum("brileith", "MRD_3S")
 	for _, l := range lines {
 		if e := decodeDungeonEvent([]byte(l)); e != nil {
 			acc.observe(e)
@@ -844,7 +844,7 @@ func TestSummaryCountsBossInvincibleCondition(t *testing.T) {
 		`{"EventId":5,"At":1090,"Id":"900","CCId":91000}`,
 		`{"EventId":3,"At":1100,"Id":"100","TargetId":"900","SkillId":59166,"Damage":7500}`,
 	}
-	acc := newRunAccum("MRD_3S")
+	acc := newRunAccum("brileith", "MRD_3S")
 	for _, l := range lines {
 		if e := decodeDungeonEvent([]byte(l)); e != nil {
 			acc.observe(e)
@@ -871,7 +871,7 @@ func TestSummaryActiveDpsExcludesOwnDeath(t *testing.T) {
 		`{"EventId":3,"At":1050,"Id":"101","TargetId":"900","SkillId":59166,"Damage":1900}`,
 		`{"EventId":3,"At":1100,"Id":"100","TargetId":"900","SkillId":59166,"Damage":0}`,
 	}
-	acc := newRunAccum("MRD_1S")
+	acc := newRunAccum("brileith", "MRD_1S")
 	for _, l := range lines {
 		if e := decodeDungeonEvent([]byte(l)); e != nil {
 			acc.observe(e)
@@ -1037,7 +1037,7 @@ func TestDungeonLogThrottleLeavesOtherEvents(t *testing.T) {
 
 // rewardsAccum builds two fights ending at 100 (MRD_1S) and 200 (MRD_2S).
 func rewardsAccum() *runAccum {
-	acc := newRunAccum("MRD_1S")
+	acc := newRunAccum("brileith", "MRD_1S")
 	acc.observe(mkAppear("100", 10001, "p", "", 1))
 	acc.observe(mkAppear("900", 7601, "b1", "", 1))
 	acc.observe(mkAppear("901", 7602, "b2", "", 1))

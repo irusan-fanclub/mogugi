@@ -140,7 +140,7 @@ func backfillOne(path string) {
 		f.Close()
 		return
 	}
-	accum := newRunAccum(meta.Tier)
+	accum := newRunAccum(meta.Code, meta.Tier)
 	for sc.Scan() {
 		if e := decodeDungeonEvent(sc.Bytes()); e != nil {
 			accum.observe(e)
@@ -250,7 +250,7 @@ func upgradeGzRecord(path string) {
 					return
 				}
 				metaRaw = append([]byte(nil), t...)
-				accum = newRunAccum(meta.Tier)
+				accum = newRunAccum(meta.Code, meta.Tier)
 			} else if e := decodeDungeonEvent(t); e != nil {
 				accum.observe(e)
 			}

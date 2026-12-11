@@ -36,6 +36,20 @@ describe('RecordDetail per-player active DPS', () => {
     });
 });
 
+describe('RecordDetail rewards-only run', () => {
+    it('lists every chest by its owner when there is no party data', () => {
+        const rewards = { Chests: [
+            { Owner: '1', OwnerName: '毛', Items: [{ ItemClass: 9, Count: 1 }] },
+            { Owner: '1', OwnerName: '毛', Items: [{ ItemClass: 8, Count: 1 }] },
+            { Owner: '2', OwnerName: '菇', Items: [{ ItemClass: 7, Count: 1 }] },
+        ] };
+        const w = mount(RecordDetail, { props: { row: row({ rewards }) } });
+        expect(w.findAll('[data-chest-line]').map(l => l.find('.who').text())).toEqual(['毛', '毛', '菇']);
+        expect(w.text()).toContain('個人寶箱 · 3 個');
+        expect(w.text()).not.toContain('此紀錄沒有隊伍資料');
+    });
+});
+
 describe('RecordRow client cell', () => {
     it('renders the version, or - when empty', () => {
         expect(mount(RecordRow, { props: { row: row({ client: 'tw100' }), col: 'client' } }).text()).toBe('tw100');

@@ -116,6 +116,16 @@ describe('dungeonDisplayName', () => {
 });
 
 describe('flattenBattles', () => {
+    it('keeps a rewards-only record as one row with its rewards', () => {
+        const rewards = { Chests: [{ Owner: '1', OwnerName: '毛', Items: [{ ItemClass: 9, Count: 1 }] }] };
+        const rows = flattenBattles([
+            { file: 'c.ndjson', code: 'crombas', tier: 'NTD_dungeon', player: '毛', startedAtLocal: '2026-12-11T10:23:20+08:00', sizeBytes: 1, rewards },
+        ] as BattleRecord[]);
+        expect(rows).toHaveLength(1);
+        expect(rows[0].rewards).toEqual(rewards);
+        expect(rows[0].bossName).toBeUndefined();
+    });
+
     it('expands fights to rows and keeps bare files as one row', () => {
         const rows = flattenBattles([
             {

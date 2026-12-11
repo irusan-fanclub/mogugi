@@ -33,6 +33,8 @@ export type BattleRecord = {
     client?: string;
     // One fight per stage; absent while still recording.
     fights?: BattleFight[];
+    // The whole run's chests, for rewards-only dungeons (no fights).
+    rewards?: FightRewards;
 }
 
 // BattleRow is what the table renders: one row per boss fight, or one bare
@@ -73,7 +75,7 @@ export function flattenBattles(records: BattleRecord[]): BattleRow[] {
                 });
             }
         } else {
-            rows.push({ ...base, key: r.file, sortTime: Date.parse(r.startedAtLocal) / 1000 || 0 });
+            rows.push({ ...base, key: r.file, sortTime: Date.parse(r.startedAtLocal) / 1000 || 0, rewards: r.rewards });
         }
     }
     return rows;
@@ -244,6 +246,11 @@ export const DUNGEON_NAMES: Record<string, string> = {
     brileith_practice: '布里萊赫練習模式',
     crombas_abyss: '喀輪巴斯深淵',
     training: '實戰課程-木頭人',
+    crombas: '喀輪巴斯',
+    void_world: '構築於空虛中的世界',
+    glenn_bearna: '格倫貝爾納',
+    alby: '艾菲',
+    alby_hard: '困難模式艾菲',
 };
 
 // dungeonDisplayName: falls back to the raw code for anything not yet in
