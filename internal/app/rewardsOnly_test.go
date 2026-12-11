@@ -115,7 +115,7 @@ func TestRewardsOnlyMissionsAreRecorded(t *testing.T) {
 	for _, c := range []struct {
 		mission uint32
 		code    string
-	}{{715500, "crombas"}, {715510, "void_world"}, {716000, "glenn_bearna"}} {
+	}{{715500, "crombas"}, {716000, "glenn_bearna"}} {
 		dir := withDungeonDir(t)
 		p := &eventPublisher{entityCache: make(entityCache)}
 		p.handleQuestInfo(questInfoPacket(7, c.mission, "x"))

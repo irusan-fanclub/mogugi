@@ -29,13 +29,12 @@ var dungeonCodes = map[uint32]string{
 	718000: "crombas_abyss",     // 喀輪巴斯深淵
 	730017: "training",          // 實戰課程-木頭人
 	715500: "crombas",           // 喀輪巴斯
-	715510: "void_world",        // 構築於空虛中的世界
 	716000: "glenn_bearna",      // 格倫貝爾納
 }
 
 // rewardsOnlyCodes record only the run's chests: no boss fights are built.
 var rewardsOnlyCodes = map[string]bool{
-	"crombas": true, "void_world": true, "glenn_bearna": true,
+	"crombas": true, "glenn_bearna": true,
 	"alby": true, "alby_hard": true,
 }
 
