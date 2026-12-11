@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { liveRewards, onPartyChest, onChestOpened, resetRewards, rewardsIn } from './rewardsStore';
+import { liveRewards, onPartyChest, onChestOpened, onZone, resetRewards, rewardsIn } from './rewardsStore';
 import type { eventChestOpened, eventPartyChest } from '@/protocols';
 
 const party = (n: number): eventPartyChest => ({
@@ -22,7 +22,7 @@ describe('rewardsStore', () => {
     it('resets', () => {
         onPartyChest(party(1)); onChestOpened(chest('a', 1));
         resetRewards();
-        expect(liveRewards.value).toEqual({ parties: [], chests: [], runStart: null });
+        expect(liveRewards.value).toEqual({ parties: [], chests: [], runStart: null, exits: [] });
     });
     it('picks the rewards between a boss down and the next one', () => {
         onPartyChest(party(5)); onPartyChest(party(20)); onChestOpened(chest('a', 1, 6)); onChestOpened(chest('a', 2, 21));
@@ -33,5 +33,15 @@ describe('rewardsStore', () => {
         expect(second.party?.At).toBe(20);
         expect(second.chests.map(c => c.Items[0].ItemClass)).toEqual([2]);
         expect(rewardsIn(liveRewards.value, 30, null)).toEqual({ party: null, chests: [] });
+    });
+    it("ends a fight's rewards when its dungeon is left", () => {
+        // 12/11: 喀輪巴斯 runs (no boss tracked) after a 布里萊赫 boss.
+        onZone(true, 1, false);
+        onChestOpened(chest('a', 1, 6));
+        onZone(false, 10, true);
+        onZone(true, 20, false);
+        onChestOpened(chest('a', 2, 25));
+        onChestOpened(chest('b', 3, 26));
+        expect(rewardsIn(liveRewards.value, 4, null).chests.map(c => c.Items[0].ItemClass)).toEqual([1]);
     });
 });

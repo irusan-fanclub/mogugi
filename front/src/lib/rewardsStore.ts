@@ -10,11 +10,13 @@ export interface LiveRewards {
     chests: eventChestOpened[];
     /** When the current dungeon run was entered (unix seconds); null outside one or unknown. */
     runStart: number | null;
+    /** Every time a dungeon was left (unix seconds): a fight's rewards end there. */
+    exits: number[];
 }
 
 export interface FightRewards { party: eventPartyChest | null; chests: eventChestOpened[] }
 
-export const liveRewards = ref<LiveRewards>({ parties: [], chests: [], runStart: null });
+export const liveRewards = ref<LiveRewards>({ parties: [], chests: [], runStart: null, exits: [] });
 
 export function onPartyChest(e: eventPartyChest): void { liveRewards.value.parties.push(e); }
 
@@ -22,18 +24,21 @@ export function onChestOpened(e: eventChestOpened): void { liveRewards.value.che
 
 /** Zone change: entering a dungeon from outside starts a run. */
 export function onZone(inDungeon: boolean, at: number, wasInDungeon: boolean): void {
-    if (!inDungeon) liveRewards.value.runStart = null;
-    else if (!wasInDungeon) liveRewards.value.runStart = at;
+    if (!inDungeon) {
+        liveRewards.value.runStart = null;
+        if (wasInDungeon) liveRewards.value.exits.push(at);
+    } else if (!wasInDungeon) liveRewards.value.runStart = at;
 }
 
-export function resetRewards(): void { liveRewards.value = { parties: [], chests: [], runStart: null }; }
+export function resetRewards(): void { liveRewards.value = { parties: [], chests: [], runStart: null, exits: [] }; }
 
 /**
  * The rewards of the boss that went down at `from`: events at or after it and
- * before the next boss down (`to`, null when none). Latest party snapshot wins;
- * one chest per owner, the later one replacing the earlier.
+ * before the next boss down (`to`, null when none) or leaving the dungeon, whichever
+ * is first. Latest party snapshot wins; one chest per owner, the later one replacing the earlier.
  */
 export function rewardsIn(r: LiveRewards, from: number, to: number | null): FightRewards {
+    for (const x of r.exits) if (x > from && (to === null || x < to)) to = x;
     const inside = (at: number) => at >= from && (to === null || at < to);
     let party: eventPartyChest | null = null;
     for (const p of r.parties) if (inside(p.At)) party = p;
