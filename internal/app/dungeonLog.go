@@ -30,12 +30,14 @@ var dungeonCodes = map[uint32]string{
 	730017: "training",          // 實戰課程-木頭人
 	715500: "crombas",           // 喀輪巴斯
 	716000: "glenn_bearna",      // 格倫貝爾納
+	750003: "rabbie",            // 萊比地下城
 }
 
 // rewardsOnlyCodes record only the run's chests: no boss fights are built.
 var rewardsOnlyCodes = map[string]bool{
-	"crombas": true, "glenn_bearna": true,
-	"alby": true, "alby_hard": true, "ciar": true, "ciar_hard": true,
+	"crombas": true, "glenn_bearna": true, "rabbie": true,
+	"alby_high": true, "alby_high_hard": true, "ciar_high": true, "ciar_high_hard": true,
+	"runda_high": true, "runda_high_hard": true,
 }
 
 // dungeonLog, on entering a whitelisted dungeon, tees the event stream to

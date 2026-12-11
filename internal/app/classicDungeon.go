@@ -14,23 +14,27 @@ type classicDungeon struct {
 	regions []uint32
 }
 
-// classicDungeons: 0x9470 name prefix -> record code. The name varies with
-// the pass used (tircho_alby_shininggem_dungeon,
-// tircho_alby_high_hardmode_dungeon_renewal2021), so only the prefix counts.
+// classicDungeons: 0x9470 name prefix -> record code. The rest of the name
+// depends on the pass (tircho_alby_shininggem_dungeon,
+// tircho_alby_high_hardmode_dungeon_renewal2021, emain_runda_veteran_dungeon).
 var classicDungeons = []struct{ prefix, code string }{
-	{"tircho_alby", "alby"}, // 艾菲
-	{"tircho_ciar", "ciar"}, // 賽維爾
+	{"tircho_alby_", "alby"},  // 艾菲
+	{"tircho_ciar_", "ciar"},  // 賽維爾
+	{"emain_runda_", "runda"}, // 倫達
 }
 
-// classicDungeonCode maps a 0x9470 dungeon name to its record code; hard
-// mode gets "_hard". "" when the dungeon is not recorded.
+// classicDungeonCode maps a 0x9470 dungeon name to its record code. Only the
+// 高級 (_high_) runs are recorded; 困難模式 (hardmode) adds "_hard".
 func classicDungeonCode(name string) string {
+	if !strings.Contains(name, "_high_") {
+		return ""
+	}
 	for _, d := range classicDungeons {
 		if strings.HasPrefix(name, d.prefix) {
 			if strings.Contains(name, "hardmode") {
-				return d.code + "_hard"
+				return d.code + "_high_hard"
 			}
-			return d.code
+			return d.code + "_high"
 		}
 	}
 	return ""

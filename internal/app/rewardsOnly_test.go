@@ -51,13 +51,13 @@ func withDungeonDir(t *testing.T) string {
 	return dungeonLogDirPath
 }
 
-func TestAlbyRunIsRecorded(t *testing.T) {
+func TestClassicHighRunIsRecorded(t *testing.T) {
 	dir := withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(ownChar, "tircho_alby_shininggem_dungeon", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if !p.dgnLog.IsOpen() {
-		t.Fatal("alby run not recorded")
+		t.Fatal("runda high run not recorded")
 	}
 	p.handleSetLocation(setLocationPacket(ownChar, 10001))
 	if !p.dgnLog.IsOpen() {
@@ -68,13 +68,13 @@ func TestAlbyRunIsRecorded(t *testing.T) {
 		t.Fatal("run still open in the lobby")
 	}
 	files := openedFiles(t, dir)
-	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_alby_") {
-		t.Fatalf("files = %v, want one dungeon_alby_ file", files)
+	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_runda_high_") {
+		t.Fatalf("files = %v, want one dungeon_runda_high_ file", files)
 	}
 	// The instance is gone: its recycled region ids must not reopen a run.
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if p.dgnLog.IsOpen() {
-		t.Fatal("recycled region reopened a finished alby run")
+		t.Fatal("recycled region reopened a finished run")
 	}
 }
 
@@ -85,26 +85,26 @@ func TestAlbyHardModeHasItsOwnCode(t *testing.T) {
 	p.handleSetLocation(setLocationPacket(ownChar, 10002))
 	p.handleSetLocation(setLocationPacket(ownChar, 27))
 	files := openedFiles(t, dir)
-	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_alby_hard_") {
-		t.Fatalf("files = %v, want one dungeon_alby_hard_ file", files)
+	if len(files) != 1 || !strings.HasPrefix(files[0], "dungeon_alby_high_hard_") {
+		t.Fatalf("files = %v, want one dungeon_alby_high_hard_ file", files)
 	}
 }
 
 func TestOtherClassicDungeonIsNotRecorded(t *testing.T) {
 	withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(ownChar, "tircho_alby_shininggem_dungeon", 10000, 10001))
-	p.handlePacket(dungeonInfoPacket(ownChar, "dunbarton_rabbie_dungeon", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(ownChar, "emain_runda_veteran_dungeon", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if p.dgnLog.IsOpen() {
-		t.Fatal("a non-alby dungeon reused the earlier alby instance")
+		t.Fatal("an unrecorded dungeon reused the earlier recorded instance")
 	}
 }
 
 func TestDungeonInfoForAnotherEntityIsIgnored(t *testing.T) {
 	withDungeonDir(t)
 	p := &eventPublisher{entityCache: make(entityCache)}
-	p.handlePacket(dungeonInfoPacket(4504699144764668, "tircho_alby_shininggem_dungeon", 10000, 10001))
+	p.handlePacket(dungeonInfoPacket(4504699144764668, "emain_runda_high_dungeon_renewal2021", 10000, 10001))
 	p.handleSetLocation(setLocationPacket(ownChar, 10000))
 	if p.dgnLog.IsOpen() {
 		t.Fatal("0x9470 for another entity opened a run")
@@ -115,7 +115,7 @@ func TestRewardsOnlyMissionsAreRecorded(t *testing.T) {
 	for _, c := range []struct {
 		mission uint32
 		code    string
-	}{{715500, "crombas"}, {716000, "glenn_bearna"}} {
+	}{{715500, "crombas"}, {716000, "glenn_bearna"}, {750003, "rabbie"}} {
 		dir := withDungeonDir(t)
 		p := &eventPublisher{entityCache: make(entityCache)}
 		p.handleQuestInfo(questInfoPacket(7, c.mission, "x"))
@@ -178,11 +178,13 @@ func TestBattleIndexCarriesRunRewards(t *testing.T) {
 
 func TestClassicDungeonCodes(t *testing.T) {
 	for name, want := range map[string]string{
-		"tircho_alby_shininggem_dungeon":                "alby",
-		"tircho_alby_high_hardmode_dungeon_renewal2021": "alby_hard",
-		"tircho_ciar_high_hardmode_dungeon_renewal2021": "ciar_hard",
-		"tircho_ciar_dungeon":                           "ciar",
-		"dunbarton_rabbie_dungeon":                      "",
+		"tircho_alby_high_hardmode_dungeon_renewal2021": "alby_high_hard",
+		"tircho_ciar_high_hardmode_dungeon_renewal2021": "ciar_high_hard",
+		"emain_runda_high_dungeon_renewal2021":          "runda_high",
+		"tircho_alby_shininggem_dungeon":                "",
+		"tircho_ciar_dungeon_renewal2021":               "",
+		"emain_runda_veteran_dungeon":                   "",
+		"dunbarton_rabbie_high_dungeon":                 "",
 	} {
 		if got := classicDungeonCode(name); got != want {
 			t.Errorf("classicDungeonCode(%q) = %q, want %q", name, got, want)

@@ -248,10 +248,13 @@ export const DUNGEON_NAMES: Record<string, string> = {
     training: '實戰課程-木頭人',
     crombas: '喀輪巴斯',
     glenn_bearna: '格倫貝爾納',
-    alby: '艾菲',
-    alby_hard: '困難模式艾菲',
-    ciar: '賽維爾',
-    ciar_hard: '困難模式賽維爾',
+    rabbie: '萊比地下城',
+    alby_high: '艾菲高級',
+    alby_high_hard: '困難模式艾菲高級',
+    ciar_high: '賽維爾高級',
+    ciar_high_hard: '困難模式賽維爾高級',
+    runda_high: '倫達高級',
+    runda_high_hard: '困難模式倫達高級',
 };
 
 // dungeonDisplayName: falls back to the raw code for anything not yet in
