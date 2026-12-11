@@ -25,6 +25,8 @@ const roster = computed(() => {
     return inParty.length ? inParty : all;
 });
 const total = computed(() => props.row.partySize || roster.value.length);
+// Rewards-only runs carry no party: list each chest under its opener.
+const byChest = computed(() => !roster.value.length);
 const saved = computed(() => props.row.note ?? '');
 const text = ref(props.draft ?? saved.value);
 watch(() => props.draft, v => { if (v !== undefined && v !== text.value) text.value = v; });
@@ -52,7 +54,7 @@ const dirty = computed(() => text.value !== saved.value);
         </tr>
       </tbody>
     </table>
-    <span v-else class="dim">此紀錄沒有隊伍資料</span>
+    <span v-else-if="!row.rewards" class="dim">此紀錄沒有隊伍資料</span>
     <template v-if="row.rewards">
       <div class="blk">
         <h4>隊伍寶箱</h4>
@@ -65,7 +67,19 @@ const dirty = computed(() => text.value !== saved.value);
         <div v-else class="dim pad">沒有隊伍寶箱</div>
       </div>
       <div class="blk">
-        <h4>個人寶箱 · {{ chests.length }} / {{ total }} 人開了</h4>
+        <template v-if="byChest">
+          <h4>個人寶箱 · {{ chests.length }} 個</h4>
+          <div v-for="(c, ci) in chests" :key="ci" class="line" data-chest-line>
+            <span class="who">{{ c.OwnerName || c.Owner }}</span>
+            <span class="items">
+              <template v-for="(it, i) in c.Items" :key="i">
+                <span v-if="it.ItemClass === CHECK" class="chk">支票</span>
+                <ItemIcon v-else :item-class="it.ItemClass" :count="it.Count" />
+              </template>
+            </span>
+          </div>
+        </template>
+        <h4 v-else>個人寶箱 · {{ chests.length }} / {{ total }} 人開了</h4>
         <div v-for="p in roster" :key="p.EntityId" class="line">
           <span class="who">{{ p.Name }}</span>
           <span v-if="chestOf(p.EntityId)" class="items">

@@ -28,6 +28,15 @@ var dungeonCodes = map[uint32]string{
 	717002: "brileith_practice", // 布里萊赫練習模式: same MRD stages and bosses
 	718000: "crombas_abyss",     // 喀輪巴斯深淵
 	730017: "training",          // 實戰課程-木頭人
+	715500: "crombas",           // 喀輪巴斯
+	716000: "glenn_bearna",      // 格倫貝爾納
+	750003: "rabbie",            // 萊比地下城
+}
+
+// rewardsOnlyCodes record only the run's chests: no boss fights are built.
+var rewardsOnlyCodes = map[string]bool{
+	"crombas": true, "glenn_bearna": true, "rabbie": true,
+	"alby_high_hard": true, "ciar_high_hard": true, "runda_high_hard": true,
 }
 
 // dungeonLog, on entering a whitelisted dungeon, tees the event stream to
@@ -91,24 +100,27 @@ type runAccum struct {
 	// chests/parties: reward events, attached to fights in buildSummary.
 	chests  []*event.EventChestOpened
 	parties []*event.EventPartyChest
+	// rewardsOnly: summarise the chests for the whole run, no boss fights.
+	rewardsOnly bool
 }
 
-func newRunAccum(tier string) *runAccum {
+func newRunAccum(code, tier string) *runAccum {
 	return &runAccum{
-		tier:     tier,
-		races:    map[string]uint32{},
-		names:    map[string]string{},
-		owners:   map[string]string{},
-		maxLife:  map[string]float64{},
-		downed:   map[string]bool{},
-		dmg:      map[string]map[string]float64{},
-		firstHit: map[string]int64{},
-		lastHit:  map[string]int64{},
-		skills:   map[string]map[uint16]bool{},
-		music:    map[string][]musicObs{},
-		cc:       map[string][]ccToggle{},
-		hits:     map[string][]hitRec{},
-		deaths:   map[string][]deathToggle{},
+		rewardsOnly: rewardsOnlyCodes[code],
+		tier:        tier,
+		races:       map[string]uint32{},
+		names:       map[string]string{},
+		owners:      map[string]string{},
+		maxLife:     map[string]float64{},
+		downed:      map[string]bool{},
+		dmg:         map[string]map[string]float64{},
+		firstHit:    map[string]int64{},
+		lastHit:     map[string]int64{},
+		skills:      map[string]map[uint16]bool{},
+		music:       map[string][]musicObs{},
+		cc:          map[string][]ccToggle{},
+		hits:        map[string][]hitRec{},
+		deaths:      map[string][]deathToggle{},
 	}
 }
 
@@ -331,6 +343,8 @@ type dungeonLogSummary struct {
 	Kind           string      `json:"Kind"` // always "summary"
 	SummaryVersion int         `json:"SummaryVersion"`
 	Fights         []bossFight `json:"Fights,omitempty"`
+	// Rewards: the whole run's chests, for rewards-only dungeons.
+	Rewards *fightRewards `json:"Rewards,omitempty"`
 }
 
 // Rewards (chests) were added without a bump: old logs hold no chest
@@ -349,6 +363,13 @@ const summaryVersion = 8
 // buildSummary derives one fight per stage that saw boss damage; nil when
 // no stage did.
 func (a *runAccum) buildSummary() *dungeonLogSummary {
+	if a.rewardsOnly {
+		r := a.runRewards()
+		if r == nil {
+			return nil
+		}
+		return &dungeonLogSummary{Kind: "summary", SummaryVersion: summaryVersion, Rewards: r}
+	}
 	var fights []bossFight
 	for _, def := range stageDefs {
 		if f := a.buildFight(def); f != nil {
@@ -396,6 +417,28 @@ func (a *runAccum) attachRewards(fights []bossFight) {
 	for f, p := range best {
 		rewards(f).PartyChest = &partyChestReward{Members: p.Members, Items: p.Items}
 	}
+}
+
+// runRewards gathers every chest of the run; the party chest with the most
+// winners (latest on ties) wins. Nil when the run saw no chest.
+func (a *runAccum) runRewards() *fightRewards {
+	r := &fightRewards{}
+	for _, c := range a.chests {
+		r.Chests = append(r.Chests, chestReward{Owner: c.Id, OwnerName: a.names[c.Id], Items: c.Items})
+	}
+	var best *event.EventPartyChest
+	for _, p := range a.parties {
+		if best == nil || winnerCount(p) >= winnerCount(best) {
+			best = p
+		}
+	}
+	if best != nil {
+		r.PartyChest = &partyChestReward{Members: best.Members, Items: best.Items}
+	}
+	if r.PartyChest == nil && len(r.Chests) == 0 {
+		return nil
+	}
+	return r
 }
 
 func (a *runAccum) buildFight(def stageDef) *bossFight {
@@ -571,7 +614,7 @@ func (d *dungeonLog) Open(code, tier, owner string, at time.Time, missionId uint
 		}
 	}
 	d.fd = fd
-	d.accum = newRunAccum(tier)
+	d.accum = newRunAccum(code, tier)
 	d.thr = map[event.EventId]*throttleSlot{}
 	setOpenDungeonFile(filepath.Base(fd.Name()))
 	meta := dungeonLogMeta{

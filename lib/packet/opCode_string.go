@@ -50,6 +50,7 @@ var OpCodeStringMap = map[uint32]string{
 	0x9091:    "OpcodeEffect",
 	0x9093:    "OpcodeEffect2",
 	0x9095:    "OpcodeEffectDelayed",
+	0x9470:    "OpcodeDungeonInfo",
 	0x96CA:    "OpcodeBeautyRoomList",
 	0xA028:    "OpcodeCharacterConditionUpdate",
 	0xA43C:    "OpcodePartyWindowUpdate",

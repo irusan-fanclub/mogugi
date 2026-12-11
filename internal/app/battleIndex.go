@@ -44,6 +44,8 @@ type BattleRecord struct {
 
 	Note   string        `json:"note,omitempty"`
 	Fights []BattleFight `json:"fights,omitempty"`
+	// Rewards: the run's chests, for rewards-only dungeons (no fights).
+	Rewards *fightRewards `json:"rewards,omitempty"`
 }
 
 // scanBattleRecords reads only the first line of every file in dir, skipping
@@ -145,6 +147,7 @@ func readBattleRecord(dir string, entry os.DirEntry) (BattleRecord, bool) {
 	}
 
 	if hasSum {
+		rec.Rewards = sum.Rewards
 		for _, ft := range sum.Fights {
 			bf := BattleFight{
 				Stage:        ft.Stage,

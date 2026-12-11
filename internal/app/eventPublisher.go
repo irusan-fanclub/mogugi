@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"fmt"
 	"math"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -64,6 +65,7 @@ type eventPublisher struct {
 	captureStatus    *event.EventCaptureStatus       // last known capture status; nil until the watchdog computes one
 	snapshotNames    map[uint64]string               // entity id -> name from 0x5209 snapshots (survives cache eviction)
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
+	classicRun       *classicDungeon                 // latest own classic-dungeon instance (0x9470), until left
 	statTables       map[uint64]packet.StatTable     // entity id -> stat table (0x5209 base + 0x7530/2 deltas)
 	chest            chestState                      // personal chest being collected and the party chest state
 	dgnLog           dungeonLog                      // per-run event file for whitelisted dungeons (own lock)
@@ -406,6 +408,7 @@ drainLoop:
 	t.clock = serverClock{}
 	t.bardsongBuffs = nil
 	t.bardsongNow = 0
+	t.classicRun = nil
 	if resetHist {
 		t.hist.reset()
 		t.inWhitelistRun.Store(false)
@@ -892,6 +895,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	// capture 1785312528).
 	case packet.OpcodeDynamicRegionList:
 		t.handleDynamicRegionList(p)
+
+	case packet.OpcodeDungeonInfo:
+		t.handleDungeonInfo(p)
 
 	case packet.OpcodeSetLocation:
 		t.handleSetLocation(p)
@@ -2219,11 +2225,24 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 		// must not annotate the next instance if its 0xA9A0 goes missing.
 		t.dynRegions = nil
 	}
+	// Classic-dungeon region ids are recycled too: leaving the instance ends it.
+	if t.classicRun != nil && !slices.Contains(t.classicRun.regions, region) {
+		t.classicRun = nil
+	}
+	classic := t.classicRun
 	t.Unlock()
 
+	code, tier := "", ""
+	switch {
+	case region >= 35000:
+		code = dungeonCodes[missionID]
+		tier = t.regionBaseName(region)
+	case classic != nil:
+		code, tier, missionID = classic.code, classic.name, 0
+	}
+
 	// Battle boundary: a whitelisted run is one segment, anything else cuts.
-	_, whitelisted := dungeonCodes[missionID]
-	whitelisted = whitelisted && region >= 35000
+	whitelisted := code != ""
 	if !(whitelisted && t.inWhitelistRun.Load()) {
 		t.markBattleBoundary(p.At.Unix(), whitelisted)
 	}
@@ -2260,7 +2279,7 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	// dynamic, same mission, e.g. 布里萊赫/Brileith 35011->35013) count as
 	// the same run and do not rotate the file.
 	recordBattles := !t.readOnly.Load() || t.importBattles.Load()
-	if code, ok := dungeonCodes[missionID]; ok && region >= 35000 && recordBattles {
+	if whitelisted && recordBattles {
 		if t.dgnLog.IsOpen() {
 			return
 		}
@@ -2269,7 +2288,6 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 		}
 		// Teammates already appeared before entry, so seed the file with an
 		// entityCache snapshot or damage events won't map to player names.
-		tier := t.regionBaseName(region)
 		t.Lock()
 		r := t.r
 		t.Unlock()
