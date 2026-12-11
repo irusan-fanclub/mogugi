@@ -175,3 +175,20 @@ func TestBattleIndexCarriesRunRewards(t *testing.T) {
 		t.Fatalf("record = %+v", recs[0])
 	}
 }
+
+func TestClassicDungeonCodes(t *testing.T) {
+	for name, want := range map[string]string{
+		"tircho_alby_shininggem_dungeon":                "alby",
+		"tircho_alby_high_hardmode_dungeon_renewal2021": "alby_hard",
+		"tircho_ciar_high_hardmode_dungeon_renewal2021": "ciar_hard",
+		"tircho_ciar_dungeon":                           "ciar",
+		"dunbarton_rabbie_dungeon":                      "",
+	} {
+		if got := classicDungeonCode(name); got != want {
+			t.Errorf("classicDungeonCode(%q) = %q, want %q", name, got, want)
+		}
+		if want != "" && !rewardsOnlyCodes[want] {
+			t.Errorf("%s is not rewards-only", want)
+		}
+	}
+}

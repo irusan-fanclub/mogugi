@@ -14,17 +14,26 @@ type classicDungeon struct {
 	regions []uint32
 }
 
-// classicDungeonCode maps a 0x9470 dungeon name to its record code. The name
-// varies with the pass used (tircho_alby_shininggem_dungeon,
+// classicDungeons: 0x9470 name prefix -> record code. The name varies with
+// the pass used (tircho_alby_shininggem_dungeon,
 // tircho_alby_high_hardmode_dungeon_renewal2021), so only the prefix counts.
+var classicDungeons = []struct{ prefix, code string }{
+	{"tircho_alby", "alby"}, // 艾菲
+	{"tircho_ciar", "ciar"}, // 賽維爾
+}
+
+// classicDungeonCode maps a 0x9470 dungeon name to its record code; hard
+// mode gets "_hard". "" when the dungeon is not recorded.
 func classicDungeonCode(name string) string {
-	if !strings.HasPrefix(name, "tircho_alby") {
-		return ""
+	for _, d := range classicDungeons {
+		if strings.HasPrefix(name, d.prefix) {
+			if strings.Contains(name, "hardmode") {
+				return d.code + "_hard"
+			}
+			return d.code
+		}
 	}
-	if strings.Contains(name, "hardmode") {
-		return "alby_hard"
-	}
-	return "alby"
+	return ""
 }
 
 // handleDungeonInfo records the own character's classic-dungeon instance.

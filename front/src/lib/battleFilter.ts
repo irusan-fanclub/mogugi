@@ -250,6 +250,8 @@ export const DUNGEON_NAMES: Record<string, string> = {
     glenn_bearna: '格倫貝爾納',
     alby: '艾菲',
     alby_hard: '困難模式艾菲',
+    ciar: '賽維爾',
+    ciar_hard: '困難模式賽維爾',
 };
 
 // dungeonDisplayName: falls back to the raw code for anything not yet in
