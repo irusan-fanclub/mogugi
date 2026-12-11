@@ -113,7 +113,7 @@ func newUpdater(feedURL, version, exeDir, gameDataDir string, client *http.Clien
 	return &Updater{
 		feedURL: feedURL, version: version, exeDir: exeDir, gameDir: gameDataDir, client: client,
 		pubHex: update.PublicKeyHex, enabled: ReleaseBuild == "1" || isDev(),
-		firstDelay: 10 * time.Second, tick: time.Minute, interval: 6 * time.Hour, stallTimeout: stallLimit, state: UpdateIdle,
+		firstDelay: 10 * time.Second, tick: time.Minute, interval: time.Hour, stallTimeout: stallLimit, state: UpdateIdle,
 	}
 }
 
