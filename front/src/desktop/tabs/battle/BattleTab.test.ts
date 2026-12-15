@@ -74,6 +74,8 @@ const names = () => rows().map(r => r.getAttribute('data-player'));
 
 beforeEach(() => {
     actorManager.value.clear();
+    actorManager.value.partyHistory.length = 0;
+    actorManager.value.ownerHistory.length = 0;
     // clear() keeps the actors; drop them so a stale boss is not auto-selected.
     for (const k of Object.keys(actorManager.value.entityMap)) delete actorManager.value.entityMap[k];
     for (const k of Object.keys(actorManager.value.groupMap)) delete actorManager.value.groupMap[k];
@@ -225,6 +227,36 @@ describe('BattleTab list', () => {
         const chart = document.querySelector('.echart-stub')!;
         expect(chart).not.toBeNull();
         expect(chart.compareDocumentPosition(document.querySelector('.list')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it('with a roster lists its members, damage or not, and drops a stranger', async () => {
+        const C = '4503599630022003';
+        seed();
+        feed({ EventId: 14, At: AT - 10, Id: A, Name: '甲' });
+        feed({ EventId: 46, At: AT - 10, Id: A, Members: [{ Id: A, Name: '甲' }, { Id: C, Name: '丙' }] });
+        mountTab();
+        await flushPromises();
+        expect(names()).toEqual(['甲', '丙']);
+    });
+
+    it('a member who joined after the fight is not listed', async () => {
+        const C = '4503599630022003';
+        seed();
+        feed({ EventId: 14, At: AT - 10, Id: A, Name: '甲' });
+        feed({ EventId: 46, At: AT - 10, Id: A, Members: [{ Id: A, Name: '甲' }] });
+        feed({ EventId: 46, At: AT + 100, Id: A, Members: [{ Id: A, Name: '甲' }, { Id: C, Name: '丙' }] });
+        mountTab();
+        await flushPromises();
+        expect(names()).toEqual(['甲']);
+    });
+
+    it('solo (an empty roster) lists only the local player', async () => {
+        seed();
+        feed({ EventId: 14, At: AT - 10, Id: A, Name: '甲' });
+        feed({ EventId: 46, At: 0, Id: A, Members: null });
+        mountTab();
+        await flushPromises();
+        expect(names()).toEqual(['甲']);
     });
 
     it('hides players with no damage', async () => {

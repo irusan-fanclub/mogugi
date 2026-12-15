@@ -490,22 +490,22 @@ func TestSetOwnerCharacter(t *testing.T) {
 	// lastSentAt fresh so publish() doesn't auto-flush pendingEvents away.
 	p := &eventPublisher{entityCache: make(entityCache), lastSentAt: time.Now()}
 
-	// An id change also publishes an empty EventOwnerEquipment (Task B), so
-	// the first call yields 2 pending events, not 1.
+	// An id change also publishes an empty EventOwnerEquipment (Task B) and
+	// that character's party roster, so the first call yields 3 pending events.
 	p.setOwnerCharacter(1<<52|5, "測試角色")
 	p.Lock()
 	n := len(p.pendingEvents)
 	p.Unlock()
-	if n != 2 {
-		t.Fatalf("pendingEvents after first call = %d, want 2 (character + empty equipment)", n)
+	if n != 3 {
+		t.Fatalf("pendingEvents after first call = %d, want 3 (character + empty equipment + roster)", n)
 	}
 
 	p.setOwnerCharacter(1<<52|5, "測試角色")
 	p.Lock()
 	n = len(p.pendingEvents)
 	p.Unlock()
-	if n != 2 {
-		t.Fatalf("pendingEvents after repeat call = %d, want 2 (deduped)", n)
+	if n != 3 {
+		t.Fatalf("pendingEvents after repeat call = %d, want 3 (deduped)", n)
 	}
 
 	found := false

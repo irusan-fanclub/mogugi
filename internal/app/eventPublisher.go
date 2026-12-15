@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"context"
 	"encoding/binary"
 	"fmt"
@@ -66,6 +67,9 @@ type eventPublisher struct {
 	snapshotNames    map[uint64]string               // entity id -> name from 0x5209 snapshots (survives cache eviction)
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
 	classicRun       *classicDungeon                 // latest own classic-dungeon instance (0x9470), until left
+	parties          map[uint64]*partyRoster         // receiver character id -> its party roster
+	liveParties      map[uint64]*partyRoster         // live-capture rosters kept while a replay runs
+	packetAt         atomic.Int64                    // unix second of the packet being handled (0 before any)
 	statTables       map[uint64]packet.StatTable     // entity id -> stat table (0x5209 base + 0x7530/2 deltas)
 	chest            chestState                      // personal chest being collected and the party chest state
 	dgnLog           dungeonLog                      // per-run event file for whitelisted dungeons (own lock)
@@ -131,7 +135,7 @@ type historyOpts struct {
 
 // overlayWants keeps the types the overlay page consumes via ActorManager: appear/disappear
 // (names, races, owners), damage, CC enable/disable/finish, life/max life/death, skill use
-// owner character, the bard song (戰吼 is built from its pulses) and the 信念值 gauge. Equip, stats, chat,
+// owner character, the bard song (戰吼 is built from its pulses), the 信念值 gauge and the party roster. Equip, stats, chat,
 // casts etc. are never read by overlays.
 func overlayWants(e event.IEvent) bool {
 	switch e.GetEventId() {
@@ -139,7 +143,7 @@ func overlayWants(e event.IEvent) bool {
 		event.EventIdCharacterConditionEnable, event.EventIdCharacterConditionDisable,
 		event.EventIdFinish, event.EventIdOwnerCharacter, event.EventIdSkillUse,
 		event.EventIdMaxLife, event.EventIdEntityLife, event.EventIdEntityDeath,
-		event.EventIdBardsong, event.EventIdBardsongPulse, event.EventIdTuairim:
+		event.EventIdBardsong, event.EventIdBardsongPulse, event.EventIdTuairim, event.EventIdParty:
 		return true
 	}
 	return false
@@ -409,6 +413,16 @@ drainLoop:
 	t.bardsongBuffs = nil
 	t.bardsongNow = 0
 	t.classicRun = nil
+	// A replay brings its own parties; the live ones come back with live.
+	switch reason {
+	case "replay":
+		if t.liveParties == nil {
+			t.liveParties = t.parties
+		}
+		t.parties = nil
+	case "live":
+		t.parties, t.liveParties = t.liveParties, nil
+	}
 	if resetHist {
 		t.hist.reset()
 		t.inWhitelistRun.Store(false)
@@ -782,6 +796,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 		}
 	}()
 
+	t.packetAt.Store(p.At.Unix())
 	t.expireBardsongBuffs(p.At)
 	t.finishChestIfStale(p.At)
 
@@ -855,6 +870,11 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 
 	case packet.OpcodePartyChat:
 		t.handlePartyChat(p)
+
+	case packet.OpcodePartyCreated, packet.OpcodePartyJoined, packet.OpcodePartyMemberJoined,
+		packet.OpcodePartyMemberLeft, packet.OpcodePartyLeft, packet.OpcodePartyRemoved,
+		packet.OpcodePartyMemberUpdate:
+		t.handleParty(p)
 
 	case packet.OpcodeWhisper:
 		t.handleWhisper(p)
@@ -1145,6 +1165,12 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 	}
 	t.ownerId = id
 	t.ownerName = name
+	var party *event.EventParty
+	if idChanged {
+		// Marks the switch in the packets' clock, which a replay runs on.
+		party = t.partyEventLocked(id)
+		party.At = cmp.Or(t.packetAt.Load(), time.Now().Unix())
+	}
 	t.Unlock()
 
 	t.publish(&event.EventOwnerCharacter{
@@ -1158,6 +1184,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 
 	if idChanged {
 		t.publishOwnerEquipment(time.Now().Unix())
+		t.publish(party)
 	}
 }
 
@@ -2710,6 +2737,10 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 			},
 			Name: t.ownerName,
 		})
+	}
+	// Keeps the roster's own At: battle views read who was in the party when.
+	if t.ownerId != 0 {
+		initial = append(initial, t.partyEventLocked(t.ownerId))
 	}
 	if len(t.ownerItems) > 0 {
 		initial = append(initial, t.ownerEquipmentEventLocked(now))

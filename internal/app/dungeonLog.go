@@ -1,6 +1,7 @@
 package app
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"math"
@@ -102,6 +103,11 @@ type runAccum struct {
 	parties []*event.EventPartyChest
 	// rewardsOnly: summarise the chests for the whole run, no boss fights.
 	rewardsOnly bool
+	// rosters/owners: party and local-character changes in time order;
+	// a run without rosters (old files) lists players by damage.
+	rosters     []*event.EventParty
+	ownerAt     []*event.EventOwnerCharacter
+	rosterNames map[string]string
 }
 
 func newRunAccum(code, tier string) *runAccum {
@@ -143,6 +149,10 @@ func (a *runAccum) observe(e event.IEvent) {
 		}
 	case *event.EventMaxLife:
 		a.maxLife[v.Id] = v.MaxLife
+	case *event.EventParty:
+		a.rosters = append(a.rosters, v)
+	case *event.EventOwnerCharacter:
+		a.ownerAt = append(a.ownerAt, v)
 	case *event.EventEntityDown:
 		a.downed[v.Id] = true
 	case *event.EventChestOpened:
@@ -507,8 +517,21 @@ func (a *runAccum) buildFight(def stageDef) *bossFight {
 		DurationSec:  dur,
 		Cleared:      clearedPtr,
 	}
+	members := a.partyDuring(start, end)
+	if members != nil {
+		for id := range playerDmg {
+			if !members[id] {
+				delete(playerDmg, id)
+			}
+		}
+		for id := range members {
+			if _, ok := playerDmg[id]; !ok {
+				playerDmg[id] = 0
+			}
+		}
+	}
 	for who, total := range playerDmg {
-		if !playerRaceSet[a.races[who]] {
+		if members == nil && !playerRaceSet[a.races[who]] {
 			continue
 		}
 		arcana := 0
@@ -535,7 +558,7 @@ func (a *runAccum) buildFight(def stageDef) *bossFight {
 		}
 		f.Players = append(f.Players, battlePlayer{
 			EntityId:  who,
-			Name:      a.names[who],
+			Name:      cmp.Or(a.names[who], a.rosterNames[who]),
 			Arcana:    arcana,
 			Damage:    int64(math.Round(total)),
 			Dps:       math.Round(total/divisor*100) / 100,
@@ -544,9 +567,55 @@ func (a *runAccum) buildFight(def stageDef) *bossFight {
 			ActiveDps: activePtr,
 		})
 	}
-	sort.Slice(f.Players, func(i, j int) bool { return f.Players[i].Dps > f.Players[j].Dps })
+	// Zero-damage members tie; the id keeps their order stable.
+	sort.Slice(f.Players, func(i, j int) bool {
+		if f.Players[i].Dps != f.Players[j].Dps {
+			return f.Players[i].Dps > f.Players[j].Dps
+		}
+		return f.Players[i].EntityId < f.Players[j].EntityId
+	})
 	f.PartySize = len(f.Players)
 	return f
+}
+
+// partyDuring is the local character plus everyone on its roster at some
+// point in [start, end]; nil when the run recorded no roster.
+func (a *runAccum) partyDuring(start, end int64) map[string]bool {
+	if len(a.rosters) == 0 {
+		return nil
+	}
+	out := map[string]bool{}
+	add := func(e *event.EventParty) {
+		for _, m := range e.Members {
+			out[m.Id] = true
+			if a.rosterNames == nil {
+				a.rosterNames = map[string]string{}
+			}
+			a.rosterNames[m.Id] = m.Name
+		}
+	}
+	var before *event.EventParty
+	for _, e := range a.rosters {
+		switch {
+		case e.At <= start:
+			before = e
+		case e.At <= end:
+			add(e)
+		}
+	}
+	if before != nil {
+		add(before)
+	}
+	var owner *event.EventOwnerCharacter
+	for _, o := range a.ownerAt {
+		if owner == nil || o.At <= end {
+			owner = o
+		}
+	}
+	if owner != nil && owner.Id != "" && owner.Id != "0" {
+		out[owner.Id] = true
+	}
+	return out
 }
 
 // dungeonLogMeta is the first line of every run file. It makes the file

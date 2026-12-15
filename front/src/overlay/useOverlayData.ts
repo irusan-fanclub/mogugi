@@ -4,6 +4,7 @@ import type { EntityActor } from '@/eventActor';
 import { createBackendSession } from '@/lib/backendSession';
 import { createAlertTracker, type AlertFire, type AlertStep } from '@/lib/alertRules';
 import { buildPlayerRows } from '@/lib/battleStats';
+import { currentParty, partyDuring } from '@/lib/partyRoster';
 import { emitDesktop, onDesktopEvent } from '@/lib/desktopBridge';
 import { createArcanaTracker } from '@/lib/arcana';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
@@ -168,7 +169,11 @@ export function useOverlayData(): OverlayData {
     });
 
     function pcRows(tid: string) {
-        const actors = Object.values(actorManager.value.entityMap).filter(a => a.isPC);
+        const am = actorManager.value;
+        // Self plus anyone on the roster since the battle began; no roster reported yet = every PC.
+        const members = partyDuring(am.partyHistory, -Infinity, Infinity);
+        const actors = Object.values(am.entityMap).filter(a => a.isPC
+            && (!members || a.id === am.ownerEntityId || members.has(a.id)));
         return buildPlayerRows({
             actors, byAttacker: aid => dcOf(aid).damages, targetId: tid, minAt: null, maxAt: null,
             preaggregated: aid => {
@@ -186,23 +191,9 @@ export function useOverlayData(): OverlayData {
         return titleBoss({ selected: sel, actors: actorManager.value.entityMap, isBoss: isBossRace });
     }
 
-    // Attacker ids with damage, found by scanning only the entries added since the last call.
-    const attackers = new Set<string>();
-    let scanned = 0;
-    let firstSeen: unknown;
+    // The party roster: out-of-view members stay, players outside it never count; no party = none.
     function partyIds(): string[] {
-        const list = actorManager.value.damages;
-        if (list.length < scanned || list[0] !== firstSeen) { attackers.clear(); scanned = 0; }
-        firstSeen = list[0];
-        for (; scanned < list.length; scanned++) if (list[scanned].Damage > 0) attackers.add(list[scanned].Id);
-        // A pet counts for its owner; the owner may only be learned after the hit.
-        const out = new Set<string>();
-        for (const aid of attackers) {
-            const a = actorManager.value.entityMap[aid];
-            const pid = a?.ownerId || aid;
-            if (actorManager.value.entityMap[pid]?.isPC) out.add(pid);
-        }
-        return [...out];
+        return [...(currentParty(actorManager.value.partyHistory) ?? [])];
     }
 
     // Skip the assignment when what is shown is unchanged, so an idle overlay does not re-render.

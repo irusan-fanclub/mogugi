@@ -113,6 +113,8 @@ func TestOverlayFilterDropsUnwanted(t *testing.T) {
 	full := make(chan []event.IEvent, 100)
 	p.addClientWithHistory(context.Background(), ov, historyOpts{currentOnly: true, filter: overlayWants})
 	p.addClientWithHistory(context.Background(), full, historyOpts{})
+	drainAll(ov) // the connect-time lead (the roster)
+	drainAll(full)
 
 	p.publish(&event.EventStatUpdate{EventBase: event.EventBase{EventId: event.EventIdStatUpdate}})
 	p.publish(&event.EventOwnerStats{EventBase: event.EventBase{EventId: event.EventIdOwnerStats}})
@@ -209,6 +211,8 @@ func TestOverlayGetsNoPositiveEventsDuringReplay(t *testing.T) {
 	full := make(chan []event.IEvent, 100)
 	p.addClientWithHistory(context.Background(), ov, historyOpts{currentOnly: true, overlay: true, filter: p.overlayFilter})
 	p.addClientWithHistory(context.Background(), full, historyOpts{})
+	drainAll(ov) // the connect-time lead (the roster)
+	drainAll(full)
 
 	p.SetOverlayGated(true)
 	p.publish(&event.EventSessionReset{EventBase: event.EventBase{EventId: event.EventIdSessionReset}})
@@ -244,6 +248,7 @@ func TestOverlayReceivesLiveEventsAfterReplay(t *testing.T) {
 	p.clientMap = make(map[uint32]*eventClient)
 	ov := make(chan []event.IEvent, 100)
 	p.addClientWithHistory(context.Background(), ov, historyOpts{currentOnly: true, overlay: true, filter: p.overlayFilter})
+	drainAll(ov) // the connect-time lead (the roster)
 
 	p.SetOverlayGated(true)
 	p.publish(dmgAt(500))

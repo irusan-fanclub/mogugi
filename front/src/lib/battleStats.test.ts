@@ -64,4 +64,9 @@ describe('buildPlayerRows', () => {
         expect(rows[0].last).toBe(data.b[1]);
         expect(scanned).toBe(0);
     });
+    it('keepZero lists a member without damage, last', () => {
+        const rows = buildPlayerRows({ ...base, keepZero: id => id === 'c' });
+        expect(rows.map(r => [r.actor.id, r.totalDamage])).toEqual([['b', 150], ['a', 30], ['c', 0]]);
+        expect(rows[2].first).toBeUndefined();
+    });
 });

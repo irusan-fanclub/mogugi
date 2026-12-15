@@ -920,3 +920,37 @@ describe('clock shift generations', () => {
         expect(mgr.entityMap[PC_ID].conditionMap[1].DisableAt).toBe(1110);
     });
 });
+
+describe('ActorManager party roster', () => {
+    const P1 = '4503599630022001';
+    const P9 = '4503599630022009';
+    const party = (At: number, ...ids: string[]) =>
+        ({ EventId: protocols.eventIdParty, At, Id: P1, Members: ids.map(Id => ({ Id, Name: `r:${Id}` })) }) as protocols.eventBase;
+
+    it('a member never seen gets a player under the roster name; its appear packet takes over', () => {
+        const m = new ActorManager(new DamageCollectorManager());
+        m.onEvent(party(100, P1, P9));
+        expect(m.entityMap[P9].name).toBe('r:' + P9);
+        expect(m.entityMap[P9].isPC).toBe(true);
+        m.onEvent(appear({ Id: P9, RaceId: 8001, At: 200, Name: '真名' }));
+        expect(m.entityMap[P9].name).toBe('真名');
+        expect(m.entityMap[P9].raceId).toBe(8001);
+    });
+
+    it('eviction keeps current members out of view and the roster in force', () => {
+        const m = new ActorManager(new DamageCollectorManager());
+        m.onEvent(party(100, P1, P9));
+        m.evictBefore(1000, []);
+        expect(m.entityMap[P9]).toBeDefined();
+        expect(m.partyHistory.map(s => [s.At, s.Members.length])).toEqual([[1000, 2]]);
+    });
+
+    it('reset drops the roster, clear keeps it', () => {
+        const m = new ActorManager(new DamageCollectorManager());
+        m.onEvent(party(100, P1));
+        m.clear();
+        expect(m.partyHistory).toHaveLength(1);
+        m.reset();
+        expect(m.partyHistory).toHaveLength(0);
+    });
+});

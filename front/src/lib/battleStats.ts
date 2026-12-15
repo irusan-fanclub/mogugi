@@ -27,16 +27,18 @@ export interface PlayerRowsInput {
      * unfiltered by time). When it returns a value the rescan is skipped.
      */
     preaggregated?: (id: string) => { damages: EntityDamage[]; total: number } | undefined;
+    /** Ids listed even without damage (party members). */
+    keepZero?: (id: string) => boolean;
 }
 
-/** PC rows under the target/time filter: total > 0 only, total damage desc. */
+/** PC rows under the target/time filter: total > 0 (or keepZero), total damage desc. */
 export function buildPlayerRows(input: PlayerRowsInput): PlayerDamage[] {
     const rows: PlayerDamage[] = [];
     for (const actor of input.actors) {
         if (!actor.isPC) continue;
         const pre = input.preaggregated?.(actor.id);
         if (pre) {
-            if (pre.total <= 0) continue;
+            if (pre.total <= 0 && !input.keepZero?.(actor.id)) continue;
             const d = pre.damages;
             rows.push({ actor, damages: d, totalDamage: pre.total, first: d[0], last: d[d.length - 1] });
             continue;
@@ -46,7 +48,7 @@ export function buildPlayerRows(input: PlayerRowsInput): PlayerDamage[] {
         const damages = filterByTimeRange(scoped, input.minAt, input.maxAt);
         let totalDamage = 0;
         for (const d of damages) totalDamage += d.Damage;
-        if (totalDamage <= 0) continue;
+        if (totalDamage <= 0 && !input.keepZero?.(actor.id)) continue;
         rows.push({ actor, damages, totalDamage, first: damages[0], last: damages[damages.length - 1] });
     }
     return rows.sort((a, b) => b.totalDamage - a.totalDamage);

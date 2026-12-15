@@ -23,6 +23,13 @@ const (
 	OpcodeNotice                   OpCode = 21101 // 0x526d
 	OpcodeWhisper                  OpCode = 21110 // 0x5276 whisper: ([0] name, [1] name, [2] text)
 	OpcodeSystemMsg                OpCode = 21127 // 0x5287 ("<SYSTEM>", text, 0)
+	OpcodePartyCreated             OpCode = 36501 // 0x8E95 own new party: full roster (see parsePartyList)
+	OpcodePartyMemberUpdate        OpCode = 36502 // 0x8E96 one member's state: ([2] eid, [3] name, region, HP%, 7 party-UI buffs); sent on that member's change only
+	OpcodePartyJoined              OpCode = 36504 // 0x8E98 full roster on joining, and on login or character switch while in a party
+	OpcodePartyMemberJoined        OpCode = 36505 // 0x8E99 one member record (slot, eid, name, ...)
+	OpcodePartyLeft                OpCode = 36507 // 0x8E9B the receiver left the party: (1)
+	OpcodePartyMemberLeft          OpCode = 36508 // 0x8E9C (Long eid) a member left
+	OpcodePartyRemoved             OpCode = 36511 // 0x8E9F party disbanded (Aura; not seen in TW captures yet)
 	OpcodePartyChat                OpCode = 36520 // 0x8EA8 party chat: ([0] speaker eid, [1] text, [2] 0); packet Id is the receiver
 	OpcodeUnknownWarp              OpCode = 21102 // 0x526e
 	OpcodeEntitiesAppear           OpCode = 21300 // 0x5334

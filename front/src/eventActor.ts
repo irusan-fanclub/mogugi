@@ -7,6 +7,7 @@ import { DamageCollectorManager } from '@/actionCollector';
 import { conditionStateChanged, significantValuesChanged } from '@/lib/conditionChange';
 import { isCast, type CastRecord } from '@/lib/castDetect';
 import type { OwnerChange } from '@/lib/bardsongTrack';
+import { addPartySnapshot, currentParty, type PartySnapshot } from '@/lib/partyRoster';
 import { BOSS_INVINCIBLE_CC_ID, type DeathToggle } from '@/lib/activeDps';
 import { BOSS_PREV_FORM, FORM_CHANGE_WINDOW_SEC } from '@/lib/bossRaces';
 
@@ -37,6 +38,8 @@ export class ActorManager {
     // Every owner change sorted by At, for the bard-song lane: a session can
     // switch characters, and older fights must keep the owner they had.
     public ownerHistory: OwnerChange[] = shallowReactive([]);
+    // Party rosters by At; empty when the stream carries none (old logs).
+    public partyHistory: PartySnapshot[] = shallowReactive([]);
 
     public static pcRaceSet = new Set<number>([8001, 8002, 9001, 9002, 10001, 10002]);
 
@@ -213,6 +216,16 @@ export class ActorManager {
                 this._owner.id = event.Id;
                 this.addOwnerChange({ At: event.At, Id: event.Id });
                 break;
+
+            case protocols.eventIdParty: {
+                const members = (event as protocols.eventParty).Members ?? [];
+                addPartySnapshot(this.partyHistory, { At: event.At, Members: members });
+                // A teammate out of view still gets a row, under the roster's name.
+                for (const m of members) {
+                    if (!this.entityMap[m.Id]) this.addMemberEntity(m.Id, m.Name, event.At);
+                }
+                break;
+            }
         }
     }
 
@@ -259,6 +272,15 @@ export class ActorManager {
 
         this.entityMap[id].touch(at);
         return this.entityMap[id];
+    }
+
+    /** A party member not seen yet; its appear packet, if it comes, sets the real race. */
+    private addMemberEntity(id: string, name: string, at: number) {
+        const appear: protocols.eventEntityAppear = {
+            Id: id, EventId: 1, At: at, Name: name, RaceId: 10001,
+            Height: 1, Weight: 1, Upper: 1, Lower: 1, GuildName: '', OwnerId: '',
+        };
+        this.onEvent(appear);
     }
 
     /** Marionette / golem / other summoned-unit race block (990xxx). Their
@@ -351,8 +373,9 @@ export class ActorManager {
         keep(this.bardsongEvents);
         keep(this.bardsongPulses);
         seedBefore(this.ownerHistory, t);
+        seedBefore(this.partyHistory, t);
 
-        const ownerIds = new Set([this._owner.id, ...this.ownerHistory.map(o => o.Id)]);
+        const ownerIds = new Set([this._owner.id, ...this.ownerHistory.map(o => o.Id), ...(currentParty(this.partyHistory) ?? [])]);
         // Presence is decided by the backend entityCache; without a list (old
         // replays) nothing is dropped, only trimmed.
         const live = present ? new Set(present) : undefined;
@@ -398,6 +421,7 @@ export class ActorManager {
      *  clear() alone keeps condition/life histories, so the stream would append a second copy. */
     public reset() {
         this.clear();
+        this.partyHistory.length = 0;
         for (const k of Object.keys(this.entityMap)) delete this.entityMap[k];
         for (const k of Object.keys(this.groupMap)) delete this.groupMap[k];
     }
