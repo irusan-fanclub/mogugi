@@ -24,6 +24,9 @@ export interface SkillCondOption { side: CondSide; ccId: number; name: string; i
 export interface SkillPayload {
     /** Title, plus （最近 5000 筆，共 N 筆） when capped. */
     header: string;
+    skillIcon: string;
+    /** Hit times show relative to this: the manual range start, else the fight start. */
+    startAt: number;
     activeSec: number | null;
     rangeSec: number;
     stats: SkillStats;
@@ -152,13 +155,15 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
     return {
         title,
         key: ['skill', showPet, JSON.stringify(groups), groupsT, split, splitStored?.t,  hiddenStored?.t, hiddenCc.join(','), hits.length, sum, hits[0]?.At, hits[hits.length - 1]?.At,
-            castAts.length, castAts[castAts.length - 1], rangeKey(), rangeSec, activeSec,
+            castAts.length, castAts[castAts.length - 1], rangeKey(), rangeSec, fight.span?.start, activeSec,
             JSON.stringify(excluded), title].join('|'),
         build: (): SkillPayload => {
             const stats = skillStats({ hits, castAts, excluded, activeSec });
             const shown = hits.length > MAX_HITS ? hits.slice(hits.length - MAX_HITS) : hits;
             return {
                 header: hits.length > MAX_HITS ? `${title}（最近 ${MAX_HITS} 筆，共 ${hits.length} 筆）` : title,
+                skillIcon: `/icons/skill/${skillId}.png`,
+                startAt: lo ?? fight.span?.start ?? hits[0]?.At ?? 0,
                 activeSec,
                 rangeSec,
                 stats,
