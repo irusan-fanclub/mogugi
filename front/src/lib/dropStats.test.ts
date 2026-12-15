@@ -81,6 +81,14 @@ describe('aggregateDrops', () => {
         expect(s.lines[0].perRun).toBe(1);
     });
 
+    it('gives each enchant scroll its own line', () => {
+        const r = row('s', { rewards: { Chests: [
+            { Owner: '1', OwnerName: '我', Items: [{ ItemClass: 62059, Count: 1, Enchant: 31523 }, { ItemClass: 62059, Count: 1, Enchant: 20850 }] },
+            { Owner: '2', OwnerName: '友', Items: [{ ItemClass: 62059, Count: 1, Enchant: 31523 }] },
+        ] } });
+        const lines = aggregateDrops([r], { source: 'all' }).lines.map(l => [l.enchant, l.occurrences, l.mine]);
+        expect(lines).toEqual([[31523, 2, 1], [20850, 1, 1]]);
+    });
     it('perRun is 0 with no runs', () => {
         expect(aggregateDrops([], { source: 'all' })).toEqual({ runs: 0, runsWithParty: 0, chestsSeen: 0, lines: [] });
     });

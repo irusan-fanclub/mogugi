@@ -1,11 +1,14 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { itemName } from '@/lib/itemName';
+import { rewardItemName } from '@/lib/itemName';
 
-const props = defineProps<{ itemClass: number; count?: number }>();
+// enchant: an enchant scroll's OptionSet id, named in the tooltip.
+const props = defineProps<{ itemClass: number; count?: number; enchant?: number }>();
 const failed = ref(false);
 watch(() => props.itemClass, () => { failed.value = false; });
-const name = computed(() => itemName(props.itemClass));
+const name = computed(() => rewardItemName(props.itemClass, props.enchant));
+// A cheque's count is its amount, not a stack size.
+const shownCount = computed(() => props.itemClass === 2004 ? undefined : props.count);
 const initial = computed(() => [...name.value][0] ?? '?');
 </script>
 
@@ -13,7 +16,7 @@ const initial = computed(() => [...name.value][0] ?? '?');
   <span class="item-icon" :title="name">
     <img v-if="!failed" :src="`/icons/item/${itemClass}.png`" alt="" @error="failed = true" />
     <template v-else>{{ initial }}</template>
-    <i v-if="count && count > 1" class="count">{{ count }}</i>
+    <i v-if="shownCount && shownCount > 1" class="count">{{ shownCount }}</i>
   </span>
 </template>
 

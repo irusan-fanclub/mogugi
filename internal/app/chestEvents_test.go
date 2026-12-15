@@ -133,6 +133,29 @@ func TestChestOpenedV174ItemShape(t *testing.T) {
 	wantItems(t, evs[0].Items, event.ChestItem{ItemClass: 5300296, Count: 1}, event.ChestItem{ItemClass: 2004, Count: 1})
 }
 
+// An enchant scroll's 0x5211 carries its enchant in the option string at [6],
+// as in the 12/11 喀輪巴斯 capture.
+func TestChestOpenedKeepsScrollEnchant(t *testing.T) {
+	p := newEventPublisherForTest(t)
+	p.handlePacket(propOpen(ms(0), "open", pmrow(chestOwner)))
+	suffix := itemAppearV174(ms(0), 62059, 1, 1)
+	suffix.Msg[6] = gmStr("ENSFIX:4:31523;TDLM:4:1;")
+	prefix := itemAppearV174(ms(1), 62059, 1, 1)
+	prefix.Msg[6] = gmStr("ENPFIX:4:20850;TDLM:4:1;")
+	p.handlePacket(suffix)
+	p.handlePacket(prefix)
+	p.handlePacket(itemAppearV174(ms(2), 2004, 1, 1))
+	p.handlePacket(tick(ms(50)))
+	evs := chestEvents(p)
+	if len(evs) != 1 {
+		t.Fatalf("got %d events, want 1", len(evs))
+	}
+	wantItems(t, evs[0].Items,
+		event.ChestItem{ItemClass: 62059, Count: 1, Enchant: 31523},
+		event.ChestItem{ItemClass: 62059, Count: 1, Enchant: 20850},
+		event.ChestItem{ItemClass: 2004, Count: 1})
+}
+
 func TestChestOpenedIgnoresOpenWithoutPmrow(t *testing.T) {
 	p := newEventPublisherForTest(t)
 	p.handlePacket(propOpen(ms(0), "open", `<xml foo="1"/>`))

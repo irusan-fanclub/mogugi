@@ -10,7 +10,7 @@ import {
 } from '@/lib/battleRecordsView';
 import { LicenseRequiredError } from '@/lib/configApi';
 import { recordsItemFilter, rowHasItem } from '@/lib/recordsItemFilter';
-import { itemName } from '@/lib/itemName';
+import { rewardItemName } from '@/lib/itemName';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { useApiFetch } from '../../apiFetch';
 import { useLicenseGuard, useSession, useTabSwitch } from '../../session';
@@ -100,7 +100,7 @@ const rows = computed(() => pipeline(battles.value, {
     clientTo: clientToFilter.value || null,
 }, sort.value).filter(r => recordsItemFilter.value === null || rowHasItem(r, recordsItemFilter.value)));
 const itemChipName = computed(() => recordsItemFilter.value === null ? ''
-    : itemName(recordsItemFilter.value));
+    : rewardItemName(recordsItemFilter.value.itemClass, recordsItemFilter.value.enchant));
 // Same basis as the size: files that still have a visible row.
 const fileCount = computed(() => new Set(rows.value.map(r => r.file)).size);
 const sizeText = computed(() => humanReadableBytes(totalSizeBytes(rows.value)));

@@ -6,7 +6,8 @@ export type BattlePlayer = {
     ActiveDps?: number;
 }
 
-export type RewardItem = { ItemClass: number; Count: number };
+// Enchant: the OptionSet id an enchant scroll grants; absent on other items and old records.
+export type RewardItem = { ItemClass: number; Count: number; Enchant?: number };
 export type FightRewards = {
     PartyChest?: { Members: string[]; Items: (RewardItem & { Winner: string })[] };
     Chests?: { Owner: string; OwnerName: string; Items: RewardItem[] }[];
@@ -298,12 +299,12 @@ export function toLocalRFC3339(v: string | null): string | undefined {
 
 // Battle-records table column keys, in their default display order.
 export type BattleColKey =
-    | 'startedAt' | 'bossName' | 'duration' | 'cleared' | 'player'
-    | 'dps' | 'activeDps' | 'partySize' | 'arcana' | 'music' | 'partyChest' | 'client';
+    | 'startedAt' | 'dungeon' | 'bossName' | 'duration' | 'cleared' | 'player'
+    | 'dps' | 'activeDps' | 'partySize' | 'arcana' | 'music' | 'partyChest' | 'rareDrop' | 'client';
 
 export const DEFAULT_BATTLE_COLS: BattleColKey[] = [
-    'startedAt', 'bossName', 'duration', 'cleared', 'player',
-    'dps', 'activeDps', 'partySize', 'arcana', 'music', 'partyChest', 'client',
+    'startedAt', 'dungeon', 'bossName', 'duration', 'cleared', 'player',
+    'dps', 'activeDps', 'partySize', 'arcana', 'music', 'partyChest', 'rareDrop', 'client',
 ];
 
 export type BattleColState = { key: BattleColKey; visible: boolean };

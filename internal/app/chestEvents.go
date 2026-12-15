@@ -134,7 +134,19 @@ func (t *eventPublisher) handleItemAppear(p *packet.GamePacket) {
 	if c == nil || p.At.Sub(c.at) > chestWindow {
 		return
 	}
-	c.items = append(c.items, event.ChestItem{ItemClass: cls, Count: count})
+	c.items = append(c.items, event.ChestItem{ItemClass: cls, Count: count, Enchant: itemAppearEnchant(p)})
+}
+
+// itemAppearEnchant is a scroll's enchant id from the option string between
+// the item bin and the flag; 0 when there is none.
+func itemAppearEnchant(p *packet.GamePacket) uint32 {
+	for _, e := range p.Msg[3:itemAppearFlag] {
+		if s, ok := e.Data().(string); ok {
+			prefix, suffix := packet.ParseOptionInfo(s)
+			return max(prefix, suffix)
+		}
+	}
+	return 0
 }
 
 // partySnapshot copies the state for publishing; the caller holds chest.mu.

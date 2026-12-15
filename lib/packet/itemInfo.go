@@ -162,6 +162,9 @@ func metaIntValue(meta, key string) (int64, bool) {
 // (ENSFIX) enchant ids. Missing key returns 0. Scrolls use this; enchants
 // already applied to equipment live in the ext Bin (see parseExtEnchants),
 // merged by the caller.
+// ParseOptionInfo reads the ENPFIX/ENSFIX enchant ids from an option string.
+func ParseOptionInfo(s string) (prefix, suffix uint32) { return parseOptionInfo(s) }
+
 func parseOptionInfo(s string) (prefix, suffix uint32) {
 	for _, tok := range strings.Split(s, ";") {
 		if tok == "" {

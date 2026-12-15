@@ -232,7 +232,7 @@ describe('RecordsTab', () => {
             ...r, fights: [{ ...r.fights![0], rewards: { PartyChest: { Members: [], Items: [{ ItemClass: 100, Count: 1, Winner: '' }] } } }],
         }) : r) as BattleRecord[];
         fetchMock.mockImplementation(async () => new Response(JSON.stringify({ battles: withR })));
-        recordsItemFilter.value = 100;
+        recordsItemFilter.value = { itemClass: 100 };
         mountTab();
         await flushPromises();
         expect(bodyRows()).toHaveLength(1);
