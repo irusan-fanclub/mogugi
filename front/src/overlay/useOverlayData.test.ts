@@ -92,6 +92,36 @@ describe('useOverlayData', () => {
         expect(data.dps.value.rows.map(r => r.total)).toEqual([40]);
     });
 
+    it('the meter lists self and roster members only; one who left the party mid-battle stays', async () => {
+        await mountHook();
+        appear('me', 8001, 100, 'Me');
+        appear('p1', 8001, 100, 'Alice');
+        appear('p2', 8001, 100, 'Bob');
+        appear('x1', 8001, 100, 'Stranger');
+        appear('b1', BOSS_RACE, 100);
+        party(100, 'me', 'p1', 'p2');
+        hit('me', 'b1', 1000, 10);
+        hit('p1', 'b1', 1000, 20);
+        hit('p2', 'b1', 1000, 30);
+        hit('x1', 'b1', 1000, 99);
+        party(1100, 'me', 'p1');
+        await tick();
+        expect(data.dps.value.rows.map(r => r.total).sort((a, b) => a - b)).toEqual([10, 20, 30]);
+    });
+
+    it('no party: the meter shows self only', async () => {
+        await mountHook();
+        appear('me', 8001, 100, 'Me');
+        actorManager.value.onEvent({ EventId: 14, At: 100, Id: 'me', Name: 'Me' } as unknown as eventBase);
+        appear('x1', 8001, 100, 'Stranger');
+        appear('b1', BOSS_RACE, 100);
+        party(100);
+        hit('me', 'b1', 1000, 10);
+        hit('x1', 'b1', 1000, 99);
+        await tick();
+        expect(data.dps.value.rows.map(r => r.total)).toEqual([10]);
+    });
+
     it('a boundary keeps a quiet present entity and drops one that is gone', async () => {
         await mountHook();
         appear('p1', 8001, 100, 'Alice');

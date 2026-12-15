@@ -4,7 +4,7 @@ import type { EntityActor } from '@/eventActor';
 import { createBackendSession } from '@/lib/backendSession';
 import { createAlertTracker, type AlertFire, type AlertStep } from '@/lib/alertRules';
 import { buildPlayerRows } from '@/lib/battleStats';
-import { currentParty } from '@/lib/partyRoster';
+import { currentParty, partyDuring } from '@/lib/partyRoster';
 import { emitDesktop, onDesktopEvent } from '@/lib/desktopBridge';
 import { createArcanaTracker } from '@/lib/arcana';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
@@ -169,7 +169,11 @@ export function useOverlayData(): OverlayData {
     });
 
     function pcRows(tid: string) {
-        const actors = Object.values(actorManager.value.entityMap).filter(a => a.isPC);
+        const am = actorManager.value;
+        // Self plus anyone on the roster since the battle began; no roster reported yet = every PC.
+        const members = partyDuring(am.partyHistory, -Infinity, Infinity);
+        const actors = Object.values(am.entityMap).filter(a => a.isPC
+            && (!members || a.id === am.ownerEntityId || members.has(a.id)));
         return buildPlayerRows({
             actors, byAttacker: aid => dcOf(aid).damages, targetId: tid, minAt: null, maxAt: null,
             preaggregated: aid => {
