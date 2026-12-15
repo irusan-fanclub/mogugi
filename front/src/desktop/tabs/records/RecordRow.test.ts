@@ -90,3 +90,19 @@ describe('RecordDetail rewards', () => {
         expect(w.text()).toContain('沒有獎勵紀錄');
     });
 });
+
+describe('RecordRow dungeon and rareDrop cells', () => {
+    it('names the dungeon', () => {
+        expect(mount(RecordRow, { props: { row: row({ code: 'crombas' }), col: 'dungeon' } }).text()).toBe('喀輪巴斯');
+    });
+    it('shows only the S-grade items of the run, or a dash', () => {
+        const rewards = { Chests: [
+            { Owner: '1', OwnerName: 'p', Items: [{ ItemClass: 2004, Count: 1 }, { ItemClass: 62059, Count: 1, Enchant: 31523 }] },
+            { Owner: '2', OwnerName: 'q', Items: [{ ItemClass: 5100057, Count: 1 }, { ItemClass: 62059, Count: 1, Enchant: 20850 }] },
+        ] };
+        const w = mount(RecordRow, { props: { row: row({ code: 'crombas', rewards }), col: 'rareDrop' } });
+        expect(w.findAll('.item-icon')).toHaveLength(2);
+        const none = mount(RecordRow, { props: { row: row({ code: 'brileith', rewards }), col: 'rareDrop' } });
+        expect(none.text()).toBe('—');
+    });
+});

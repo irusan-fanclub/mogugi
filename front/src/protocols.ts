@@ -304,6 +304,8 @@ export type gameMessageSenderKind = 'server' | 'self' | 'player' | 'npc' | 'othe
 export interface chestItem {
     ItemClass: number;
     Count: number;
+    /** Enchant scrolls only: the OptionSet id they grant. */
+    Enchant?: number;
 }
 
 /** One personal chest; Id is the chest owner EID. */

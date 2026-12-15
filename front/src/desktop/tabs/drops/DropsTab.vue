@@ -3,10 +3,10 @@ import { computed, onMounted, ref } from 'vue';
 import {
     distinctOptions, dungeonDisplayName, flattenBattles, toLocalRFC3339, type BattleRecord,
 } from '@/lib/battleFilter';
-import { aggregateDrops } from '@/lib/dropStats';
+import { aggregateDrops, type DropLine } from '@/lib/dropStats';
 import { LicenseRequiredError } from '@/lib/configApi';
 import { recordsItemFilter } from '@/lib/recordsItemFilter';
-import { itemName } from '@/lib/itemName';
+import { rewardItemName } from '@/lib/itemName';
 import { useApiFetch } from '../../apiFetch';
 import { useTabSwitch } from '../../session';
 import DSelect, { type SelectItem } from '../../ui/DSelect.vue';
@@ -45,8 +45,8 @@ const stats = computed(() => aggregateDrops(rows.value, {
 }));
 const maxOcc = computed(() => Math.max(1, ...stats.value.lines.map(l => l.occurrences)));
 
-function pick(itemClass: number) {
-    recordsItemFilter.value = itemClass;
+function pick(l: DropLine) {
+    recordsItemFilter.value = { itemClass: l.itemClass, ...(l.enchant ? { enchant: l.enchant } : {}) };
     switchTab('records');
 }
 
@@ -103,10 +103,10 @@ defineExpose({ reload });
         </thead>
         <tbody>
           <tr
-            v-for="l in stats.lines" :key="`${l.source}-${l.itemClass}`" data-drop-line
-            @click="pick(l.itemClass)"
+            v-for="l in stats.lines" :key="`${l.source}-${l.itemClass}-${l.enchant ?? 0}`" data-drop-line
+            @click="pick(l)"
           >
-            <td><span class="it"><ItemIcon :item-class="l.itemClass" /><span>{{ itemName(l.itemClass) }}</span></span></td>
+            <td><span class="it"><ItemIcon :item-class="l.itemClass" :enchant="l.enchant" /><span>{{ rewardItemName(l.itemClass, l.enchant) }}</span></span></td>
             <td>{{ l.source === 'party' ? '隊伍寶箱' : '個人寶箱' }}</td>
             <td class="r num">{{ l.occurrences }}</td>
             <td class="r">{{ l.perRun.toFixed(1) }}</td>

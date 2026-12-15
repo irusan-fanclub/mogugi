@@ -478,9 +478,17 @@ describe('rowHasItem / rewards flatten', () => {
             Chests: [{ Owner: '1', OwnerName: 'a', Items: [{ ItemClass: 6, Count: 1 }] }],
         })])[0];
         expect(r.rewards?.PartyChest?.Items).toHaveLength(1);
-        expect(rowHasItem(r, 5)).toBe(true);
-        expect(rowHasItem(r, 6)).toBe(true);
-        expect(rowHasItem(r, 7)).toBe(false);
-        expect(rowHasItem(flattenBattles([rec()])[0], 5)).toBe(false);
+        expect(rowHasItem(r, { itemClass: 5 })).toBe(true);
+        expect(rowHasItem(r, { itemClass: 6 })).toBe(true);
+        expect(rowHasItem(r, { itemClass: 7 })).toBe(false);
+        expect(rowHasItem(flattenBattles([rec()])[0], { itemClass: 5 })).toBe(false);
+    });
+    it('matches an enchant scroll only by the enchant picked', async () => {
+        const { rowHasItem } = await import('./recordsItemFilter');
+        const { flattenBattles } = await import('./battleFilter');
+        const r = flattenBattles([rec({ Chests: [{ Owner: '1', OwnerName: 'a', Items: [{ ItemClass: 62059, Count: 1, Enchant: 31523 }] }] })])[0];
+        expect(rowHasItem(r, { itemClass: 62059 })).toBe(true);
+        expect(rowHasItem(r, { itemClass: 62059, enchant: 31523 })).toBe(true);
+        expect(rowHasItem(r, { itemClass: 62059, enchant: 20850 })).toBe(false);
     });
 });

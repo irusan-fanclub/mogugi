@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { formatStartedAt, shortStartedAt, splitOwnerArcana, type BattleRow, type PersonalStat } from '@/lib/battleFilter';
+import {
+    dungeonDisplayName, formatStartedAt, shortStartedAt, splitOwnerArcana, type BattleRow, type PersonalStat,
+} from '@/lib/battleFilter';
+import { rareDropsOf } from '@/lib/rareDrops';
 import { arcanaIconUrl, arcanaTitle } from '@/lib/arcana';
 import { formatDuration, formatUnixLocal, humanReadableNumber } from '@/lib/util';
 import ItemIcon from '../../ui/ItemIcon.vue';
@@ -9,7 +12,6 @@ import { musicIconUrl, musicTitle } from '@/lib/battleRecordsView';
 // One table cell's content for a battle-record row, chosen by column key.
 const props = defineProps<{ row: BattleRow; col: string; stat?: PersonalStat }>();
 
-const CHECK = 2004;
 const split = computed(() => splitOwnerArcana(props.row.players ?? [], props.row.player));
 const isBest = computed(() => !!props.row.ownerDps && props.stat?.bestFile === props.row.key);
 const dpsTitle = computed(() => {
@@ -20,11 +22,13 @@ const dpsTitle = computed(() => {
 const time = computed(() => props.row.fightStartAt
     ? formatUnixLocal(props.row.fightStartAt)
     : formatStartedAt(props.row.startedAtLocal));
+const rare = computed(() => props.col === 'rareDrop' ? rareDropsOf(props.row) : []);
 const shortTime = computed(() => shortStartedAt(time.value, new Date().getFullYear()));
 </script>
 
 <template>
   <span v-if="col === 'startedAt'" class="nowrap" :title="time" data-time>{{ shortTime }}</span>
+  <span v-else-if="col === 'dungeon'" class="clip" :title="dungeonDisplayName(row.code)" data-dungeon>{{ dungeonDisplayName(row.code) }}</span>
   <span v-else-if="col === 'bossName'" class="clip boss" :title="row.bossName">{{ row.bossName || '-' }}</span>
   <span v-else-if="col === 'duration'" class="nowrap">{{ row.durationSec ? formatDuration(row.durationSec) : '-' }}</span>
   <span v-else-if="col === 'cleared'">
@@ -62,8 +66,14 @@ const shortTime = computed(() => shortStartedAt(time.value, new Date().getFullYe
     <template v-if="row.rewards?.PartyChest?.Items.length">
       <ItemIcon
         v-for="(it, i) in row.rewards.PartyChest.Items" :key="i"
-        :item-class="it.ItemClass" :count="it.ItemClass === CHECK ? undefined : it.Count"
+        :item-class="it.ItemClass" :count="it.Count"
       />
+    </template>
+    <span v-else class="dim">—</span>
+  </span>
+  <span v-else-if="col === 'rareDrop'" class="nowrap chest" data-rare>
+    <template v-if="rare.length">
+      <ItemIcon v-for="(it, i) in rare" :key="i" :item-class="it.ItemClass" :count="it.Count" :enchant="it.Enchant" />
     </template>
     <span v-else class="dim">—</span>
   </span>

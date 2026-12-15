@@ -3,7 +3,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { mount } from '@vue/test-utils';
 import RewardsRow from './RewardsRow.vue';
 import { onChestOpened, onPartyChest, resetRewards } from '@/lib/rewardsStore';
-import { itemNameMap } from '@/store';
+import { enchantNameMap, itemNameMap } from '@/store';
 import type { eventChestOpened, eventPartyChest } from '@/protocols';
 
 const players = [
@@ -51,7 +51,7 @@ describe('RewardsRow', () => {
         expect(w.text()).toContain('2 / 4 人開了');
         expect(w.text().match(/還沒開箱/g)).toHaveLength(2);
         expect(w.text()).toContain('甲');
-        expect(w.text()).toContain('支票');
+        expect(w.find('.item-icon[title="支票"]').exists()).toBe(true);
         expect(w.text()).not.toContain('5000');
     });
     it('without a party chest lists the fighters, not every player seen', async () => {
@@ -86,11 +86,21 @@ describe('RewardsRow', () => {
         await w.get('.head').trigger('click');
         expect(w.findAll('[data-party-item]')[1].text()).toContain('分配中');
     });
-    it('collapsed sums personal chests by item and leaves cheques out', () => {
+    it('collapsed sums personal chests by item, a cheque as a bare icon', () => {
         onChestOpened(chestEv('a')); onChestOpened(chestEv('b'));
         const icons = mk().findAll('[data-personal-icons] .item-icon');
-        expect(icons).toHaveLength(1);
+        expect(icons.map(i => i.attributes('title'))).toEqual(['證明', '支票']);
         expect(icons[0].text()).toContain('2');
+        expect(icons[1].text()).not.toMatch(/\d/);
+    });
+    it('names an enchant scroll by the enchant it grants', () => {
+        enchantNameMap.value = { 31523: '輕聲細語' };
+        itemNameMap.value = { 62059: '專用魔力賦予卷軸' };
+        onChestOpened({ EventId: 43, Id: 'a', At: 1, Items: [
+            { ItemClass: 62059, Count: 1, Enchant: 31523 }, { ItemClass: 62059, Count: 1, Enchant: 20850 },
+        ] } as eventChestOpened);
+        const icons = mk().findAll('[data-personal-icons] .item-icon');
+        expect(icons.map(i => i.attributes('title'))).toEqual(['專用魔力賦予卷軸（輕聲細語）', '專用魔力賦予卷軸（賦予 20850）']);
     });
     it('hides the personal chest section when nobody opened one', async () => {
         onPartyChest(partyEv);

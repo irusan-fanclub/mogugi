@@ -52,7 +52,7 @@ describe('DropsTab', () => {
     it('clicking a line sets the filter and switches to records', async () => {
         await flushPromises();
         document.querySelectorAll<HTMLElement>('[data-drop-line]')[1].click();
-        expect(recordsItemFilter.value).toBe(9);
+        expect(recordsItemFilter.value).toEqual({ itemClass: 9 });
         expect(switchTab).toHaveBeenCalledWith('records');
     });
 

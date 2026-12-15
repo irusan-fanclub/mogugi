@@ -13,7 +13,6 @@ const props = defineProps<{ row: BattleRow; draft?: string }>();
 const emit = defineEmits<{ 'update:draft': [value: string]; save: [note: string] }>();
 
 const players = computed(() => sortedPlayers(props.row));
-const CHECK = 2004;
 const party = computed(() => props.row.rewards?.PartyChest);
 const chests = computed(() => props.row.rewards?.Chests ?? []);
 const chestOf = (id: string) => chests.value.find(c => c.Owner === id);
@@ -60,7 +59,7 @@ const dirty = computed(() => text.value !== saved.value);
         <h4>隊伍寶箱</h4>
         <div v-if="party?.Items.length" class="items">
           <span v-for="(it, i) in party.Items" :key="i" class="it">
-            <ItemIcon :item-class="it.ItemClass" :count="it.ItemClass === CHECK ? undefined : it.Count" />
+            <ItemIcon :item-class="it.ItemClass" :count="it.Count" />
             <span v-if="it.Winner" class="winner">{{ it.Winner }}</span>
           </span>
         </div>
@@ -72,10 +71,7 @@ const dirty = computed(() => text.value !== saved.value);
           <div v-for="(c, ci) in chests" :key="ci" class="line" data-chest-line>
             <span class="who">{{ c.OwnerName || c.Owner }}</span>
             <span class="items">
-              <template v-for="(it, i) in c.Items" :key="i">
-                <span v-if="it.ItemClass === CHECK" class="chk">支票</span>
-                <ItemIcon v-else :item-class="it.ItemClass" :count="it.Count" />
-              </template>
+              <ItemIcon v-for="(it, i) in c.Items" :key="i" :item-class="it.ItemClass" :count="it.Count" :enchant="it.Enchant" />
             </span>
           </div>
         </template>
@@ -83,10 +79,7 @@ const dirty = computed(() => text.value !== saved.value);
         <div v-for="p in roster" :key="p.EntityId" class="line">
           <span class="who">{{ p.Name }}</span>
           <span v-if="chestOf(p.EntityId)" class="items">
-            <template v-for="(it, i) in chestOf(p.EntityId)!.Items" :key="i">
-              <span v-if="it.ItemClass === CHECK" class="chk">支票</span>
-              <ItemIcon v-else :item-class="it.ItemClass" :count="it.Count" />
-            </template>
+            <ItemIcon v-for="(it, i) in chestOf(p.EntityId)!.Items" :key="i" :item-class="it.ItemClass" :count="it.Count" :enchant="it.Enchant" />
           </span>
           <span v-else class="dim">沒看到開箱</span>
         </div>
@@ -117,6 +110,5 @@ const dirty = computed(() => text.value !== saved.value);
 .line .items { padding: 0; }
 .it { display: inline-flex; align-items: center; gap: 4px; }
 .winner { font-size: 12px; color: var(--c-text-dim); }
-.chk { color: var(--c-accent); font-size: var(--fs-sm); }
 .note { display: flex; flex-direction: column; gap: var(--space-2); min-width: 260px; flex: 1; max-width: 420px; }
 </style>

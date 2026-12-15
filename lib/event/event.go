@@ -209,6 +209,8 @@ type EventGameMessage struct {
 type ChestItem struct {
 	ItemClass uint32
 	Count     uint32
+	// Enchant scrolls only: the OptionSet id they grant (prefix or suffix).
+	Enchant uint32 `json:"Enchant,omitempty"`
 }
 
 // EventChestOpened is one personal chest; Id is the chest owner's EID.
