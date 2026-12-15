@@ -20,3 +20,10 @@ export function cc(Id: string, CCId: number, At: number, DisableAt: number) {
         EventId: 4, At, Id, CCId, DisableAt, AttackerId: '', Params: {},
     } as unknown as eventBase);
 }
+
+/** The local character's party roster (EventParty); member names default to n:<id>. */
+export function party(At: number, ...ids: string[]) {
+    actorManager.value.onEvent({
+        EventId: 46, At, Id: 'me', Members: ids.map(Id => ({ Id, Name: `n:${Id}` })),
+    } as unknown as eventBase);
+}

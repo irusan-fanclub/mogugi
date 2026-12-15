@@ -10,6 +10,7 @@ import { ActorManager, type EntityActor, type EntityConditionState, type EntityD
 import { bossInfoOf } from '@/lib/bossInfo';
 import { fightStats } from '@/lib/overlayModel';
 import { buildPlayerRows, dpsOf, shareOf } from '@/lib/battleStats';
+import { partyDuring } from '@/lib/partyRoster';
 import { ccValueSummaries, type CcValueSummary } from '@/lib/ccValues';
 import { buildDpsEntities, fightOwner, fightSpan, playerSelfHistory } from '@/lib/effectTimeline';
 import { activeDps, activeSeconds, deathSpans, excludedSpans, invincibleOf, type Span } from '@/lib/activeDps';
@@ -170,9 +171,12 @@ const players = computed((): PlayerVM[] => {
     const minAt = timeRangeMin.value;
     const maxAt = timeRangeMax.value;
     const tid = targetId.value;
-    const actors = Object.values(actorManager.value.entityMap).filter(a => a.isPC);
+    // With a roster only its members are listed, damage or not.
+    const members = fightMembers(chartEntities.value);
+    const actors = Object.values(actorManager.value.entityMap).filter(a => a.isPC && (!members || members.has(a.id)));
     const rows = buildPlayerRows({
         actors,
+        keepZero: members ? id => members.has(id) : undefined,
         byAttacker: id => dcOf(id).damages,
         targetId: tid,
         minAt,
@@ -227,11 +231,24 @@ const entitiesFor = (tid: string) => {
     for (const a of Object.values(actorManager.value.entityMap)) {
         if (a.isPC) grouped[a.id] = dcOf(a.id).damages;
     }
-    return buildDpsEntities({
+    const all = buildDpsEntities({
         grouped, actorOf, nameOf: (a, id) => prettyName(a as EntityActor) ?? id,
         targetId: tid, minAt: null, maxAt: null,
     });
+    const members = fightMembers(all);
+    return members ? all.filter(e => members.has(e.id ?? '')) : all;
 };
+// A fight's players: the local player plus the roster during it; null when the
+// stream has no roster (old logs), which lists players by damage instead.
+function fightMembers(entities: { damages: { At: number }[] }[]): Set<string> | null {
+    const am = actorManager.value;
+    const span = fightSpan(entities);
+    const party = partyDuring(am.partyHistory, span?.start ?? -Infinity, span?.end ?? Infinity);
+    if (!party) return null;
+    const self = span ? fightOwner(am.ownerHistory, span.start) || am.ownerEntityId : am.ownerEntityId;
+    if (self) party.add(self);
+    return party;
+}
 const chartEntities = computed(() => entitiesFor(targetId.value));
 // Same order and palette as the chart's lines (dpsTimelineOption colours entity i with series i).
 const seriesColorById = computed(() => new Map(chartEntities.value.map((e, i) =>

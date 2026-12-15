@@ -62,6 +62,10 @@ func decodeDungeonEvent(line []byte) event.IEvent {
 		v = &event.EventChestOpened{}
 	case event.EventIdPartyChest:
 		v = &event.EventPartyChest{}
+	case event.EventIdParty:
+		v = &event.EventParty{}
+	case event.EventIdOwnerCharacter:
+		v = &event.EventOwnerCharacter{}
 	default:
 		return nil
 	}

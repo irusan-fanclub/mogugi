@@ -29,7 +29,7 @@ vi.mock('@/lib/iconFallback', () => ({ installIconFallback: () => () => {} }));
 import { actorManager, condNameMap, dcManager } from '@/store';
 import type { eventBase } from '@/protocols';
 import OverlayApp from './OverlayApp.vue';
-import { appear, hit, cc, BOSS_RACE } from './testSupport';
+import { appear, hit, cc, party as partyOf, BOSS_RACE } from './testSupport';
 import { defaultCcSection } from '@/lib/overlaySections';
 
 const fire = (name: string, data: unknown) => {
@@ -82,6 +82,7 @@ beforeEach(() => {
     vi.setSystemTime(2000 * 1000);
     bridge.handlers.clear();
     actorManager.value.clear();
+    actorManager.value.partyHistory.length = 0;
     // clear() keeps the entities; a boss left from another test would count as present.
     for (const k of Object.keys(actorManager.value.entityMap)) delete actorManager.value.entityMap[k];
     dcManager.value.clear();
@@ -340,6 +341,7 @@ describe('OverlayApp', () => {
             appear('p1', 8001, 100, 'Alice');
             appear('p2', 8001, 100, 'Bob');
             appear('b1', BOSS_RACE, 100);
+            partyOf(100, 'p1', 'p2');
             fire('overlay:settings', { ccParty: { items: [{ id: 680 }], look: { arrange: 'byMember' } } });
             hit('p1', 'b1', 1000, 100);
             hit('p2', 'b1', 1001, 100);

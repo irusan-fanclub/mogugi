@@ -33,7 +33,7 @@ import { actorManager, dcManager } from '@/store';
 import { applyAlerts, useOverlayData, type AlertItem, type OverlayData } from './useOverlayData';
 import type { AlertFire } from '@/lib/alertRules';
 import type { AlertRule } from '@/lib/overlaySettings';
-import { appear, hit, cc, BOSS_RACE } from './testSupport';
+import { appear, hit, cc, party, BOSS_RACE } from './testSupport';
 import { overlayWants } from '@/lib/overlayEvents';
 import type { SectionId } from '@/lib/overlaySections';
 import { eventIdEntityDown, type eventBase } from '@/protocols';
@@ -60,6 +60,7 @@ beforeEach(() => {
     sessionMock.created = 0;
     speechMock.say.mockClear();
     actorManager.value.clear();
+    actorManager.value.partyHistory.length = 0;
     dcManager.value.clear();
 });
 afterEach(() => { w?.unmount(); w = null; vi.useRealTimers(); });
@@ -208,20 +209,21 @@ describe('useOverlayData', () => {
     });
 
     describe('cc overlay', () => {
-        it('lists teammates who have damage', async () => {
+        it('lists the party roster, damage or not; a stranger who hits is not a teammate', async () => {
             await mountHook();
             appear('p1', 8001, 100, 'Alice');
             appear('p2', 8001, 100, 'Bob');
             appear('b1', BOSS_RACE, 100);
+            party(100, 'p2');
             fire('overlay:settings', { ccParty: { items: [{ id: 680 }] } });
             hit('p1', 'b1', 1000, 100);
-            hit('p2', 'b1', 1001, 100);
+            cc('p1', 680, 1000, Date.now() / 1000 + 100);
             cc('p2', 680, 1000, Date.now() / 1000 + 100);
             await tick(250);
             expect(tilesOf('ccParty', '680').map(t => [t.holderId, t.label])).toEqual([['p2', 'Bob']]);
         });
 
-        it('forgets attackers after the session is cleared', async () => {
+        it('without a party nobody else is a teammate', async () => {
             await mountHook();
             appear('p2', 8001, 100, 'Bob');
             appear('b1', BOSS_RACE, 100);
@@ -229,10 +231,28 @@ describe('useOverlayData', () => {
             hit('p2', 'b1', 1001, 100);
             cc('p2', 680, 1000, Date.now() / 1000 + 100);
             await tick(250);
+            expect(tilesOf('ccParty', '680')).toEqual([]);
+        });
+
+        it('a member who leaves the party drops off', async () => {
+            await mountHook();
+            appear('p2', 8001, 100, 'Bob');
+            party(100, 'p2');
+            fire('overlay:settings', { ccParty: { items: [{ id: 680 }] } });
+            cc('p2', 680, 1000, Date.now() / 1000 + 100);
+            await tick(250);
             expect(tilesOf('ccParty', '680').length).toBe(1);
-            actorManager.value.clear();
+            party(200);
             await tick(250);
             expect(tilesOf('ccParty', '680')).toEqual([]);
+        });
+
+        it('a member never seen still gets a holder, under the roster name', async () => {
+            await mountHook();
+            party(100, 'p9');
+            fire('overlay:settings', { ccParty: { items: [{ id: 680 }] } });
+            await tick(250);
+            expect(actorManager.value.entityMap['p9']?.name).toBe('n:p9');
         });
 
         it('a boss CC near its end is warn; once the boss is down an absent item has no tile', async () => {

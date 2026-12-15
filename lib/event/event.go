@@ -47,6 +47,7 @@ const (
 	EventIdChestOpened EventId = 43
 	EventIdPartyChest  EventId = 44
 	EventIdGameMessage EventId = 45
+	EventIdParty       EventId = 46
 )
 
 // System-level events use negative IDs so they can be filtered out
@@ -308,6 +309,19 @@ type EventHistoryEvicted struct {
 type EventBattleBoundary struct {
 	EventBase
 	Present []string
+}
+
+// EventParty is the local character's party roster after a change; Id is
+// that character. No members means it is not in a party.
+type EventParty struct {
+	EventBase
+	Members []PartyMember
+}
+
+// PartyMember is one roster entry; Id uses the EntityAppear id format.
+type PartyMember struct {
+	Id   string
+	Name string
 }
 
 // EventZone tells clients whether the local player is inside a dungeon.

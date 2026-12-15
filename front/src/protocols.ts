@@ -36,6 +36,7 @@ export const eventIdTuairim = 31;
 export const eventIdChestOpened = 43;
 export const eventIdPartyChest = 44;
 export const eventIdGameMessage = 45;
+export const eventIdParty = 46;
 
 export const eventIdMessageBox = -1;
 export const eventIdSessionReset = -2;
@@ -322,6 +323,12 @@ export interface eventPartyChest extends eventBase {
     Members: string[];
     Items: partyChestItem[];
     Done: boolean;
+}
+
+/** The local character's party roster after a change; Id is that character, no members = no party. */
+export interface eventParty extends eventBase {
+    EventId: 46;
+    Members: { Id: string; Name: string }[] | null;
 }
 
 /** One chat-like game message; Id is the sender EID. Type is "<tag-or-*>/<sub>" for 526C, the category for 526D. */
