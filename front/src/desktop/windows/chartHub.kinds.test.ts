@@ -322,6 +322,13 @@ describe('skill kind', () => {
         expect(m.payload.hits[0].damage).toBe('1,234,567');
         expect(m.payload.header).toMatch(/^單一技能分析（.+：.+）/);
     });
+    it('skill payload carries the skill icon and a time base at or before the first hit', () => {
+        dcManager.value.onDamage(hit(1000, 1));
+        hello('s', SKILL);
+        const p = msgs<SkillPayload>('s')[0].payload;
+        expect(p.skillIcon).toBe(`/icons/skill/${SKILL.skillId}.png`);
+        expect(p.startAt).toBeLessThanOrEqual(p.hits[0].at);
+    });
     it('stale groupsEdit does not overwrite a newer one', () => {
         const a = defaultGroups();
         a.groups[0].name = 'A';

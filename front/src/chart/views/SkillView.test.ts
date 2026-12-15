@@ -19,7 +19,7 @@ const state = (conds: SkillGroupsState['groups'][0]['conds'] = []): SkillGroupsS
     groups: [{ id: 'a', name: 'A', conds }, { id: 'b', name: 'B', conds: [] }], baseId: 'a',
 });
 const payload = (over: Partial<SkillPayload> = {}): SkillPayload => ({
-    header: '單一技能分析（p1：Skill）', activeSec: 65, rangeSec: 125, stats: stats(), groups: state(), groupStats: [], split: null, hiddenCc: [], groupsT: 0, splitT: 0, hiddenT: 0,
+    header: '單一技能分析（p1：Skill）', skillIcon: '/icons/skill/1.png', startAt: 0, activeSec: 65, rangeSec: 125, stats: stats(), groups: state(), groupStats: [], split: null, hiddenCc: [], groupsT: 0, splitT: 0, hiddenT: 0,
     options: [{ side: 'self', ccId: 7, name: 'C7', icon: '', coverage: 0.5 }], condInfo: {}, hits: [hit(1, [7]), hit(2), hit(3, [7])], ...over,
 });
 const data = (p: SkillPayload) => ({ id: 's', title: 't', version: 1, payload: p });
@@ -233,6 +233,12 @@ describe('SkillView', () => {
         expect(w.find('.head').text()).toContain('活躍 —');
     });
 
+    it('shows the skill icon and each hit time from the start', () => {
+        w = mk(payload({ startAt: 100, hits: [hit(100), hit(161.25), hit(99)] }));
+        expect(w.find('[data-skill-icon]').attributes('src')).toBe('/icons/skill/1.png');
+        expect(rows().map(r => r.find('[data-time]').text())).toEqual(['0:00.0', '1:01.2', '0:00.0']);
+    });
+
     it('shows the active hit rate as a percentage', () => {
         w = mk(payload({ stats: stats({ activeHitRate: 12.5 }) }));
         const s = w.findAll('[data-stat]').find(x => x.find('.k').text() === '活躍命中率')!;
@@ -282,7 +288,8 @@ describe('SkillView', () => {
 
     it('rows carry no skill name or skill icon', () => {
         w = mk(payload());
-        expect(rows()[0].text()).toBe('1,000');
+        expect(rows()[0].find('.dmg').text()).toBe('1,000');
+        expect(rows()[0].find('.fixed img').exists()).toBe(false);
         expect(rows()[0].findAll('[data-cell]')).toHaveLength(1);
     });
 

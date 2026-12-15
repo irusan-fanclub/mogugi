@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChartData, ChartOpts, ChartSpec } from '@/lib/chartProtocol';
 import type { SkillHit, SkillPayload } from '@/desktop/windows/skillPayload';
 import { fmtCoverage, matchesGroup, type SkillGroupsState } from '@/lib/skillAnalysis';
-import { ccIconUrl, formatDuration, humanReadableNumber } from '@/lib/util';
+import { ccIconUrl, formatDuration, formatMinSec, humanReadableNumber } from '@/lib/util';
 import DVirtualList from '@/desktop/ui/DVirtualList.vue';
 import SkillGroupsPanel from './SkillGroupsPanel.vue';
 import StatusIcon from './StatusIcon.vue';
@@ -20,7 +20,7 @@ const SLOT_ICON = 18;
 // Header floor per section, so its label, note and reset button fit above few columns.
 const GROUP_MIN_W = 230;
 // Sticky-left pane width; .fixed, the header and the list floor all derive from it.
-const FIXED_W = 154;
+const FIXED_W = 210;
 const HEAD_H = 40;
 const GUTTER = 24;
 const SPLIT_MIN = 80;
@@ -245,6 +245,12 @@ const head = computed(() => {
     return `${p.header}　${active}／全場 ${formatDuration(p.rangeSec)}`;
 });
 
+// m:ss.s from the window's start; several hits often land within one second.
+const relTime = (at: number) => {
+    const d = Math.max(0, at - (payload.value?.startAt ?? at));
+    return `${formatMinSec(d)}.${Math.floor((d * 10) % 10)}`;
+};
+
 const num = (v: number | null) => (v === null ? '-' : humanReadableNumber(v));
 const fixed = (v: number | null, d: number) => (v === null ? '-' : v.toFixed(d));
 const stats = computed(() => {
@@ -272,7 +278,7 @@ const stats = computed(() => {
     <div class="skill">
         <template v-if="payload && local">
             <div class="top" data-top :style="{ height: `${topH}px` }">
-                <div class="head">{{ head }}</div>
+                <div class="head"><img class="skill-icon" data-skill-icon :src="payload.skillIcon" width="24" height="24" alt="">{{ head }}</div>
                 <div class="stats">
                     <div v-for="[k, v] in stats" :key="k" class="stat" data-stat>
                         <div class="k">{{ k }}</div>
@@ -289,7 +295,7 @@ const stats = computed(() => {
             <div class="grid" data-grid @scroll.capture="syncX">
                 <div ref="headEl" class="hscroll">
                     <div class="head-row" data-grid-head :style="{ minWidth: `${totalW + GUTTER}px`, height: `${HEAD_H}px` }">
-                        <span class="fixed"><span class="c-dmg">傷害</span><span class="c-crit" /></span>
+                        <span class="fixed"><span class="c-time">時間</span><span class="c-dmg">傷害</span><span class="c-crit" /></span>
                         <span v-for="g in groups" :key="g.side" class="hgroup" :class="{ sep: g.sep }" :style="{ width: `${g.width}px` }">
                             <span class="glabel">
                                 {{ SIDE_LABEL[g.side] }}
@@ -308,6 +314,7 @@ const stats = computed(() => {
                     <template #default="{ item }">
                         <div class="hit" :class="{ dim: !matches(item) }" data-hit>
                             <span class="fixed">
+                                <span class="c-time time" data-time>{{ relTime(item.at) }}</span>
                                 <span class="c-dmg dmg" :class="{ delayed: item.delayed }" :title="item.delayed ? '追加傷害（非獨立攻擊）' : undefined">{{ item.damage }}</span>
                                 <span class="c-crit crit">{{ item.crit ? '爆' : '' }}</span>
                             </span>
@@ -336,7 +343,8 @@ const stats = computed(() => {
 .grip { width: 28px; height: 2px; border-radius: 1px; background: var(--c-text-dim); }
 .splitter:hover, .splitter.on { border-color: var(--c-accent); }
 .splitter:hover .grip, .splitter.on .grip { background: var(--c-accent); }
-.head { margin-bottom: var(--space-3); }
+.head { display: flex; align-items: center; gap: var(--space-2); margin-bottom: var(--space-3); }
+.skill-icon { flex: none; border-radius: 2px; }
 .stats { display: grid; grid-template-columns: repeat(5, 1fr); gap: var(--space-2) var(--space-4); margin-bottom: var(--space-4); }
 .stat .k { color: var(--c-text-dim); font-size: var(--fs-xs); }
 .stat .v { font-family: var(--font-num); font-size: 16px; color: var(--c-number); }
@@ -346,15 +354,17 @@ const stats = computed(() => {
 .list { flex: 1; min-height: 0; overflow: auto; }
 .hit { display: flex; align-items: center; height: 100%; box-sizing: border-box; border-bottom: 1px solid var(--c-line); }
 .head-row { display: flex; align-items: stretch; color: var(--c-text-dim); font-size: var(--fs-xs); box-sizing: border-box; }
-.hit.dim .cell, .hit.dim .c-dmg, .hit.dim .c-crit { opacity: 0.35; }
+.hit.dim .cell, .hit.dim .c-time, .hit.dim .c-dmg, .hit.dim .c-crit { opacity: 0.35; }
 .fixed {
     position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center;
-    width: 154px; box-sizing: border-box; padding-left: 12px; height: 100%; background: var(--c-bg);
+    width: 210px; box-sizing: border-box; padding-left: 12px; height: 100%; background: var(--c-bg);
 }
 .head-row .fixed { align-items: flex-end; padding-bottom: 4px; }
 .reset { margin-left: 6px; padding: 0 4px; border: 1px solid var(--c-accent); border-radius: var(--radius); background: none; color: var(--c-accent); font-size: 10px; line-height: 12px; cursor: pointer; }
 .note { margin-left: 6px; color: var(--c-text-dim); opacity: 0.7; }
 .gpad { flex: none; }
+.c-time { flex: none; width: 56px; font-variant-numeric: tabular-nums; }
+.time { color: var(--c-text-dim); font-family: var(--font-num); }
 .c-dmg { flex: none; width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
 .c-crit { flex: none; width: 32px; text-align: center; }
 .dmg { color: var(--c-number); font-family: var(--font-num); }
