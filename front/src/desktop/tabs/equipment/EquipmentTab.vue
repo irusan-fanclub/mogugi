@@ -8,6 +8,8 @@ import { isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
+import { gearExportText } from '@/lib/gearExport';
+import { useUpdateStatus } from '@/lib/updateStatus';
 import {
     baseUnknown, contribRows as buildContribRows, fmt, panelRows as buildPanelRows,
     skippedSummary as buildSkipped, unmappedSummary as buildUnmapped, wornColumns as buildWornColumns,
@@ -25,6 +27,7 @@ import { zhPunct } from '../../text/zhPunct';
 
 const ctx = useContextMenu();
 const toast = useToast();
+const { status: updateStatus } = useUpdateStatus();
 
 const VIEWS = [
     { value: 'stats', title: '素質' }, { value: 'music', title: '音樂分析（施工中）' },
@@ -103,6 +106,23 @@ async function copy(text: string) {
     }
 }
 
+// 分享配裝: the worn set as JSON for 魔古工坊's 配裝模擬 page. The character
+// name rides along so the page can label the build; nothing is uploaded here.
+async function shareGear() {
+    if (!equipment.value.length) {
+        toast.show('還沒有裝備資料');
+        return;
+    }
+    await copy(gearExportText({
+        equipment: equipment.value,
+        panel: stats.value,
+        characterName: charName.value,
+        appVersion: __APP_VERSION__,
+        dataSource: updateStatus.value?.current.dataSource,
+        nameOf: id => itemNameMap.value[id],
+    }));
+}
+
 function slotMenu(e: MouseEvent, c: BoardCell) {
     const en = c.entry;
     const items: MenuItem[] = [
@@ -129,7 +149,9 @@ function headMenu(e: MouseEvent, name: string) {
       <span class="wip" data-wip>開發中</span>
       <DSwitch v-model="autoFetch" label="自動更新" />
       <DButton size="sm" data-refresh :disabled="autoFetch" @click="refresh">重新整理</DButton>
+      <DButton size="sm" data-share-gear :disabled="!equipment.length" @click="shareGear">分享配裝</DButton>
       <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
+      <span class="hint">分享配裝會把身上的裝備複製成一段文字，可貼到魔古工坊的配裝模擬頁試算。</span>
     </div>
 
     <DAlert v-if="!equipment.length" kind="info" class="mb">尚未收到角色快照，換頻後會出現。</DAlert>
