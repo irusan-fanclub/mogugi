@@ -26,6 +26,7 @@ import Tile from './Tile.vue';
 import { buildMemberGrid, type GridRow } from '@/lib/memberGrid';
 import { memberClassOf } from '@/lib/overlayFrames';
 import AlertsOverlay from './AlertsOverlay.vue';
+import MemberPanel from './MemberPanel.vue';
 
 const ANCHOR_CYCLE: Anchor[] = ['tl', 'tr', 'br', 'bl', 'center'];
 
@@ -59,6 +60,8 @@ onMounted(() => {
 onBeforeUnmount(() => ro?.disconnect());
 
 const editing = computed(() => state.value?.locked === false);
+const panelOpen = ref(false);
+watch(editing, e => { if (!e) panelOpen.value = false; });
 const heights = reactive<Record<string, number>>({});
 // A hidden component takes no room, so the one docked under it moves up.
 const heightOf = (id: ComponentId) => (visibleIds.value.has(id) ? heights[id] ?? 0 : 0);
@@ -309,7 +312,7 @@ const stageStyle = computed(() => ({
         :active="editing" :viewport="viewport" :scale="scale" :comps="editorComps"
         :drag-id="drag?.id ?? null" :drag-moving="!!drag" :cell="drag?.cell ?? null"
         :guides="drag?.guides ?? []" :hotkey="state?.hotkey ?? ''"
-        @lock="lock" @reset="reset"
+        @lock="lock" @reset="reset" @members="panelOpen = !panelOpen"
       >
         <ComponentFrame
           v-for="c in visible" :key="c.id"
@@ -342,6 +345,7 @@ const stageStyle = computed(() => ({
           />
         </ComponentFrame>
       </LayoutEditor>
+      <MemberPanel v-if="panelOpen && editing" :members="settings.members" />
       <div v-if="ghost" class="ov-ghost" data-ghost :style="{ left: ghost.l + 'px', top: ghost.t + 'px' }">
         <div v-if="ghost.col && ghost.flook" class="ov-ghost-col">
           <Tile

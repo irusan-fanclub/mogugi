@@ -1,5 +1,6 @@
 import { ref, watch } from 'vue';
 import { emitDesktop, onDesktopEvent } from '@/lib/desktopBridge';
+import { isSetMember, setMember } from '@/lib/memberFilter';
 import { OV } from '@/lib/overlayProtocol';
 import {
     loadOverlaySettings, normalizeOverlaySettings, saveOverlaySettings, type OverlaySettings,
@@ -32,8 +33,12 @@ export async function startOverlayLink(): Promise<() => void> {
         emitTarget();
         emitSettings();
     });
+    const offMember = await onDesktopEvent(OV.setMember, p => {
+        if (isSetMember(p)) updateOverlaySettings(s => { s.members = setMember(s.members, p.name, p.key, p.value); });
+    });
     return () => {
         stopWatch();
         off?.();
+        offMember?.();
     };
 }

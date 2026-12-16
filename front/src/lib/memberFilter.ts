@@ -51,3 +51,20 @@ export function memberRows(party: { Id: string; Name: string }[], ownerName: str
     }
     return rows;
 }
+
+const KEYS: readonly string[] = ['all', 'ccParty', 'cooldown'];
+
+/** The payload an overlay window sends to change one flag. */
+export function isSetMember(v: unknown): v is { name: string; key: MemberKey; value: boolean } {
+    if (typeof v !== 'object' || v === null) return false;
+    const o = v as Record<string, unknown>;
+    return typeof o.name === 'string' && o.name !== '' && typeof o.key === 'string' && KEYS.includes(o.key) && typeof o.value === 'boolean';
+}
+
+/** The stored entry, or the all-on default for a character not in the list. */
+export const storedMember = (list: MemberFilter[], name: string): MemberFilter =>
+    list.find(m => m.name === name) ?? { name, all: true, ccParty: true, cooldown: true };
+
+/** A cell is locked when it cannot matter: self's 隊伍CC, or any section while 整體 is off. */
+export const memberCellDisabled = (list: MemberFilter[], name: string, key: MemberKey, isSelf: boolean): boolean =>
+    (isSelf && key === 'ccParty') || (key !== 'all' && !storedMember(list, name).all);

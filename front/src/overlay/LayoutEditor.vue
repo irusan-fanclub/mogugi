@@ -15,7 +15,7 @@ const props = defineProps<{
     guides: Guide[];
     hotkey: string;
 }>();
-defineEmits<{ lock: []; reset: [] }>();
+defineEmits<{ lock: []; reset: []; members: [] }>();
 
 const ANCHORS: Anchor[] = ['tl', 'tr', 'bl', 'br', 'center'];
 
@@ -76,6 +76,7 @@ const used = (a: Anchor) => props.comps.some(c => c.enabled && !c.docked && c.an
     <div class="ov-toolbar">
       <button type="button" class="ov-tb-btn primary" data-lock @pointerdown.stop @click="$emit('lock')">鎖定（{{ hotkey }}）</button>
       <button type="button" class="ov-tb-btn" data-reset @pointerdown.stop @click="$emit('reset')">重設版面</button>
+      <button type="button" class="ov-tb-btn" data-members @pointerdown.stop @click="$emit('members')">隊友</button>
     </div>
   </template>
 </template>

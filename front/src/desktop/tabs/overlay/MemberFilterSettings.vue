@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import { liveParty, ownerCharacterName } from '@/store';
-import { memberRows, moveMember, removeMember, setMember, type MemberFilter, type MemberKey } from '@/lib/memberFilter';
+import { memberCellDisabled, memberRows, moveMember, removeMember, setMember, storedMember, type MemberKey } from '@/lib/memberFilter';
 import { overlaySettings, updateOverlaySettings } from '../../overlay/overlayLink';
 import DCheckbox from '../../ui/DCheckbox.vue';
 
@@ -9,11 +9,10 @@ const COLS: { key: MemberKey; label: string }[] = [
     { key: 'all', label: '整體' }, { key: 'ccParty', label: '隊伍CC' }, { key: 'cooldown', label: '冷卻' },
 ];
 const rows = computed(() => memberRows(liveParty.value, ownerCharacterName.value));
-const stored = (name: string): MemberFilter =>
-    overlaySettings.value.members.find(m => m.name === name) ?? { name, all: true, ccParty: true, cooldown: true };
+const stored = (name: string) => storedMember(overlaySettings.value.members, name);
 const set = (name: string, key: MemberKey, v: boolean) => updateOverlaySettings(s => { s.members = setMember(s.members, name, key, v); });
 const disabled = (name: string, key: MemberKey, isSelf: boolean) =>
-    (isSelf && key === 'ccParty') || (key !== 'all' && !stored(name).all);
+    memberCellDisabled(overlaySettings.value.members, name, key, isSelf);
 
 const dragIdx = ref(-1);
 function onDragStart(e: DragEvent, i: number) {

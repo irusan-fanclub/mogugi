@@ -13,6 +13,7 @@ export const OV = {
     restartElevated: 'overlay:restart-elevated',
     removeLayout: 'overlay:remove-layout',
     replaceLayouts: 'overlay:replace-layouts',
+    setMember: 'overlay:set-member',
 } as const;
 
 export type Anchor = 'tl' | 'tr' | 'bl' | 'br' | 'center';
