@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, afterEach, vi } from 'vitest';
+import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 import { mount, flushPromises, VueWrapper } from '@vue/test-utils';
 import AboutTab from './AboutTab.vue';
 import { resetUpdateStatus } from '@/lib/updateStatus';
@@ -20,6 +20,8 @@ function stubApi(get: object, check?: () => object | Error) {
 }
 
 let w: VueWrapper | null = null;
+// Mounting polls /api/update; without a stub it goes out to happy-dom's localhost:3000.
+beforeEach(() => { stubApi(st({})); });
 afterEach(() => { resetUpdateStatus(); useToast().items.splice(0); w?.unmount(); w = null; document.body.innerHTML = ''; vi.unstubAllGlobals(); });
 const q = <T extends HTMLElement>(s: string) => document.querySelector<T>(s)!;
 
