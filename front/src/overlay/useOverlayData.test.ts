@@ -580,10 +580,12 @@ describe('useOverlayData', () => {
 
         it('a member who left the party mid-battle stays hidden', async () => {
             await setup();
-            party(200, 'me', 'p1');
             hit('p1', 'bF', Date.now() / 1000 + 5000, 20);
             hit('p2', 'bF', Date.now() / 1000 + 5000, 30);
+            party(200, 'me', 'p1');
             await tick(1000);
+            // Control: with no filter the member who left still shows.
+            expect(data.dps.value.rows.map(r => r.total).sort((x, y) => x - y)).toEqual([20, 30]);
             fire('overlay:settings', { members: [member('n:p2', { all: false })] });
             await tick(1000);
             expect(data.dps.value.rows.map(r => r.total)).toEqual([20]);
