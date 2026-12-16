@@ -62,7 +62,7 @@ const isStored = (v: unknown): v is StoredGroups => typeof v === 'object' && v !
 
 function readStored(): StoredGroups {
     return loadSetting<StoredGroups | null>(SKILL_GROUPS_KEY, null, isStored)
-        ?? { state: (fallbackGroups ??= defaultGroups()), t: 0 };
+        ?? { state: (fallbackGroups ??= defaultGroups()), t: 0, v: GROUPS_V };
 }
 
 interface StoredSplit { ratio: number; t: number }
