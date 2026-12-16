@@ -171,6 +171,7 @@ export function useOverlayData(): OverlayData {
 
     // Roster name from the newest snapshot listing the id (a member who left still resolves); self by character name.
     function hiddenIn(id: string, key: MemberKey): boolean {
+        if (settings.value.members.length === 0) return false;
         const am = actorManager.value;
         let name: string | undefined;
         if (id === am.ownerEntityId) name = ownerCharacterName.value || undefined;

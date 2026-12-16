@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isSetMember, isShown, moveMember, normalizeMembers, removeMember, setMember, type MemberFilter } from './memberFilter';
+import { isSetMember, isShown, memberRows, moveMember, normalizeMembers, removeMember, setMember, type MemberFilter } from './memberFilter';
 
 const mk = (name: string): MemberFilter => ({ name, all: true, ccParty: true, cooldown: true });
 
@@ -40,5 +40,10 @@ describe('memberFilter', () => {
         expect(isSetMember({ name: '', key: 'all', value: true })).toBe(false);
         expect(isSetMember({ name: 'A', key: 'all', value: 'no' })).toBe(false);
         expect(isSetMember(null)).toBe(false);
+    });
+
+    it('memberRows skips unnamed roster entries', () => {
+        expect(memberRows([{ Id: '1', Name: '' }, { Id: '2', Name: 'B' }], 'Me'))
+            .toEqual([{ name: 'Me', isSelf: true }, { name: 'B', isSelf: false }]);
     });
 });

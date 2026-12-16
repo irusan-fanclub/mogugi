@@ -45,7 +45,8 @@ export function memberRows(party: { Id: string; Name: string }[], ownerName: str
     const rows = ownerName ? [{ name: ownerName, isSelf: true }] : [];
     const seen = new Set(rows.map(r => r.name));
     for (const p of party) {
-        if (seen.has(p.Name)) continue;
+        // Unnamed rows cannot be stored (normalizeMembers drops them), so skip them.
+        if (p.Name === '' || seen.has(p.Name)) continue;
         seen.add(p.Name);
         rows.push({ name: p.Name, isSelf: false });
     }
