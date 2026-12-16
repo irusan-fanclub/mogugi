@@ -179,8 +179,8 @@ html, html body, html #app {
     bottom: 24px;
     display: flex;
     gap: 8px;
-    transform: translateX(-50%) scale(var(--ov-inv, 1));
-    transform-origin: 50% 100%;
+    transform: translate(-50%, -50%) scale(var(--ov-inv, 1));
+    transform-origin: 50% 50%;
 }
 
 .ov-tb-btn {
@@ -357,10 +357,11 @@ html, html body, html #app {
 
 .ov-ins { align-self: stretch; width: 3px; border-radius: 2px; background: var(--ov-guide, var(--c-accent)); }
 
+/* Centred in the screen's bottom-right quarter, clear of the bottom toolbar. */
 .ov-member-panel {
     position: absolute;
-    left: 50%;
-    bottom: 72px;
+    left: 75%;
+    top: 75%;
     min-width: 280px;
     padding: 8px 10px;
     border: 1px solid var(--c-line);
