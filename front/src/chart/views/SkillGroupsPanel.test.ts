@@ -149,6 +149,21 @@ describe('SkillGroupsPanel', () => {
         await w!.findAll('[data-test=group-title]')[1].trigger('click');
         expect(w!.emitted('select')![0]).toEqual(['g2']);
     });
+    it('selects a group from anywhere on its block', async () => {
+        mk(st(2));
+        await w!.findAll('[data-test=group]')[1].find('.conds').trigger('click');
+        expect(w!.emitted('select')![0]).toEqual(['g2']);
+    });
+    it('selects a group from its column header in the table', async () => {
+        mk(st(3));
+        await w!.findAll('[data-test=cmp-head]')[2].trigger('click');
+        expect(w!.emitted('select')![0]).toEqual(['g3']);
+    });
+    it('deleting a group does not select it', async () => {
+        mk(st(3));
+        await w!.findAll('[data-test=group-rm]')[1].trigger('click');
+        expect(w!.emitted('select')).toBeUndefined();
+    });
 
     it('shows diffs as rounded percent and em dash for null', () => {
         mk(st(3), [

@@ -74,8 +74,10 @@ export class ActorManager {
                 // move that damage onto the owner. A summon (人偶) counts as the
                 // owner's own output, a real pet is tagged as pet damage.
                 if (entity.ownerId && entity.ownerId !== prevOwnerId) {
-                    const petId = ActorManager.isSummonRace(entity.raceId) ? '' : entity.id;
-                    this._damageCollector.reattribute(entity.id, entity.ownerId, petId);
+                    const summon = ActorManager.isSummonRace(entity.raceId);
+                    const owner = summon ? this.entityMap[entity.ownerId] : undefined;
+                    this._damageCollector.reattribute(entity.id, entity.ownerId, summon ? '' : entity.id,
+                        owner && (at => owner.getConditionState(at)));
                 }
                 this.endPreviousForm(entity.raceId, event.At);
                 break;
@@ -837,6 +839,10 @@ export class EntityActor extends BaseActor {
             damage.Id = attacker.ownerId;
             if (!ActorManager.isSummonRace(attacker.raceId)) {
                 damage.PetId = attackerId;
+            } else {
+                // A 人偶 hit is judged by its summoner's buffs, not its own.
+                const owner = this.mgr.entityMap[attacker.ownerId];
+                if (owner) damage.Conditions = owner.getConditionState(event.At);
             }
         }
 

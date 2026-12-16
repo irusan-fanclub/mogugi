@@ -120,12 +120,13 @@ const rows = [
 
 <template>
     <div class="groups">
-        <div class="flabel">組別（拖曳 ⠿ 排序；點組別標題來選取；「基準」那組是比較的對象）</div>
+        <div class="flabel">組別（拖曳 ⠿ 排序；點組別來選取；「基準」那組是比較的對象）</div>
         <div class="grp">
             <div v-for="(g, gi) in state.groups" :key="g.id" data-test="group" :data-gidx="gi" class="gb"
-                :class="{ on: g.id === activeId, drag: dragFrom === gi, over: overIdx === gi && dragFrom !== gi }">
+                :class="{ on: g.id === activeId, drag: dragFrom === gi, over: overIdx === gi && dragFrom !== gi }"
+                @click="emit('select', g.id)">
                 <div class="gh">
-                    <span class="gl" data-test="group-title" @click="emit('select', g.id)">
+                    <span class="gl" data-test="group-title">
                         <span class="hd" data-test="handle" title="拖曳排序" @pointerdown.stop="startDrag($event, gi)">⠿</span>
                         <input v-if="editing === g.id" v-model="draft" data-test="name-input" class="name-input"
                             @click.stop @keydown.enter="commitEdit" @keydown.esc="editing = null" @blur="commitEdit" />
@@ -135,7 +136,7 @@ const rows = [
                         <span v-if="base(g.id)" class="base on">基準</span>
                         <span v-else class="base" data-test="set-base" @click="emit('change', { ...state, baseId: g.id })">設為基準</span>
                         <span v-if="state.groups.length > 1" class="rm" data-test="group-rm" title="刪除組別"
-                            @click="emit('change', removeGroup(state, g.id))">✕</span>
+                            @click.stop="emit('change', removeGroup(state, g.id))">✕</span>
                     </span>
                 </div>
                 <div class="conds">
@@ -159,7 +160,8 @@ const rows = [
             <thead>
                 <tr>
                     <th></th>
-                    <th v-for="g in state.groups" :key="g.id">
+                    <th v-for="g in state.groups" :key="g.id" data-test="cmp-head" class="sel" :class="{ on: g.id === activeId }"
+                        @click="emit('select', g.id)">
                         <span class="gname">{{ g.name }}</span><span v-if="base(g.id)" class="bt">基準</span>
                     </th>
                 </tr>
@@ -183,12 +185,14 @@ const rows = [
 .groups { color: var(--c-text); font-size: var(--fs-md); }
 .flabel { color: var(--c-text-dim); font-size: var(--fs-xs); margin-bottom: var(--space-3); }
 .grp { display: flex; gap: var(--space-3); flex-wrap: wrap; margin-bottom: var(--space-3); }
-.gb { border: 1px solid var(--c-line); border-radius: var(--radius); padding: var(--space-3); background: var(--c-surface); min-width: 200px; }
+.gb { border: 1px solid var(--c-line); border-radius: var(--radius); padding: var(--space-3); background: var(--c-surface); min-width: 200px; cursor: pointer; }
 .gb.on { border-color: var(--c-accent); }
 .gb.drag { opacity: 0.4; }
 .gb.over { box-shadow: -3px 0 0 var(--c-share); }
 .gh { display: flex; justify-content: space-between; align-items: center; margin-bottom: var(--space-2); gap: var(--space-3); }
-.gl { cursor: pointer; display: inline-flex; align-items: center; }
+.gl { display: inline-flex; align-items: center; }
+.cmp th.sel { cursor: pointer; }
+.cmp th.sel.on { color: var(--c-accent); }
 .hd { cursor: grab; color: var(--c-text-dim); padding-right: var(--space-2); touch-action: none; }
 .gname { color: var(--c-text); }
 .name-input { background: transparent; border: 1px solid var(--c-line); border-radius: var(--radius); color: var(--c-text); font: inherit; width: 110px; }

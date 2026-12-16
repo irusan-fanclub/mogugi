@@ -120,6 +120,40 @@ describe('damage attribution', () => {
         expect(collected(dc).every(d => d.PetId === '')).toBe(true);
     });
 
+    // A 人偶 hit is judged by its summoner's buffs (戰吼 and the like), not the puppet's own.
+    const ownerBuff = (at: number): protocols.eventCharacterConditionEnable =>
+        ({ EventId: 4, At: at, Id: PC_ID, CCId: 900206, DisableAt: at + 30, AttackerId: '', Params: {} });
+    const selfIds = (d: EntityDamage) => d.Conditions.map(c => c.CCId);
+
+    it("a marionette hit carries its owner's conditions", () => {
+        const { dc, mgr } = setup();
+        mgr.onEvent(appear({ Id: PUPPET_ID, RaceId: 990216, OwnerId: PC_ID }));
+        mgr.onEvent(ownerBuff(1784805890));
+        mgr.onEvent(damage(PUPPET_ID, 59169, 20053));
+
+        expect(selfIds(collected(dc)[0])).toEqual([900206]);
+    });
+
+    it("hits from before the owner was known switch to the owner's conditions", () => {
+        const { dc, mgr } = setup();
+        mgr.onEvent(ownerBuff(1784805890));
+        mgr.onEvent(appear({ Id: PUPPET_ID, RaceId: 990216 }));
+        mgr.onEvent(damage(PUPPET_ID, 59169, 20053));
+        expect(selfIds(collected(dc)[0])).toEqual([]);
+
+        mgr.onEvent(appear({ Id: PUPPET_ID, RaceId: 990216, OwnerId: PC_ID }));
+        expect(selfIds(collected(dc)[0])).toEqual([900206]);
+    });
+
+    it("a real pet's hit keeps the pet's own conditions", () => {
+        const { dc, mgr } = setup();
+        mgr.onEvent(appear({ Id: PET_ID, RaceId: 490359, OwnerId: PC_ID }));
+        mgr.onEvent(ownerBuff(1784805890));
+        mgr.onEvent(damage(PET_ID, 50249, 186));
+
+        expect(selfIds(collected(dc)[0])).toEqual([]);
+    });
+
     it('rebuilds collectors created before the owner was known', () => {
         const { dc, mgr } = setup();
         const pcDc = dc.getGroupedDamageCollector(d => d.Id === PC_ID, d => d.TargetId);
