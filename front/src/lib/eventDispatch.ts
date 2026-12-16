@@ -26,6 +26,8 @@ export interface EventSink {
     /** Chest events (43/44); they also continue on to `battle`. */
     chestOpened(e: p.eventChestOpened): void;
     partyChest(e: p.eventPartyChest): void;
+    /** The live party roster (empty when solo); also continues on to `battle`. */
+    party(members: { Id: string; Name: string }[]): void;
 }
 
 /** Routes one WS batch; negative ids without a handler are ignored. */
@@ -89,6 +91,9 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             case p.eventIdOwnerCharacter:
                 // Also reaches the actor manager (bard-song lane owner id).
                 sink.ownerName((event as p.eventOwnerCharacter).Name);
+                break;
+            case p.eventIdParty:
+                sink.party((event as p.eventParty).Members ?? []);
                 break;
         }
         if (event.EventId < 0) continue;

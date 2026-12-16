@@ -70,6 +70,8 @@ export const ownerProfile = ref<OwnerProfile | null>(null);
 /** The local character's latest 信念值 reading; null until the server sends one. */
 export const tuairim = ref<TuairimReading | null>(null);
 export const ownerCharacterName = ref('');
+/** The current party roster from live events; record loading never touches it. */
+export const liveParty = ref<{ Id: string; Name: string }[]>([]);
 
 export const timeRangeMin = ref<number | null>(null);
 export const timeRangeMax = ref<number | null>(null);

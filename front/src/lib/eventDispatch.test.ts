@@ -7,7 +7,7 @@ function sink() {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
         ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
-        chestOpened: vi.fn(), partyChest: vi.fn(),
+        chestOpened: vi.fn(), partyChest: vi.fn(), party: vi.fn(),
     } satisfies EventSink;
 }
 
@@ -57,6 +57,20 @@ describe('dispatchEvents', () => {
         dispatchEvents([{ EventId: protocols.eventIdOwnerCharacter, At: 1, Id: '7', Name: 'x' } as protocols.eventBase], s);
         expect(s.ownerName).toHaveBeenCalledWith('x');
         expect(s.battle).toHaveBeenCalledTimes(1);
+    });
+
+    it('routes the party roster to its sink and on to the actor manager', () => {
+        const s = sink();
+        const ev = { EventId: protocols.eventIdParty, At: 1, Id: 'me', Members: [{ Id: '1', Name: 'A' }] } as protocols.eventBase;
+        dispatchEvents([ev], s);
+        expect(s.party).toHaveBeenCalledWith([{ Id: '1', Name: 'A' }]);
+        expect(s.battle).toHaveBeenCalledWith(ev);
+    });
+
+    it('treats a null member list as an empty roster', () => {
+        const s = sink();
+        dispatchEvents([{ EventId: protocols.eventIdParty, At: 1, Id: 'me', Members: null } as unknown as protocols.eventBase], s);
+        expect(s.party).toHaveBeenCalledWith([]);
     });
 
     it('routes SourceChanged to the banner state and keeps it out of battle data', () => {
