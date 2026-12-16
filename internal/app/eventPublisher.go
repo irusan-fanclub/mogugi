@@ -68,6 +68,7 @@ type eventPublisher struct {
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
 	classicRun       *classicDungeon                 // latest own classic-dungeon instance (0x9470), until left
 	parties          map[uint64]*partyRoster         // receiver character id -> its party roster
+	seedPending      []seedCandidate                 // appears awaiting settlePartySeeds, oldest first
 	liveParties      map[uint64]*partyRoster         // live-capture rosters kept while a replay runs
 	packetAt         atomic.Int64                    // unix second of the packet being handled (0 before any)
 	statTables       map[uint64]packet.StatTable     // entity id -> stat table (0x5209 base + 0x7530/2 deltas)
@@ -799,6 +800,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	t.packetAt.Store(p.At.Unix())
 	t.expireBardsongBuffs(p.At)
 	t.finishChestIfStale(p.At)
+	t.settlePartySeeds(p.At)
 
 	switch p.Op {
 	case 0:
@@ -1245,6 +1247,7 @@ func (t *eventPublisher) applyEntityAppear(entity *packet.EntityInfo, at time.Ti
 	t.forgetEntitiesLocked(t.entityCache.add(entity, at))
 
 	events = append(events, toEventEntityAppear(at.Unix(), entity))
+	t.noteSeedLocked(entity, at)
 
 	for _, v := range entity.CharacterConditionMap {
 		if !t.entityCache.addOrUpdateCondition(entity.Id, v) {
@@ -1313,6 +1316,7 @@ func (t *eventPublisher) handleEntityDisappear(p *packet.GamePacket) {
 
 	t.Lock()
 	t.entityCache.disappear(id, p.At)
+	t.dropSeedLocked(id)
 	t.Unlock()
 
 	t.publish(&event.EventEntityDisappear{
@@ -1414,6 +1418,7 @@ func (t *eventPublisher) handleEntitiesDisappear(p *packet.GamePacket) {
 		t.Lock()
 		delete(t.bossEntities, id)
 		t.entityCache.disappear(id, p.At)
+		t.dropSeedLocked(id)
 		t.Unlock()
 
 		t.publish(&event.EventEntityDisappear{
