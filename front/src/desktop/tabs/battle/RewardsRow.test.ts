@@ -100,7 +100,7 @@ describe('RewardsRow', () => {
             { ItemClass: 62059, Count: 1, Enchant: 31523 }, { ItemClass: 62059, Count: 1, Enchant: 20850 },
         ] } as eventChestOpened);
         const icons = mk().findAll('[data-personal-icons] .item-icon');
-        expect(icons.map(i => i.attributes('title'))).toEqual(['專用魔力賦予卷軸（輕聲細語）', '專用魔力賦予卷軸（賦予 20850）']);
+        expect(icons.map(i => i.attributes('title'))).toEqual(['輕聲細語 專用魔力賦予卷軸', '賦予 20850 專用魔力賦予卷軸']);
     });
     it('hides the personal chest section when nobody opened one', async () => {
         onPartyChest(partyEv);

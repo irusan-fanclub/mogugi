@@ -6,8 +6,8 @@ export function itemName(cls: number): string {
     return stripId(itemNameMap.value[cls], '未知物品');
 }
 
-/** A chest item's name; an enchant scroll adds the enchant it grants. */
+/** A chest item's name; an enchant scroll leads with the enchant it grants. */
 export function rewardItemName(cls: number, enchant?: number): string {
     if (!enchant) return itemName(cls);
-    return `${itemName(cls)}（${enchantNameMap.value[enchant] ?? `賦予 ${enchant}`}）`;
+    return `${enchantNameMap.value[enchant] ?? `賦予 ${enchant}`} ${itemName(cls)}`;
 }
