@@ -286,3 +286,87 @@ func TestReplayKeepsTheLiveRoster(t *testing.T) {
 		t.Fatalf("live roster = %+v", e)
 	}
 }
+
+// Started after the party was formed, no list arrives; in a dungeon every
+// other player who appears is a teammate (user rule, 2026-12-17). A map
+// change's appears come before its location packet, so they settle later.
+func TestDungeonAppearSeedsUnknownRoster(t *testing.T) {
+	const me, mate = 4503599630022047, 4503599632926878
+	pc := func(id uint64, name string, race uint32) *packet.EntityInfo {
+		return &packet.EntityInfo{Id: id, Name: name, RaceId: race}
+	}
+	at := func(s int64) time.Time { return time.Unix(s, 0) }
+	p := newEventPublisherForTest(t)
+	p.ownerId = me
+	p.lastRegion = 3100
+
+	// Entering: the dungeon's appears arrive just before the location change.
+	p.applyEntityAppear(pc(me, "地域磨菇", 10002), at(100))
+	p.applyEntityAppear(pc(4767482421246941, "小怪", 805125), at(100))
+	p.applyEntityAppear(pc(mate, "地獄哞菇", 8002), at(100))
+	p.lastRegion = 35040
+	p.settlePartySeeds(at(101))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("settled too early: %+v", got)
+	}
+	p.settlePartySeeds(at(102))
+	got := takeParties(p)
+	if len(got) != 1 || got[0].At != 100 || memberNames(got[0].Members) != "地獄哞菇" {
+		t.Fatalf("dungeon seed = %+v", got)
+	}
+	p.applyEntityAppear(pc(mate, "地獄哞菇", 8002), at(110))
+	p.settlePartySeeds(at(113))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("repeat appear published %+v", got)
+	}
+
+	// Leaving: the town's appears also come first, and must not join.
+	p.applyEntityAppear(pc(4503599628657057, "斐絮", 10001), at(200))
+	p.lastRegion = 3100
+	p.settlePartySeeds(at(203))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("town player joined: %+v", got)
+	}
+
+	// One that disappears before settling is dropped.
+	p.lastRegion = 35040
+	p.applyEntityAppear(pc(4503599630109915, "白紙老虎", 10001), at(300))
+	p.Lock()
+	p.dropSeedLocked(4503599630109915)
+	p.Unlock()
+	p.settlePartySeeds(at(303))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("gone player joined: %+v", got)
+	}
+
+	// A real list wins, and then a dungeon appear adds no one.
+	p.handleParty(partyPacket(t, packet.OpcodePartyJoined, me, 400, partyJoinedSpec))
+	takeParties(p)
+	p.applyEntityAppear(pc(4503599630109915, "白紙老虎", 10001), at(410))
+	p.settlePartySeeds(at(413))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("known roster grew: %+v", got)
+	}
+}
+
+// Real run: mogugi restarted while already in a party, then 布里萊赫 練習
+// twice. The first entry has no party packet at all (a leave and rejoin come
+// at 1797439758); town players appear around both exits.
+func TestFixtureDungeonSeedsTeammate(t *testing.T) {
+	seeded := false
+	for _, e := range replayFixture(t, "packet_capture_20261217_004407.pcapng") {
+		v, ok := e.(*event.EventParty)
+		if !ok {
+			continue
+		}
+		if names := memberNames(v.Members); names != "" && names != "地獄哞菇" {
+			t.Fatalf("roster at %d = %s", v.At, names)
+		}
+		if v.At < 1797439758 && memberNames(v.Members) == "地獄哞菇" {
+			seeded = true
+		}
+	}
+	if !seeded {
+		t.Fatal("teammate not seeded before the party packets")
+	}
+}

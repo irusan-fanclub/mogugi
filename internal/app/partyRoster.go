@@ -3,6 +3,7 @@ package app
 import (
 	"slices"
 	"strconv"
+	"time"
 
 	"github.com/irusan-fanclub/mogugi/lib/event"
 	"github.com/irusan-fanclub/mogugi/lib/packet"
@@ -171,6 +172,76 @@ func (t *eventPublisher) handleParty(p *packet.GamePacket) {
 	var e *event.EventParty
 	if own {
 		e = t.partyEventLocked(p.Id)
+	}
+	t.Unlock()
+	if e != nil {
+		t.publish(e)
+	}
+}
+
+// seedSettle is how long an appear waits before it is judged: a map change's
+// appears arrive before its 0x6599, so the region they belong to is known
+// only once the location packet has come.
+const seedSettle = 2 * time.Second
+
+type seedCandidate struct {
+	m  event.PartyMember
+	at time.Time
+}
+
+// noteSeedLocked queues another player's appear for settlePartySeeds while
+// the owner's roster is unknown. Caller holds the lock.
+func (t *eventPublisher) noteSeedLocked(e *packet.EntityInfo, at time.Time) {
+	if t.ownerId == 0 || e.Id == t.ownerId || !playerRaceSet[e.RaceId] {
+		return
+	}
+	if r := t.parties[t.ownerId]; r != nil && r.known {
+		return
+	}
+	t.seedPending = append(t.seedPending, seedCandidate{event.PartyMember{Id: strconv.FormatUint(e.Id, 10), Name: e.Name}, at})
+}
+
+// dropSeedLocked forgets a queued appear whose entity left before it settled.
+func (t *eventPublisher) dropSeedLocked(id uint64) {
+	s := strconv.FormatUint(id, 10)
+	t.seedPending = slices.DeleteFunc(t.seedPending, func(c seedCandidate) bool { return c.m.Id == s })
+}
+
+// settlePartySeeds adds the settled appears to the owner's unknown roster
+// when the owner is in a dungeon, which holds only the party (started
+// mid-party, no party packet comes); elsewhere they are dropped.
+func (t *eventPublisher) settlePartySeeds(now time.Time) {
+	t.Lock()
+	if len(t.seedPending) == 0 || now.Sub(t.seedPending[0].at) < seedSettle {
+		t.Unlock()
+		return
+	}
+	n := 0
+	for n < len(t.seedPending) && now.Sub(t.seedPending[n].at) >= seedSettle {
+		n++
+	}
+	settled := t.seedPending[:n]
+	t.seedPending = slices.Clone(t.seedPending[n:])
+	var e *event.EventParty
+	if t.lastRegion >= 35000 && t.ownerId != 0 {
+		r := t.parties[t.ownerId]
+		if r == nil {
+			r = &partyRoster{}
+			if t.parties == nil {
+				t.parties = map[uint64]*partyRoster{}
+			}
+			t.parties[t.ownerId] = r
+		}
+		changed := false
+		for _, c := range settled {
+			if !r.known && r.add(c.m) {
+				changed = true
+				r.at = c.at.Unix()
+			}
+		}
+		if changed {
+			e = t.partyEventLocked(t.ownerId)
+		}
 	}
 	t.Unlock()
 	if e != nil {
