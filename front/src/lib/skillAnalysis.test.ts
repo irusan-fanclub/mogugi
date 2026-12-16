@@ -41,17 +41,25 @@ describe('matchesGroup', () => {
 });
 
 describe('group state ops', () => {
-    it('defaults to three groups with first as base', () => {
+    it('defaults to the 戰吼 × 崩壞的波動 split with 正常 as base', () => {
         const s = defaultGroups();
-        expect(s.groups.map(g => g.name)).toEqual(['組別1', '組別2', '組別3']);
-        expect(s.baseId).toBe(s.groups[0].id);
-        expect(new Set(s.groups.map(g => g.id)).size).toBe(3);
+        const w = (has: boolean) => ({ side: 'self', ccId: 900206, has });
+        const b = (has: boolean) => ({ side: 'target', ccId: 803, has });
+        expect(s.groups.map(g => [g.name, g.conds])).toEqual([
+            ['吼崩', [w(true), b(true)]],
+            ['純吼', [w(true), b(false)]],
+            ['純崩', [w(false), b(true)]],
+            ['正常', [w(false), b(false)]],
+        ]);
+        expect(s.baseId).toBe(s.groups[3].id);
+        expect(new Set(s.groups.map(g => g.id)).size).toBe(4);
+        expect(isGroupsState(s)).toBe(true);
     });
     it('removing the base makes the last group the base', () => {
         const s = defaultGroups();
         const r = removeGroup(s, s.baseId);
-        expect(r.groups).toHaveLength(2);
-        expect(r.baseId).toBe(r.groups[1].id);
+        expect(r.groups).toHaveLength(3);
+        expect(r.baseId).toBe(r.groups[2].id);
     });
     it('removing a non-base keeps the base', () => {
         const s = defaultGroups();
@@ -59,8 +67,7 @@ describe('group state ops', () => {
     });
     it('does not remove the last group', () => {
         let s = defaultGroups();
-        s = removeGroup(s, s.groups[0].id);
-        s = removeGroup(s, s.groups[0].id);
+        while (s.groups.length > 1) s = removeGroup(s, s.groups[0].id);
         expect(s.groups).toHaveLength(1);
         expect(removeGroup(s, s.groups[0].id)).toBe(s);
     });
@@ -68,14 +75,14 @@ describe('group state ops', () => {
         let s = defaultGroups();
         for (let i = 0; i < 10; i++) s = addGroup(s);
         expect(s.groups).toHaveLength(MAX_GROUPS);
-        expect(s.groups[5].name).toBe('組別6');
+        expect(s.groups.slice(4).map(g => g.name)).toEqual(['組別1', '組別2']);
         expect(new Set(s.groups.map(g => g.id)).size).toBe(MAX_GROUPS);
     });
     it('moveGroup reorders and keeps base', () => {
         const s = defaultGroups();
-        const [a, b, c] = s.groups.map(g => g.id);
+        const [a, b, c, d] = s.groups.map(g => g.id);
         const m = moveGroup(s, 0, 2);
-        expect(m.groups.map(g => g.id)).toEqual([b, c, a]);
+        expect(m.groups.map(g => g.id)).toEqual([b, c, a, d]);
         expect(m.baseId).toBe(s.baseId);
     });
 });

@@ -53,8 +53,11 @@ export interface SkillPayload {
 let fallbackGroups: SkillGroupsState | null = null;
 
 // Stored with the accepted edit time, so an older window's hello cannot roll it back after a reload.
-interface StoredGroups { state: SkillGroupsState; t: number }
+// v 2 = the 吼崩 preset: groups saved before it (no v) are dropped once for the new default.
+const GROUPS_V = 2;
+interface StoredGroups { state: SkillGroupsState; t: number; v: typeof GROUPS_V }
 const isStored = (v: unknown): v is StoredGroups => typeof v === 'object' && v !== null
+    && (v as StoredGroups).v === GROUPS_V
     && typeof (v as StoredGroups).t === 'number' && isGroupsState((v as StoredGroups).state);
 
 function readStored(): StoredGroups {
@@ -114,7 +117,7 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
 
     const edit = opts.groupsEdit;
     if (edit && Number.isFinite(edit.t) && edit.t > readStored().t && isGroupsState(edit.state)) {
-        saveSetting(SKILL_GROUPS_KEY, { state: edit.state, t: edit.t } satisfies StoredGroups);
+        saveSetting(SKILL_GROUPS_KEY, { state: edit.state, t: edit.t, v: GROUPS_V } satisfies StoredGroups);
     }
     const groups = readStored().state;
 

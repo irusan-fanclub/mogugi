@@ -14,9 +14,17 @@ export interface SkillGroupsState { groups: SkillGroup[]; baseId: string }
 let idSeq = 0;
 const newId = () => `g${Date.now().toString(36)}${idSeq++}`;
 
+const WARCRY_CC = 900206;
+const COLLAPSE_CC = 803; // 崩壞的波動, on the target
+
+/** 戰吼 × 崩壞的波動, each against 正常 (neither). */
 export function defaultGroups(): SkillGroupsState {
-    const groups = [1, 2, 3].map(n => ({ id: newId(), name: `組別${n}`, conds: [] as GroupCond[] }));
-    return { groups, baseId: groups[0].id };
+    const g = (name: string, warcry: boolean, collapse: boolean): SkillGroup => ({
+        id: newId(), name,
+        conds: [{ side: 'self', ccId: WARCRY_CC, has: warcry }, { side: 'target', ccId: COLLAPSE_CC, has: collapse }],
+    });
+    const groups = [g('吼崩', true, true), g('純吼', true, false), g('純崩', false, true), g('正常', false, false)];
+    return { groups, baseId: groups[3].id };
 }
 
 export function isGroupsState(v: unknown): v is SkillGroupsState {

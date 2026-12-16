@@ -336,15 +336,24 @@ describe('skill kind', () => {
         b.groups[0].name = 'B';
         hello('s', SKILL, { groupsEdit: { state: a, t: 200 } });
         hello('s', SKILL, { groupsEdit: { state: b, t: 100 } });
-        expect(loadSetting(SKILL_GROUPS_KEY, null as never, isAny)).toEqual({ state: a, t: 200 });
+        expect(loadSetting(SKILL_GROUPS_KEY, null as never, isAny)).toEqual({ state: a, t: 200, v: 2 });
         for (const m of msgs<SkillPayload>()) expect(m.payload.groups).toEqual(a);
     });
     const named = (n: string) => { const g = defaultGroups(); g.groups[0].name = n; return g; };
     it('an older t does not overwrite after the in-memory state is gone (reload)', () => {
         const a = named('A'), b = named('B');
-        saveSetting(SKILL_GROUPS_KEY, { state: a, t: 500 });
+        saveSetting(SKILL_GROUPS_KEY, { state: a, t: 500, v: 2 });
         hello('s', SKILL, { groupsEdit: { state: b, t: 400 } });
         expect(msgs<SkillPayload>()[0].payload.groups).toEqual(a);
+    });
+    it('groups saved before the 吼崩 preset give way to it once, then edits are kept', () => {
+        saveSetting(SKILL_GROUPS_KEY, { state: named('old'), t: 900 });
+        hello('s', SKILL);
+        expect(msgs<SkillPayload>()[0].payload.groups.groups.map(g => g.name)).toEqual(['吼崩', '純吼', '純崩', '正常']);
+        const mine = named('mine');
+        hello('s', SKILL, { groupsEdit: { state: mine, t: 50 } });
+        expect(msgs<SkillPayload>().at(-1)!.payload.groups).toEqual(mine);
+        expect(loadSetting(SKILL_GROUPS_KEY, null as never, isAny)).toEqual({ state: mine, t: 50, v: 2 });
     });
     it('an equal t is ignored', () => {
         const a = named('A'), b = named('B');
@@ -362,7 +371,7 @@ describe('skill kind', () => {
         const a = named('A'), b = named('B');
         hello('s', SKILL, { groupsEdit: { state: a, t: 10 } });
         const n = msgs<SkillPayload>().length;
-        saveSetting(SKILL_GROUPS_KEY, { state: b, t: 20 });
+        saveSetting(SKILL_GROUPS_KEY, { state: b, t: 20, v: 2 });
         vi.advanceTimersByTime(500);
         expect(msgs<SkillPayload>()).toHaveLength(n + 1);
         expect(msgs<SkillPayload>().at(-1)!.payload.groups).toEqual(b);
