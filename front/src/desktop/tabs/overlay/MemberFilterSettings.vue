@@ -59,7 +59,7 @@ function onDragOver(e: DragEvent, i: number) {
       <span class="mf-name"><span class="mf-handle">⠿</span>{{ m.name }}</span>
       <span v-for="c in COLS" :key="c.key" class="mf-cell">
         <DCheckbox
-          :model-value="m[c.key]" :disabled="c.key !== 'all' && !m.all"
+          :model-value="m[c.key]" :disabled="disabled(m.name, c.key, m.name === ownerCharacterName)"
           :data-cell="c.key" :aria-label="`${m.name} ${c.label}`"
           @update:model-value="(v: boolean) => set(m.name, c.key, v)"
         />

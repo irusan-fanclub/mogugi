@@ -65,6 +65,14 @@ describe('MemberFilterSettings', () => {
         expect(cell(memberRow('B'), 'ccParty').attributes('disabled')).toBeUndefined();
     });
 
+    it('self 隊伍CC is also disabled in the filtered list, others are not', () => {
+        settings.value.members = flags(['Me', true, true, false], ['B', true, true, true]);
+        w = mount(MemberFilterSettings);
+        const row = (n: string) => filtered().find(r => r.text().includes(n))!;
+        expect(cell(row('Me'), 'ccParty').attributes('disabled')).toBeDefined();
+        expect(cell(row('B'), 'ccParty').attributes('disabled')).toBeUndefined();
+    });
+
     it('整體 off disables the other two but keeps their stored value', async () => {
         settings.value.members = flags(['B', true, false, true]);
         w = mount(MemberFilterSettings);
