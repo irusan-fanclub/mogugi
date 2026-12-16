@@ -69,6 +69,18 @@ describe('overlayShareCodec', () => {
         expect(json.layouts).toEqual({});
     });
 
+    it('never exports members', async () => {
+        const s = sample();
+        s.members = [{ name: 'Alt', all: false, ccParty: true, cooldown: true }];
+        const t = await encodeShare(s, undefined);
+        const b64 = t.slice('mogugi-overlay:1:'.length).replace(/-/g, '+').replace(/_/g, '/');
+        const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+        const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+        expect(await new Response(stream).text()).not.toContain('Alt');
+        const r = await decodeShare(t);
+        expect(r.ok && r.payload.settings.members).toEqual([]);
+    });
+
     it('decodes text with chatter, code fences and line breaks', async () => {
         const text = await encodeShare(sample(), L);
         const noisy = '看這個 ```\n' + text.slice(0, 40) + '\n' + text.slice(40) + '\n``` 讚';

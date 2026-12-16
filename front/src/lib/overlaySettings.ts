@@ -1,3 +1,4 @@
+import { normalizeMembers, type MemberFilter } from './memberFilter';
 import { loadSetting, saveSetting } from './settingsStorage';
 import {
     defaultCcSection, defaultCooldownSection, defaultDpsLook, defaultGeneral, normalizeCcSection,
@@ -59,6 +60,8 @@ export interface OverlaySettings {
     alerts: AlertsOverlaySettings;
     rules: AlertRule[];
     voice: VoiceSettings;
+    /** Per-character visibility; local to this machine, never shared. */
+    members: MemberFilter[];
 }
 
 export const FONT_PX: Record<SizeStep, number> = { s: 12, m: 14, l: 16 };
@@ -112,6 +115,7 @@ export function defaultOverlaySettings(): OverlaySettings {
         alerts: { opacity: 60, bg: DEFAULT_BG, fontSize: 'm' },
         rules: defaultRules(),
         voice: { voiceName: '', rate: 1.2, volume: 100, muted: false },
+        members: [],
     };
 }
 
@@ -251,6 +255,7 @@ export function normalizeOverlaySettings(v: unknown): OverlaySettings {
             volume: num(vo.volume, d.voice.volume, 0, 100),
             muted: bool(vo.muted, d.voice.muted),
         },
+        members: normalizeMembers(rec(v).members),
     };
 }
 

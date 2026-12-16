@@ -106,7 +106,8 @@ function apply() {
     const r = mergeImport(settingsBefore, JSON.parse(JSON.stringify(layouts)) as Layouts, p, eff);
     snapshot = { settings: settingsBefore, layouts: JSON.parse(JSON.stringify(layouts)) as Layouts, ops: r };
     replaceLayouts(r.saves, r.removes);
-    updateOverlaySettings(s => { Object.assign(s, r.settings); });
+    // members stay local: an import never touches them.
+    updateOverlaySettings(s => { Object.assign(s, r.settings, { members: s.members }); });
     applied.value = {
         regions: REGIONS.filter(x => eff[x.id]!.import).length,
         withPos: REGIONS.filter(x => eff[x.id]!.import && eff[x.id]!.position).length,
@@ -118,7 +119,7 @@ function undo() {
     const u = undoOps(snapshot.layouts, applyOps(snapshot.layouts, snapshot.ops));
     replaceLayouts(u.saves, u.removes);
     const before = snapshot.settings;
-    updateOverlaySettings(s => { Object.assign(s, JSON.parse(JSON.stringify(before))); });
+    updateOverlaySettings(s => { Object.assign(s, JSON.parse(JSON.stringify(before)), { members: s.members }); });
     undone.value = true;
 }
 </script>
