@@ -375,12 +375,13 @@ html, html body, html #app {
 
 .ov-member-panel .mp-grid {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
+    grid-template-columns: minmax(0, 1fr) repeat(3, 68px);
     align-items: center;
     padding: 2px 0;
 }
 
-.ov-member-panel .mp-head { opacity: 0.7; font-size: 12px; }
+.ov-member-panel .mp-head { opacity: 0.7; font-size: 14px; }
 .ov-member-panel .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ov-member-panel .mp-cell { display: flex; justify-content: center; }
+.ov-member-panel .mp-cell input { width: 20px; height: 20px; margin: 2px 0; cursor: pointer; }
 .ov-member-panel .mp-empty { margin: 0; opacity: 0.7; }
