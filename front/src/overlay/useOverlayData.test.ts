@@ -29,7 +29,7 @@ vi.mock('@/lib/backendSession', () => ({
 vi.mock('@/lib/gameData', () => ({ loadNameMaps: async () => {} }));
 vi.mock('@/lib/iconFallback', () => ({ installIconFallback: () => () => {} }));
 
-import { actorManager, dcManager } from '@/store';
+import { actorManager, dcManager, ownerCharacterName } from '@/store';
 import { applyAlerts, useOverlayData, type AlertItem, type OverlayData } from './useOverlayData';
 import type { AlertFire } from '@/lib/alertRules';
 import type { AlertRule } from '@/lib/overlaySettings';
@@ -539,6 +539,113 @@ describe('useOverlayData', () => {
             actorManager.value.onEvent({ EventId: 14, At: 100, Id: 'me', Name: 'Me' } as unknown as eventBase);
             await tick(250);
             expect(tilesOf('cooldown', '59005')).toEqual([]);
+        });
+    });
+
+    describe('member filter', () => {
+        const member = (name: string, over: object = {}) => ({ name, all: true, ccParty: true, cooldown: true, ...over });
+        const cast = (who: string, At: number) => actorManager.value.onEvent({
+            EventId: 4, At: At - 100, Id: 'bF', CCId: 803, DisableAt: At - 40, AttackerId: who, Params: {},
+        } as unknown as eventBase);
+
+        async function setup() {
+            vi.setSystemTime(2_000_000_000_000);
+            await mountHook();
+            ownerCharacterName.value = 'MeChar';
+            appear('me', 8001, 100, 'Me');
+            actorManager.value.onEvent({ EventId: 14, At: 100, Id: 'me', Name: 'Me' } as unknown as eventBase);
+            appear('p1', 8001, 100, 'Alice');
+            appear('p2', 8001, 100, 'Bob');
+            // Newer than any other test's boss, so it is the one watched.
+            appear('bF', BOSS_RACE, Date.now() / 1000 + 5000);
+            party(100, 'me', 'p1', 'p2');
+            await tick(1000);
+            return Date.now() / 1000;
+        }
+        afterEach(() => { ownerCharacterName.value = ''; });
+
+        it('hides an all:false member from the meter rows and the party total', async () => {
+            await setup();
+            hit('p1', 'bF', Date.now() / 1000 + 5000, 20);
+            hit('p2', 'bF', Date.now() / 1000 + 5000, 30);
+            await tick(1000);
+            fire('overlay:settings', { members: [member('n:p2', { all: false })] });
+            await tick(1000);
+            expect(data.dps.value.rows.map(r => r.total)).toEqual([20]);
+            expect(data.dps.value.partyDps).toBeLessThanOrEqual(20);
+        });
+
+        it('ccParty:false drops the holder from the party section only', async () => {
+            const now = await setup();
+            fire('overlay:settings', { ccParty: { items: [{ id: 680 }] }, members: [member('n:p1', { ccParty: false })] });
+            cc('p1', 680, 1000, now + 100);
+            cc('p2', 680, 1000, now + 100);
+            cast('p1', now);
+            await tick(250);
+            expect(tilesOf('ccParty', '680').map(t => t.holderId)).toEqual(['p2']);
+            expect(tilesOf('cooldown', '59005').map(t => t.holderId)).toContain('p1');
+        });
+
+        it('cooldown:false drops the member from the cooldown section only', async () => {
+            const now = await setup();
+            fire('overlay:settings', { ccParty: { items: [{ id: 680 }] }, members: [member('n:p1', { cooldown: false })] });
+            cc('p1', 680, 1000, now + 100);
+            cast('p1', now);
+            cast('me', now);
+            await tick(250);
+            // Cast lists outlive actorManager.clear(), so other members may carry over; only p1 is under test.
+            const holders = tilesOf('cooldown', '59005').map(t => t.holderId);
+            expect(holders).toContain('me');
+            expect(holders).not.toContain('p1');
+            expect(tilesOf('ccParty', '680').map(t => t.holderId)).toContain('p1');
+        });
+
+        it('all:false for self (by character name) hides the meter and cooldown, keeps ccSelf', async () => {
+            const now = await setup();
+            sessionMock.inDungeon.value = true;
+            fire('overlay:settings', { members: [member('MeChar', { all: false })] });
+            hit('me', 'bF', Date.now() / 1000 + 5000, 10);
+            hit('p1', 'bF', Date.now() / 1000 + 5000, 20);
+            cast('me', now);
+            await tick(1000);
+            expect(data.dps.value.rows.map(r => r.total)).toEqual([20]);
+            expect(tilesOf('cooldown', '59005').map(t => t.holderId)).not.toContain('me');
+            expect(tilesOf('ccSelf', '680').map(t => t.holderId)).toEqual(['me']);
+        });
+
+        it('a party alert rule fires nothing for an all:false member', async () => {
+            const now = await setup();
+            fire('overlay:state', {
+                locked: true, hotkey: 'Ctrl+Alt+L', hotkeyError: '', licensed: true, elevated: true, elevateError: '',
+                hidden: false, visibleHotkey: 'Ctrl+Alt+O', visibleHotkeyError: '', gameFound: true,
+                layout: { alerts: { enabled: true, anchor: 'center', x: 0, y: -170, width: 320, maxRows: 4 } },
+            });
+            fire('overlay:settings', {
+                members: [member('n:p1', { all: false })],
+                rules: [{
+                    id: 'r1', enabled: true, kind: 'countdown', target: 'party', ccId: 680, times: [25], every: 30,
+                    conds: [], join: 'and', text: true, textMessage: '{CC} {秒}', voice: true, voiceMessage: '', textKeep: 5, loud: false,
+                    dismiss: { condFails: false, ccEnds: false, replaced: false },
+                }],
+            });
+            cc('p1', 680, 1000, now + 26);
+            cc('p2', 680, 1000, now + 26);
+            await tick(250);
+            await tick(1000);
+            expect(data.alerts.value.map(a => a.actorId)).toEqual(['p2']);
+        });
+
+        it('two members sharing a name are both hidden', async () => {
+            await setup();
+            actorManager.value.partyHistory.length = 0;
+            actorManager.value.partyHistory.push({ At: 200, Members: [{ Id: 'p1', Name: 'n:dup' }, { Id: 'p2', Name: 'n:dup' }] });
+            hit('me', 'bF', Date.now() / 1000 + 5000, 10);
+            hit('p1', 'bF', Date.now() / 1000 + 5000, 20);
+            hit('p2', 'bF', Date.now() / 1000 + 5000, 30);
+            await tick(1000);
+            fire('overlay:settings', { members: [member('n:dup', { all: false })] });
+            await tick(1000);
+            expect(data.dps.value.rows.map(r => r.total)).toEqual([10]);
         });
     });
 });

@@ -4,6 +4,7 @@ import type { EntityActor } from '@/eventActor';
 import { createBackendSession } from '@/lib/backendSession';
 import { createAlertTracker, type AlertFire, type AlertStep } from '@/lib/alertRules';
 import { buildPlayerRows } from '@/lib/battleStats';
+import { isShown, type MemberKey } from '@/lib/memberFilter';
 import { currentParty, partyDuring } from '@/lib/partyRoster';
 import { emitDesktop, onDesktopEvent } from '@/lib/desktopBridge';
 import { createArcanaTracker } from '@/lib/arcana';
@@ -20,7 +21,7 @@ import { isKilled, titleBoss } from '@/lib/targets';
 import { warcryConditions, withConditions } from '@/lib/warcryLive';
 import { gaugeNow, TUAIRIM_GAIN_CC, type Gauge } from '@/lib/tuairim';
 import { ccName, prettyEntityName, stripRaceSuffix } from '@/lib/util';
-import { actorManager, condNameMap, dcManager, isBossRace, raceNameMap, tuairim } from '@/store';
+import { actorManager, condNameMap, dcManager, isBossRace, ownerCharacterName, raceNameMap, tuairim } from '@/store';
 import { createSpeechQueue } from './speechQueue';
 
 const TICK_MS = 250;
@@ -168,12 +169,23 @@ export function useOverlayData(): OverlayData {
         announced, actors: actorManager.value.entityMap, isBoss: isBossRace,
     });
 
+    // Roster name from the newest snapshot listing the id (a member who left still resolves); self by character name.
+    function hiddenIn(id: string, key: MemberKey): boolean {
+        const am = actorManager.value;
+        let name: string | undefined;
+        if (id === am.ownerEntityId) name = ownerCharacterName.value || undefined;
+        else for (let i = am.partyHistory.length - 1; i >= 0 && name === undefined; i--) {
+            name = am.partyHistory[i].Members.find(m => m.Id === id)?.Name;
+        }
+        return !isShown(settings.value.members, name, key);
+    }
+
     function pcRows(tid: string) {
         const am = actorManager.value;
         // Self plus anyone on the roster since the battle began; no roster reported yet = every PC.
         const members = partyDuring(am.partyHistory, -Infinity, Infinity);
         const actors = Object.values(am.entityMap).filter(a => a.isPC
-            && (!members || a.id === am.ownerEntityId || members.has(a.id)));
+            && (!members || a.id === am.ownerEntityId || members.has(a.id)) && !hiddenIn(a.id, 'all'));
         return buildPlayerRows({
             actors, byAttacker: aid => dcOf(aid).damages, targetId: tid, minAt: null, maxAt: null,
             preaggregated: aid => {
@@ -244,7 +256,7 @@ export function useOverlayData(): OverlayData {
         const sig = sigOf(next);
         if (sig !== tileSig) { tileSig = sig; tiles.value = next; }
 
-        announce(dedupeFires(step.fires), step);
+        announce(dedupeFires(step.fires).filter(f => !hiddenIn(f.actorId, 'all')), step);
     }
 
     function buildTiles(o: {
@@ -257,7 +269,7 @@ export function useOverlayData(): OverlayData {
         const holders: Record<CcSectionId, Holder[]> = {
             ccBoss: o.boss ? [holder(o.boss.id)] : [],
             ccSelf: self,
-            ccParty: o.party.filter(id => id !== o.ownerId).map(holder),
+            ccParty: o.party.filter(id => id !== o.ownerId && !hiddenIn(id, 'ccParty')).map(holder),
             burst: self,
             misc: self,
         };
@@ -274,7 +286,7 @@ export function useOverlayData(): OverlayData {
         }
         const skills = s.cooldown.items.filter(i => i.enabled);
         cooldowns.observe(actorManager.value.entityMap, skills, nameOf);
-        const rows = cooldowns.rows(o.now, skills, o.ownerId);
+        const rows = cooldowns.rows(o.now, skills, o.ownerId).filter(r => !hiddenIn(r.id, 'cooldown'));
         out.cooldown = buildCooldownTiles(s.cooldown, rows, { ownerId: o.ownerId, partyIds: o.party, ownArcana: own });
         return out;
     }
