@@ -357,7 +357,7 @@ html, html body, html #app {
 
 .ov-ins { align-self: stretch; width: 3px; border-radius: 2px; background: var(--ov-guide, var(--c-accent)); }
 
-.ov-members {
+.ov-member-panel {
     position: absolute;
     left: 50%;
     bottom: 72px;
@@ -373,14 +373,14 @@ html, html body, html #app {
     transform-origin: 50% 100%;
 }
 
-.ov-members .mp-grid {
+.ov-member-panel .mp-grid {
     display: grid;
     grid-template-columns: minmax(0, 1fr) repeat(3, 56px);
     align-items: center;
     padding: 2px 0;
 }
 
-.ov-members .mp-head { opacity: 0.7; font-size: 12px; }
-.ov-members .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ov-members .mp-cell { display: flex; justify-content: center; }
-.ov-members .mp-empty { margin: 0; opacity: 0.7; }
+.ov-member-panel .mp-head { opacity: 0.7; font-size: 12px; }
+.ov-member-panel .mp-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ov-member-panel .mp-cell { display: flex; justify-content: center; }
+.ov-member-panel .mp-empty { margin: 0; opacity: 0.7; }
