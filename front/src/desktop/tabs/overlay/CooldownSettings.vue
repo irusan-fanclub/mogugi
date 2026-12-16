@@ -3,7 +3,7 @@ import { computed, ref } from 'vue';
 import { playerSkillIds, skillNameMap } from '@/store';
 import { ARCANA_BY_SKILL, ARCANA_NAMES } from '@/lib/arcanaTable';
 import {
-    defaultCooldownItem, defaultCooldownSection, itemKey,
+    defaultCooldownItem, defaultCooldownSection, itemKey, roundTenth,
     type CooldownItem, type CooldownLook, type CooldownSection, type CooldownWho,
 } from '@/lib/overlaySections';
 import { overlaySettings, updateOverlaySettings } from '../../overlay/overlayLink';
@@ -59,7 +59,7 @@ function remove(it: CooldownItem) {
     if (openId.value === it.skillId) openId.value = null;
 }
 function setSecs(id: number, raw: string) {
-    const n = Math.round(Number(raw));
+    const n = roundTenth(Number(raw));
     if (Number.isFinite(n) && n >= 1) setItem(id, it => { it.cooldownSec = Math.min(3600, n); });
 }
 
@@ -115,7 +115,7 @@ const onPick = (id: number) => { picking.value = false; add(id); };
             <div class="ovs-field">
               <span class="ovs-lbl">冷卻秒數</span>
               <input
-                class="ovs-num" type="number" min="1" max="3600" :value="it.cooldownSec" data-cd-sec
+                class="ovs-num" type="number" min="1" max="3600" step="0.1" :value="it.cooldownSec" data-cd-sec
                 @change="e => setSecs(it.skillId, (e.target as HTMLInputElement).value)"
               > 秒
             </div>

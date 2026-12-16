@@ -126,6 +126,10 @@ describe('normalize', () => {
         expect(s.look.px).toBe(16);
         expect(s.look.names).toBe(true);
     });
+    it('cooldown seconds keep one decimal place', () => {
+        const s = normalizeCooldownSection({ items: [{ skillId: 1, cooldownSec: 2.5 }, { skillId: 2, cooldownSec: 12.34 }] });
+        expect(s.items.map(i => i.cooldownSec)).toEqual([2.5, 12.3]);
+    });
     it('general', () => {
         expect(normalizeGeneral({ warn: 'red', ok: '#ABCDEF', bg: { alpha: 5 } })).toEqual({
             bg: { color: '#0e1013', alpha: 5 }, warn: '#e8a33d', gone: '#e5534b', ok: '#abcdef' });

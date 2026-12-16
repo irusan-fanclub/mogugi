@@ -154,6 +154,12 @@ function int(v: unknown, fb: number, lo: number, hi: number): number {
     if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
     return Math.min(hi, Math.max(lo, Math.round(v)));
 }
+/** Rounds to one decimal place: some skills have cooldowns like 2.5 s. */
+export const roundTenth = (v: number): number => Math.round(v * 10) / 10;
+function tenth(v: unknown, fb: number, lo: number, hi: number): number {
+    if (typeof v !== 'number' || !Number.isFinite(v)) return fb;
+    return Math.min(hi, Math.max(lo, roundTenth(v)));
+}
 const posInt = (v: unknown): number | null =>
     typeof v === 'number' && Number.isInteger(v) && v > 0 ? v : null;
 const size = (v: unknown, fb: SizeChoice): SizeChoice =>
@@ -241,7 +247,7 @@ function normalizeCooldownItem(v: unknown): CooldownItem | null {
     if (skillId === null) return null;
     return {
         skillId,
-        cooldownSec: int(r.cooldownSec, 60, 1, 3600),
+        cooldownSec: tenth(r.cooldownSec, 60, 1, 3600),
         ccId: posInt(r.ccId) ?? 0,
         enabled: bool(r.enabled, true),
         who: r.who === 'self' || r.who === 'party' || r.who === 'all' ? r.who : 'party',
