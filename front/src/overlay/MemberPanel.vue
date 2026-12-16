@@ -21,7 +21,7 @@ function onChange(e: Event, name: string, key: MemberKey) {
 </script>
 
 <template>
-  <div class="ov-members" data-member-panel @pointerdown.stop>
+  <div class="ov-member-panel" data-member-panel @pointerdown.stop>
     <div class="mp-grid mp-head">
       <span class="mp-name">角色</span>
       <span v-for="c in COLS" :key="c.key" class="mp-cell">{{ c.label }}</span>
