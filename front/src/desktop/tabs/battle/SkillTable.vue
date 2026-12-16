@@ -195,7 +195,7 @@ const pct = (v: number) => `${(100 * v).toFixed(1)}%`;
 </script>
 
 <template>
-  <div class="skill-table">
+  <div class="skill-table" data-shot-fit>
     <div class="grid" :style="{ '--cols': cols }">
       <div class="srow head">
         <span class="seg">

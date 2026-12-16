@@ -89,6 +89,15 @@ describe('CooldownSettings', () => {
         expect(settings.value.cooldown.items[0]).toEqual({ skillId: 59005, cooldownSec: 180, ccId: 803, enabled: true, who: 'party', arcana: [] });
     });
 
+    it('a cooldown may have one decimal place', async () => {
+        mountCd();
+        await row(59005).get('.head').trigger('click');
+        await row(59005).get('[data-cd-sec]').setValue('2.56');
+        await row(59005).get('[data-cd-sec]').trigger('change');
+        expect(settings.value.cooldown.items[0].cooldownSec).toBe(2.6);
+        expect(row(59005).get('[data-cd-sec]').attributes('step')).toBe('0.1');
+    });
+
     it('the switch toggles the item', async () => {
         mountCd();
         await row(59143).get('[role="switch"]').trigger('click');

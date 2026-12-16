@@ -46,7 +46,7 @@ import DButton from '../../ui/DButton.vue';
 import DDialog from '../../ui/DDialog.vue';
 import TimeFilterBar from './TimeFilterBar.vue';
 import CcResetPrompt from './CcResetPrompt.vue';
-import { captureBattle, SHOT_TEXT, SHOT_WIDTH, shotContextText } from './screenshot';
+import { captureBattle, fitShotWidth, SHOT_TEXT, SHOT_WIDTH, shotContextText } from './screenshot';
 import type { PlayerVM } from './battleTypes';
 import { selectedTargetId } from './battleSelection';
 import { laneColorOrder } from './ccSettings';
@@ -471,11 +471,12 @@ const shotContext = computed(() => {
         ? `${formatMinSec(lo - fightStartAt.value)} ~ ${formatMinSec(hi - fightStartAt.value)}` : null;
     return shotContextText(target, range);
 });
-// The clone is laid out at SHOT_WIDTH and the chart swapped for a render at its new width.
+// The clone is laid out at SHOT_WIDTH (wider if an expanded skill table needs it)
+// and the chart swapped for a render at its new width.
 async function prepareShot(doc: Document) {
     const cloneRoot = doc.querySelector<HTMLElement>('[data-shot-root]');
     if (!cloneRoot) return;
-    cloneRoot.style.width = `${SHOT_WIDTH}px`;
+    fitShotWidth(cloneRoot, SHOT_WIDTH);
     const host = doc.querySelector<HTMLElement>('[data-shot-chart]');
     const url = host ? timeline.value?.snapshot(host.clientWidth) : null;
     if (!host || !url) return;

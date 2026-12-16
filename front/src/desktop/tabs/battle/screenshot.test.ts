@@ -4,7 +4,7 @@ import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
 const h2c = vi.fn();
 vi.mock('html2canvas', () => ({ default: (...a: unknown[]) => h2c(...a) }));
 
-import { captureBattle, shotContextText, shotFileName, shotFooterText } from './screenshot';
+import { captureBattle, fitShotWidth, shotContextText, shotFileName, shotFooterText } from './screenshot';
 
 const title = { version: '9.9.9' };
 const els = () => ({ chart: document.createElement('div'), list: document.createElement('div') });
@@ -25,6 +25,28 @@ beforeEach(() => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
 });
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe('fitShotWidth', () => {
+    const box = (client: number, scroll: number) => {
+        const el = document.createElement('div');
+        el.setAttribute('data-shot-fit', '');
+        Object.defineProperty(el, 'clientWidth', { value: client });
+        Object.defineProperty(el, 'scrollWidth', { value: scroll });
+        return el;
+    };
+    it('widens the root by the widest overflow so a wide table is not cut off', () => {
+        const root = document.createElement('div');
+        root.append(box(944, 1107), box(944, 1000));
+        fitShotWidth(root, 960);
+        expect(root.style.width).toBe('1123px');
+    });
+    it('keeps the base width when nothing overflows', () => {
+        const root = document.createElement('div');
+        root.append(box(944, 944));
+        fitShotWidth(root, 960);
+        expect(root.style.width).toBe('960px');
+    });
+});
 
 describe('shotContextText', () => {
     it('says the target and whether the range is filtered', () => {

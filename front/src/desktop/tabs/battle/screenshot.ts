@@ -17,6 +17,14 @@ export type ShotPrepare = (doc: Document) => void | Promise<void>;
 /** Width the battle tab is laid out at while capturing, so a wide window still gives a phone-readable PNG. */
 export const SHOT_WIDTH = 960;
 
+/** Lays the clone out at base width, then widens it so no [data-shot-fit] scroller clips its content. */
+export function fitShotWidth(root: HTMLElement, base: number) {
+    root.style.width = `${base}px`;
+    const extra = Math.max(0, ...Array.from(root.querySelectorAll<HTMLElement>('[data-shot-fit]'))
+        .map(e => e.scrollWidth - e.clientWidth));
+    if (extra > 0) root.style.width = `${base + extra}px`;
+}
+
 export function shotContextText(target: string, range: string | null): string {
     return range ? `目標：${target}｜範圍：${range}` : `目標：${target}`;
 }
