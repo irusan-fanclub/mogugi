@@ -93,6 +93,23 @@ describe('ShareImportDialog', () => {
         expect(btn('套用').hasAttribute('disabled')).toBe(true);
     });
 
+    it('apply and undo never change the local members', async () => {
+        const mine = [{ name: 'Me', all: true, ccParty: false, cooldown: true }];
+        settings.value.members = mine;
+        await toStep2();
+        btn('套用').click();
+        await flushPromises();
+        expect(settings.value.scale).toBe(130);
+        expect(settings.value.members).toEqual(mine);
+
+        const edited = [{ name: 'Me', all: false, ccParty: false, cooldown: true }];
+        settings.value = { ...settings.value, members: edited };
+        btn('復原').click();
+        await flushPromises();
+        expect(settings.value.scale).toBe(100);
+        expect(settings.value.members).toEqual(edited);
+    });
+
     it('套用 sends layouts before settings, shows the result, 復原 restores', async () => {
         await toStep2();
         q('[data-position-dps]')!.click();

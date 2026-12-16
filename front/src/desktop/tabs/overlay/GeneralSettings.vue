@@ -2,6 +2,7 @@
 import { defaultGeneral, type OverlayGeneral } from '@/lib/overlaySections';
 import { overlaySettings, updateOverlaySettings } from '../../overlay/overlayLink';
 import IconButton from './IconButton.vue';
+import MemberFilterSettings from './MemberFilterSettings.vue';
 
 type ColorKey = 'warn' | 'gone' | 'ok';
 const COLORS: { key: ColorKey; label: string }[] = [
@@ -49,5 +50,6 @@ const resetColors = () => set(g => { const d = defaultGeneral(); g.warn = d.warn
         <input type="color" :value="overlaySettings.general[c.key]" :data-color="c.key" @input="e => set(g => { g[c.key] = val(e); })">
       </div>
     </div>
+    <MemberFilterSettings />
   </div>
 </template>

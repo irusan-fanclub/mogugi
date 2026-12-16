@@ -114,6 +114,22 @@ describe('OverlayApp', () => {
         expect(comp('ccBoss').exists()).toBe(false);
     });
 
+    it('the 隊友 button exists only unlocked; locking closes the panel', async () => {
+        await mountApp();
+        fire('overlay:state', state(true));
+        await nextTick();
+        expect(w!.find('[data-members]').exists()).toBe(false);
+        fire('overlay:state', state(false));
+        await nextTick();
+        expect(w!.find('[data-member-panel]').exists()).toBe(false);
+        await w!.find('[data-members]').trigger('click');
+        expect(w!.find('[data-member-panel]').exists()).toBe(true);
+        fire('overlay:state', state(true));
+        await nextTick();
+        expect(w!.find('[data-member-panel]').exists()).toBe(false);
+        expect(w!.find('[data-members]').exists()).toBe(false);
+    });
+
     it('unlocked: every section shows with sample data tagged', async () => {
         await mountApp();
         fire('overlay:state', state(false));

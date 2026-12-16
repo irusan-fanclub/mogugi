@@ -50,7 +50,7 @@ export async function encodeShare(
     }
     // A legacy cc record is the BOSS position; carry it as ccBoss since cc itself is not exported.
     if (layouts?.cc && !layouts.ccBoss) outLayouts.ccBoss = layoutOf('ccBoss', layouts);
-    const json = JSON.stringify({ settingsV: SETTINGS_VERSION, settings: { ...settings, voice }, layouts: outLayouts });
+    const json = JSON.stringify({ settingsV: SETTINGS_VERSION, settings: { ...settings, voice, members: [] }, layouts: outLayouts });
     const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
     const buf = new Uint8Array(await new Response(stream).arrayBuffer());
     return `${SHARE_PREFIX}${SHARE_FORMAT}:${toBase64Url(buf)}`;

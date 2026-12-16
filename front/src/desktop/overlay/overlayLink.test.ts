@@ -32,6 +32,8 @@ beforeEach(async () => {
     bridge.emitted.length = 0;
     selectedTargetId.value = '';
     stop = await startOverlayLink();
+    updateOverlaySettings(s => { s.members = []; });
+    bridge.emitted.length = 0;
 });
 afterEach(() => stop());
 
@@ -57,9 +59,25 @@ describe('overlayLink', () => {
         expect(JSON.parse(settingsStorage.getItem('overlay')!).scale).toBe(133);
     });
 
+    it('overlay:set-member applies a valid payload through setMember and re-emits', () => {
+        bridge.emitted.length = 0;
+        fire(OV.setMember, { name: 'Bob', key: 'cooldown', value: false });
+        expect(overlaySettings.value.members).toEqual([{ name: 'Bob', all: true, ccParty: true, cooldown: false }]);
+        expect(emits(OV.settings)).toHaveLength(1);
+    });
+
+    it('overlay:set-member ignores an invalid payload', () => {
+        bridge.emitted.length = 0;
+        fire(OV.setMember, { name: 'Bob', key: 'nope', value: false });
+        fire(OV.setMember, { name: 'Bob', key: 'all', value: 'no' });
+        expect(overlaySettings.value.members).toEqual([]);
+        expect(emits(OV.settings)).toEqual([]);
+    });
+
     it('stop unregisters the hello listener and the target watch', async () => {
         stop();
         expect(bridge.handlers.get(OV.hello)).toHaveLength(0);
+        expect(bridge.handlers.get(OV.setMember)).toHaveLength(0);
         bridge.emitted.length = 0;
         selectedTargetId.value = 't3';
         await nextTick();
