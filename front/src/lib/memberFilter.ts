@@ -39,3 +39,15 @@ export function isShown(list: MemberFilter[], name: string | undefined, key: Mem
     const f = list.find(x => x.name === name);
     return !f || (f.all && (key === 'all' || f[key]));
 }
+
+/** Roster rows for the settings page: self first (even if absent from the roster), then the others. */
+export function memberRows(party: { Id: string; Name: string }[], ownerName: string): { name: string; isSelf: boolean }[] {
+    const rows = ownerName ? [{ name: ownerName, isSelf: true }] : [];
+    const seen = new Set(rows.map(r => r.name));
+    for (const p of party) {
+        if (seen.has(p.Name)) continue;
+        seen.add(p.Name);
+        rows.push({ name: p.Name, isSelf: false });
+    }
+    return rows;
+}
