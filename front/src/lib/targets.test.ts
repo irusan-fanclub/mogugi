@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildTargetList, hideTarget, pickNewBoss, targetLabel, targetShortLabel, titleBoss } from './targets';
+import { buildTargetList, isTargetSort, nextTargetSort, hideTarget, pickNewBoss, targetLabel, targetShortLabel, titleBoss } from './targets';
 
 const races: Record<string, number> = { a: 4856, b: 100, c: 100, d: 0 };
 const raceOf = (id: string) => races[id] ?? -1;
@@ -21,6 +21,22 @@ describe('buildTargetList', () => {
     it('drops allies (players and pets) but keeps the all entry', () => {
         const l = buildTargetList({ ...base, isAlly: id => id === 'b' || id === 'c' });
         expect(l.map(e => e[0])).toEqual(['', 'a', 'd']);
+    });
+    const at: Record<string, number> = { a: 300, b: 100, c: 200 };
+    const timed = { ...base, timeOf: (id: string) => at[id], totals: { a: 50, b: 10, c: 30, d: 5, e: 40 } };
+    it("newest puts '' first, then latest appearance, unknown times last in damage order", () => {
+        expect(buildTargetList({ ...timed, sort: 'newest' }).map(e => e[0])).toEqual(['', 'a', 'c', 'b', 'e', 'd']);
+    });
+    it("oldest puts '' first, then earliest appearance, unknown times last in damage order", () => {
+        expect(buildTargetList({ ...timed, sort: 'oldest' }).map(e => e[0])).toEqual(['', 'b', 'c', 'a', 'e', 'd']);
+    });
+    it('damage, no sort or no timeOf keeps the damage order', () => {
+        expect(buildTargetList({ ...timed, sort: 'damage' }).map(e => e[0])).toEqual(['', 'a', 'e', 'c', 'b', 'd']);
+        expect(buildTargetList(timed).map(e => e[0])).toEqual(['', 'a', 'e', 'c', 'b', 'd']);
+        expect(buildTargetList({ ...base, sort: 'newest' }).map(e => e[0])).toEqual(['', 'a', 'c', 'b', 'd']);
+    });
+    it('a time sort still applies bossOnly', () => {
+        expect(buildTargetList({ ...timed, sort: 'oldest', bossOnly: true }).map(e => e[0])).toEqual(['', 'a']);
     });
     it("bossOnly keeps '' and bosses", () => {
         expect(buildTargetList({ ...base, bossOnly: true }).map(e => e[0])).toEqual(['', 'a']);
@@ -110,5 +126,17 @@ describe('titleBoss', () => {
     });
     it('null with no boss', () => {
         expect(titleBoss({ selected: null, actors: {}, isBoss })).toBeNull();
+    });
+});
+
+describe('target sort cycle', () => {
+    it('goes damage → newest → oldest → damage', () => {
+        expect(nextTargetSort('damage')).toBe('newest');
+        expect(nextTargetSort('newest')).toBe('oldest');
+        expect(nextTargetSort('oldest')).toBe('damage');
+    });
+    it('accepts only the three known values', () => {
+        expect(['damage', 'newest', 'oldest'].every(isTargetSort)).toBe(true);
+        expect([true, 'time', undefined, 1].some(isTargetSort)).toBe(false);
     });
 });

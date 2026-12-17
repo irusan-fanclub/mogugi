@@ -30,7 +30,7 @@ import SkillTable from './SkillTable.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { SESSION_KEY } from '../../session';
-import { actorManager, dcManager, skillNameMap, setSkillRowLimit, clearTimeRange, setTimeRange, timeRangeMin, bossOnlyTarget, setBossOnlyTarget, hiddenTargetRaces, setHiddenTargetRaces } from '@/store';
+import { actorManager, dcManager, skillNameMap, setSkillRowLimit, clearTimeRange, setTimeRange, timeRangeMin, bossOnlyTarget, setBossOnlyTarget, targetSort, setTargetSort, hiddenTargetRaces, setHiddenTargetRaces } from '@/store';
 import { aliasOf, clearAllAliases, setAlias } from '@/lib/entityAlias';
 import { useToast } from '../../ui/useToast';
 import { humanReadableNumber } from '@/lib/util';
@@ -646,6 +646,42 @@ describe('BattleTab toolbar and targets', () => {
         expect(bossOnlyTarget.value).toBe(true);
         expect(document.querySelector('[data-boss-only]')!.getAttribute('aria-pressed')).toBe('true');
         setBossOnlyTarget(false);
+    });
+
+    it('the sort button sits next to 只看 BOSS and cycles damage → newest → oldest', async () => {
+        // Appearance order 4000, 4002, 4001; damage order 4001, 4000, 4002: all three sorts differ.
+        const MID = '4767482418117581';
+        feed(appear(MOB, 4000, 'early'), { ...appear(MID, 4002, 'mid'), At: AT + 50 },
+            { ...appear(BOSS, 4001, 'late'), At: AT + 100 }, appear(A, 10002, '甲'));
+        feed(hit(A, 58101, 500, 0, MOB), hit(A, 58101, 100, 51, MID), hit(A, 58101, 5000, 101, BOSS));
+        mountTab();
+        await flushPromises();
+        document.querySelector<HTMLElement>('[data-select-box]')!.click();
+        await nextTick();
+        const races = () => Array.from(document.querySelectorAll('[role="option"]'))
+            .map(o => /\((\d+)\)/.exec(o.textContent ?? '')?.[1] ?? 'all');
+        expect(races()).toEqual(['all', '4001', '4000', '4002']);
+        const btn = () => document.querySelector<HTMLElement>('.search [data-time-sort]')!;
+        expect(btn().previousElementSibling?.hasAttribute('data-boss-only')).toBe(true);
+        expect(btn().getAttribute('aria-pressed')).toBe('false');
+        expect(btn().textContent?.trim()).toBe('依時間排序');
+        btn().click();
+        await nextTick();
+        expect(targetSort.value).toBe('newest');
+        expect(btn().getAttribute('aria-pressed')).toBe('true');
+        expect(btn().textContent?.trim()).toBe('時間：新→舊');
+        expect(races()).toEqual(['all', '4001', '4002', '4000']);
+        btn().click();
+        await nextTick();
+        expect(targetSort.value).toBe('oldest');
+        expect(btn().textContent?.trim()).toBe('時間：舊→新');
+        expect(races()).toEqual(['all', '4000', '4002', '4001']);
+        btn().click();
+        await nextTick();
+        expect(targetSort.value).toBe('damage');
+        expect(btn().getAttribute('aria-pressed')).toBe('false');
+        expect(races()).toEqual(['all', '4001', '4000', '4002']);
+        setTargetSort('damage');
     });
 
     it('hiding a target race persists it in the settings list', async () => {

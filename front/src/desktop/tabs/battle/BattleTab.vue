@@ -3,7 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch, watchEffect
 import {
     actorManager, dcManager, appEvent, raceNameMap, skillNameMap,
     timeRangeMin, timeRangeMax, hiddenSkillColumns, skillColumnOrder, skillRowLimit,
-    showPetSkills, autoSelectBoss, bossOnlyTarget, setBossOnlyTarget, isBossRace, hiddenTargetRaces, setHiddenTargetRaces,
+    showPetSkills, autoSelectBoss, bossOnlyTarget, setBossOnlyTarget, targetSort, setTargetSort, isBossRace, hiddenTargetRaces, setHiddenTargetRaces,
 } from '@/store';
 import type { DamageCollectorBase, DualGroupedDamageCollector, GroupedDamageCollector } from '@/actionCollector';
 import { ActorManager, type EntityActor, type EntityConditionState, type EntityDamage } from '@/eventActor';
@@ -98,6 +98,8 @@ const targetList = computed(() => {
         hiddenIds: hiddenTargets.value,
         hiddenRaces: hiddenTargetRaces.value,
         bossOnly: bossOnlyTarget.value,
+        sort: targetSort.value,
+        timeOf: (id: string) => actorOf(id)?.appearAt,
         raceOf: raceOfTarget,
         isBoss: isBossRace,
         isAlly: ActorManager.isAllyId,
@@ -584,6 +586,8 @@ onBeforeUnmount(() => {
       :has-alias="hasAnyAlias"
       :arcana-hidden="allArcanaHidden"
       @update:boss-only="setBossOnlyTarget"
+      :sort="targetSort"
+      @update:sort="setTargetSort"
       @hide-target="hideTarget"
       @restore-targets="restoreTargets"
       @target-menu="targetMenu"

@@ -1,12 +1,30 @@
 import type { EntityActor } from '@/eventActor';
 import { humanReadableNumber, stripRaceSuffix, formatUnixLocal } from './util';
 
+/** Target-menu order: by damage, or by appearance time newest / oldest first. */
+export type TargetSort = 'damage' | 'newest' | 'oldest';
+export const TARGET_SORTS: readonly TargetSort[] = ['damage', 'newest', 'oldest'];
+export const TARGET_SORT_LABEL: Record<TargetSort, string> = {
+    damage: '依時間排序', newest: '時間：新→舊', oldest: '時間：舊→新',
+};
+/** The button's three-way cycle: damage → newest → oldest → damage. */
+export function nextTargetSort(s: TargetSort): TargetSort {
+    return TARGET_SORTS[(TARGET_SORTS.indexOf(s) + 1) % TARGET_SORTS.length];
+}
+export function isTargetSort(v: unknown): v is TargetSort {
+    return TARGET_SORTS.includes(v as TargetSort);
+}
+
 export interface BuildTargetListInput {
     totals: Record<string, number>;
     total: number;
     hiddenIds: Set<string>;
     hiddenRaces: Set<number>;
     bossOnly: boolean;
+    /** 'newest'/'oldest' order by `timeOf` instead of by damage. */
+    sort?: TargetSort;
+    /** When a target appeared; undefined sorts last. */
+    timeOf?: (id: string) => number | undefined;
     /** Race of a target id; use -1 for unknown. */
     raceOf: (id: string) => number;
     isBoss: (race: number) => boolean;
@@ -14,10 +32,20 @@ export interface BuildTargetListInput {
     isAlly?: (id: string) => boolean;
 }
 
-/** '' (all) first, then targets by damage desc, minus hidden ones. */
+/** '' (all) first, then targets by damage desc (or by appearance per `sort`), minus hidden ones. */
 export function buildTargetList(input: BuildTargetListInput): [string, number][] {
     const list: [string, number][] = Object.entries(input.totals)
         .sort(([, av], [, bv]) => bv - av);
+    const timeOf = input.timeOf;
+    if (input.sort && input.sort !== 'damage' && timeOf) {
+        const dir = input.sort === 'newest' ? -1 : 1;
+        // Stable sort: same or unknown times keep the damage order.
+        list.sort(([a], [b]) => {
+            const ta = timeOf(a), tb = timeOf(b);
+            if (ta === undefined || tb === undefined) return (ta === undefined ? 1 : 0) - (tb === undefined ? 1 : 0);
+            return (ta - tb) * dir;
+        });
+    }
     list.unshift(['', input.total]);
     let out = list.filter(([id]) => !id || !(input.isAlly?.(id)
         || input.hiddenIds.has(id) || input.hiddenRaces.has(input.raceOf(id))));
