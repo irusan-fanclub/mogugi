@@ -6,6 +6,7 @@ import type { TuairimReading } from '@/lib/tuairim';
 import type { ownerEquipmentItem, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
 import { effectiveBossRaces, addBossRace, removeBossRace, hasBossRaceOverrides, type BossRaceOverrides } from '@/lib/bossRaces';
 import { settingsStorage } from '@/lib/settingsStorage';
+import { isTargetSort, type TargetSort } from '@/lib/targets';
 
 export const loadingCount = ref(0);
 export const isLoading = computed(() => loadingCount.value > 0);
@@ -98,7 +99,7 @@ export interface AppConfig {
     showPetSkills: boolean;
     autoSelectBoss: boolean;
     bossOnlyTarget: boolean;
-    timeSortTarget: boolean;
+    targetSort: TargetSort;
     // User edits to the built-in boss race list (see lib/bossRaces.ts).
     bossRaceAdded: number[];
     bossRaceRemoved: number[];
@@ -125,7 +126,7 @@ const defaultConfig: AppConfig = {
     showPetSkills: false,
     autoSelectBoss: true,
     bossOnlyTarget: false,
-    timeSortTarget: false,
+    targetSort: 'damage',
     bossRaceAdded: [],
     bossRaceRemoved: [],
     hpGuideStep: 25,
@@ -158,7 +159,7 @@ function saveConfig() {
         showPetSkills: showPetSkills.value,
         autoSelectBoss: autoSelectBoss.value,
         bossOnlyTarget: bossOnlyTarget.value,
-        timeSortTarget: timeSortTarget.value,
+        targetSort: targetSort.value,
         bossRaceAdded: [...bossRaceOverrides.value.added],
         bossRaceRemoved: [...bossRaceOverrides.value.removed],
         hpGuideStep: hpGuideStep.value,
@@ -290,10 +291,10 @@ export function setBossOnlyTarget(v: boolean) {
     saveConfig();
 }
 
-// Target select ordered by appearance time instead of damage.
-export const timeSortTarget = ref(_config.timeSortTarget);
+// Target select order: damage, or appearance time newest / oldest first.
+export const targetSort = ref<TargetSort>(isTargetSort(_config.targetSort) ? _config.targetSort : 'damage');
 
-export function setTimeSortTarget(v: boolean) {
-    timeSortTarget.value = v;
+export function setTargetSort(v: TargetSort) {
+    targetSort.value = v;
     saveConfig();
 }

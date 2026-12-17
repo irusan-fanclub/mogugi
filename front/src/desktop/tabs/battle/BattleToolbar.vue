@@ -3,6 +3,7 @@ import DButton from '../../ui/DButton.vue';
 import DIconButton from '../../ui/DIconButton.vue';
 import DSelect, { type SelectItem } from '../../ui/DSelect.vue';
 import { highlightParts } from '@/lib/highlight';
+import { nextTargetSort, TARGET_SORT_LABEL, type TargetSort } from '@/lib/targets';
 
 export type TargetItem = SelectItem & { boss?: boolean };
 
@@ -15,7 +16,7 @@ defineProps<{
 }>();
 const target = defineModel<string>('target', { default: '' });
 const bossOnly = defineModel<boolean>('bossOnly', { default: false });
-const timeSort = defineModel<boolean>('timeSort', { default: false });
+const sort = defineModel<TargetSort>('sort', { default: 'damage' });
 const emit = defineEmits<{
     hideTarget: [id: string];
     restoreTargets: [];
@@ -58,7 +59,7 @@ const ALIAS_HINT = '別名只存在本次執行，關閉後不保留';
         </template>
         <template #search-extra>
           <button type="button" class="boss-only" :class="{ on: bossOnly }" :aria-pressed="bossOnly" data-boss-only @mousedown.prevent @click="bossOnly = !bossOnly">只看 BOSS</button>
-          <button type="button" class="boss-only" :class="{ on: timeSort }" :aria-pressed="timeSort" title="依目標出現的時間排序，先出現的在前" data-time-sort @mousedown.prevent @click="timeSort = !timeSort">依時間排序</button>
+          <button type="button" class="boss-only" :class="{ on: sort !== 'damage' }" :aria-pressed="sort !== 'damage'" :data-sort="sort" title="點一下切換：依傷害 → 時間新→舊 → 時間舊→新" data-time-sort @mousedown.prevent @click="sort = nextTargetSort(sort)">{{ TARGET_SORT_LABEL[sort] }}</button>
         </template>
         <template v-if="hiddenCount > 0" #footer>
           <div class="restore" @click="emit('restoreTargets')">已隱藏 {{ hiddenCount }} 種目標，點此恢復</div>
