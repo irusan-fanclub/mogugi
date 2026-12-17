@@ -20,12 +20,15 @@ import (
 const dropsReportURL = "https://mabinogi.elden-mogu.com/api/drops/report"
 
 const (
-	dropsQueueMax       = 2000
-	dropsBatchMax       = 200
-	dropsBodyMax        = 64 * 1024
-	dropsTextMax        = 200 // UTF-16 units, like JS String.length
-	dropsMaxAge         = 23 * time.Hour
-	dropsDefaultGap     = 30 * time.Second
+	dropsQueueMax   = 2000
+	dropsBatchMax   = 200
+	dropsBodyMax    = 64 * 1024
+	dropsTextMax    = 200 // UTF-16 units, like JS String.length
+	dropsMaxAge     = 23 * time.Hour
+	dropsDefaultGap = 30 * time.Second
+	// dropsHeartbeat: with nothing queued, an empty batch this often still counts
+	// the uploader on the site's contributor list (a 30-minute window).
+	dropsHeartbeat      = 5 * time.Minute
 	dropsBackoffMax     = 10 * time.Minute
 	dropsRequestTimeout = 15 * time.Second
 )
@@ -108,6 +111,7 @@ type dropsUploader struct {
 	backoff   time.Duration
 	lastCount int
 	lastAtMs  int64
+	okAt      time.Time // last 200, data or heartbeat
 }
 
 func newDropsUploader() *dropsUploader {
@@ -179,14 +183,26 @@ func (u *dropsUploader) due() (time.Duration, bool) {
 	}
 	u.mu.Lock()
 	defer u.mu.Unlock()
-	if u.stopped || len(u.queue) == 0 {
+	if u.stopped {
 		return 0, false
 	}
-	d := u.nextAt.Sub(u.now())
+	at := u.nextAt
+	if len(u.queue) == 0 {
+		at = u.beatAtLocked()
+	}
+	d := at.Sub(u.now())
 	if d < 0 {
 		d = 0
 	}
 	return d, true
+}
+
+// beatAtLocked is when an empty heartbeat batch may go next. Caller holds u.mu.
+func (u *dropsUploader) beatAtLocked() time.Time {
+	if b := u.okAt.Add(dropsHeartbeat); b.After(u.nextAt) {
+		return b
+	}
+	return u.nextAt
 }
 
 // takeBatch prunes stale items and returns the leading same-server run.
@@ -223,7 +239,7 @@ func (u *dropsUploader) trySend(ctx context.Context) {
 	}
 	now := u.now()
 	u.mu.Lock()
-	if u.stopped || len(u.queue) == 0 || now.Before(u.nextAt) {
+	if u.stopped || now.Before(u.nextAt) || (len(u.queue) == 0 && now.Before(u.beatAtLocked())) {
 		u.mu.Unlock()
 		return
 	}
@@ -236,7 +252,13 @@ func (u *dropsUploader) trySend(ctx context.Context) {
 	srv, batch := u.takeBatch(now)
 	u.mu.Unlock()
 	if len(batch) == 0 {
-		return
+		// Heartbeat: only live and on a known server, like a real upload.
+		if srv = u.server(); srv == "" || (u.replaying != nil && u.replaying()) {
+			u.mu.Lock()
+			u.nextAt = now.Add(u.gap)
+			u.mu.Unlock()
+			return
+		}
 	}
 
 	body := dropsWireBody{V: 1, Server: srv, ClientNow: u.now().UnixMilli(), Items: make([]dropsWireItem, len(batch))}
@@ -249,7 +271,10 @@ func (u *dropsUploader) trySend(ctx context.Context) {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	now = u.now()
-	last := batch[len(batch)-1].seq
+	var last uint64
+	if len(batch) > 0 {
+		last = batch[len(batch)-1].seq
+	}
 	switch {
 	case err != nil || status >= 500:
 		if err != nil {
@@ -268,7 +293,10 @@ func (u *dropsUploader) trySend(ctx context.Context) {
 		}
 		u.backoff = 0
 		u.nextAt = now.Add(u.gap)
-		u.lastCount, u.lastAtMs = len(batch), now.UnixMilli()
+		u.okAt = now
+		if len(batch) > 0 { // a heartbeat is not an upload the chat tab reports
+			u.lastCount, u.lastAtMs = len(batch), now.UnixMilli()
+		}
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		logger.Printf("drops: upload stopped until restart (%d %s)", status, resp.Error)
 		u.stopped, u.queue = true, nil
