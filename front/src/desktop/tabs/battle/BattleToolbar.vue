@@ -15,6 +15,7 @@ defineProps<{
 }>();
 const target = defineModel<string>('target', { default: '' });
 const bossOnly = defineModel<boolean>('bossOnly', { default: false });
+const timeSort = defineModel<boolean>('timeSort', { default: false });
 const emit = defineEmits<{
     hideTarget: [id: string];
     restoreTargets: [];
@@ -57,6 +58,7 @@ const ALIAS_HINT = '別名只存在本次執行，關閉後不保留';
         </template>
         <template #search-extra>
           <button type="button" class="boss-only" :class="{ on: bossOnly }" :aria-pressed="bossOnly" data-boss-only @mousedown.prevent @click="bossOnly = !bossOnly">只看 BOSS</button>
+          <button type="button" class="boss-only" :class="{ on: timeSort }" :aria-pressed="timeSort" title="依目標出現的時間排序，先出現的在前" data-time-sort @mousedown.prevent @click="timeSort = !timeSort">依時間排序</button>
         </template>
         <template v-if="hiddenCount > 0" #footer>
           <div class="restore" @click="emit('restoreTargets')">已隱藏 {{ hiddenCount }} 種目標，點此恢復</div>

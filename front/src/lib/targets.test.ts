@@ -22,6 +22,19 @@ describe('buildTargetList', () => {
         const l = buildTargetList({ ...base, isAlly: id => id === 'b' || id === 'c' });
         expect(l.map(e => e[0])).toEqual(['', 'a', 'd']);
     });
+    it("byTime puts '' first, then earliest appearance, unknown times last in damage order", () => {
+        const at: Record<string, number> = { a: 300, b: 100, c: 200 };
+        const l = buildTargetList({ ...base, byTime: true, timeOf: id => at[id], totals: { a: 50, b: 10, c: 30, d: 5, e: 40 } });
+        expect(l.map(e => e[0])).toEqual(['', 'b', 'c', 'a', 'e', 'd']);
+    });
+    it('byTime off or without timeOf keeps the damage order', () => {
+        expect(buildTargetList({ ...base, byTime: false, timeOf: () => 1 }).map(e => e[0])).toEqual(['', 'a', 'c', 'b', 'd']);
+        expect(buildTargetList({ ...base, byTime: true }).map(e => e[0])).toEqual(['', 'a', 'c', 'b', 'd']);
+    });
+    it('byTime still applies bossOnly and hidden filters', () => {
+        const l = buildTargetList({ ...base, byTime: true, timeOf: id => ({ a: 2, b: 1 } as Record<string, number>)[id], bossOnly: true });
+        expect(l.map(e => e[0])).toEqual(['', 'a']);
+    });
     it("bossOnly keeps '' and bosses", () => {
         expect(buildTargetList({ ...base, bossOnly: true }).map(e => e[0])).toEqual(['', 'a']);
         expect(buildTargetList({ ...base, bossOnly: true, totals: {} }).map(e => e[0])).toEqual(['']);

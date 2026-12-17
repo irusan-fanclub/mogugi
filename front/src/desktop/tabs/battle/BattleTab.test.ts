@@ -30,7 +30,7 @@ import SkillTable from './SkillTable.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { SESSION_KEY } from '../../session';
-import { actorManager, dcManager, skillNameMap, setSkillRowLimit, clearTimeRange, setTimeRange, timeRangeMin, bossOnlyTarget, setBossOnlyTarget, hiddenTargetRaces, setHiddenTargetRaces } from '@/store';
+import { actorManager, dcManager, skillNameMap, setSkillRowLimit, clearTimeRange, setTimeRange, timeRangeMin, bossOnlyTarget, setBossOnlyTarget, timeSortTarget, setTimeSortTarget, hiddenTargetRaces, setHiddenTargetRaces } from '@/store';
 import { aliasOf, clearAllAliases, setAlias } from '@/lib/entityAlias';
 import { useToast } from '../../ui/useToast';
 import { humanReadableNumber } from '@/lib/util';
@@ -646,6 +646,28 @@ describe('BattleTab toolbar and targets', () => {
         expect(bossOnlyTarget.value).toBe(true);
         expect(document.querySelector('[data-boss-only]')!.getAttribute('aria-pressed')).toBe('true');
         setBossOnlyTarget(false);
+    });
+
+    it('依時間排序 sits next to 只看 BOSS and lists targets by appearance', async () => {
+        // MOB appears first but takes less damage than BOSS, which appears later.
+        feed(appear(MOB, 4000, 'mob'), { ...appear(BOSS, 4001, 'late'), At: AT + 100 }, appear(A, 10002, '甲'));
+        feed(hit(A, 58101, 100, 0, MOB), hit(A, 58101, 5000, 101, BOSS));
+        mountTab();
+        await flushPromises();
+        document.querySelector<HTMLElement>('[data-select-box]')!.click();
+        await nextTick();
+        const races = () => Array.from(document.querySelectorAll('[role="option"]'))
+            .map(o => /\((\d+)\)/.exec(o.textContent ?? '')?.[1] ?? 'all');
+        expect(races()).toEqual(['all', '4001', '4000']);
+        const btn = document.querySelector<HTMLElement>('.search [data-time-sort]')!;
+        expect(btn.previousElementSibling?.hasAttribute('data-boss-only')).toBe(true);
+        expect(btn.getAttribute('aria-pressed')).toBe('false');
+        btn.click();
+        await nextTick();
+        expect(timeSortTarget.value).toBe(true);
+        expect(document.querySelector('[data-time-sort]')!.getAttribute('aria-pressed')).toBe('true');
+        expect(races()).toEqual(['all', '4000', '4001']);
+        setTimeSortTarget(false);
     });
 
     it('hiding a target race persists it in the settings list', async () => {

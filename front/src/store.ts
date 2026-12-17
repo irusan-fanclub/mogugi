@@ -98,6 +98,7 @@ export interface AppConfig {
     showPetSkills: boolean;
     autoSelectBoss: boolean;
     bossOnlyTarget: boolean;
+    timeSortTarget: boolean;
     // User edits to the built-in boss race list (see lib/bossRaces.ts).
     bossRaceAdded: number[];
     bossRaceRemoved: number[];
@@ -124,6 +125,7 @@ const defaultConfig: AppConfig = {
     showPetSkills: false,
     autoSelectBoss: true,
     bossOnlyTarget: false,
+    timeSortTarget: false,
     bossRaceAdded: [],
     bossRaceRemoved: [],
     hpGuideStep: 25,
@@ -156,6 +158,7 @@ function saveConfig() {
         showPetSkills: showPetSkills.value,
         autoSelectBoss: autoSelectBoss.value,
         bossOnlyTarget: bossOnlyTarget.value,
+        timeSortTarget: timeSortTarget.value,
         bossRaceAdded: [...bossRaceOverrides.value.added],
         bossRaceRemoved: [...bossRaceOverrides.value.removed],
         hpGuideStep: hpGuideStep.value,
@@ -284,5 +287,13 @@ export const bossOnlyTarget = ref(_config.bossOnlyTarget);
 
 export function setBossOnlyTarget(v: boolean) {
     bossOnlyTarget.value = v;
+    saveConfig();
+}
+
+// Target select ordered by appearance time instead of damage.
+export const timeSortTarget = ref(_config.timeSortTarget);
+
+export function setTimeSortTarget(v: boolean) {
+    timeSortTarget.value = v;
     saveConfig();
 }

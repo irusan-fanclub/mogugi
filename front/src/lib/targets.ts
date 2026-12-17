@@ -7,6 +7,10 @@ export interface BuildTargetListInput {
     hiddenIds: Set<string>;
     hiddenRaces: Set<number>;
     bossOnly: boolean;
+    /** Order by `timeOf` (earliest first) instead of by damage. */
+    byTime?: boolean;
+    /** When a target appeared; undefined sorts last. */
+    timeOf?: (id: string) => number | undefined;
     /** Race of a target id; use -1 for unknown. */
     raceOf: (id: string) => number;
     isBoss: (race: number) => boolean;
@@ -14,10 +18,19 @@ export interface BuildTargetListInput {
     isAlly?: (id: string) => boolean;
 }
 
-/** '' (all) first, then targets by damage desc, minus hidden ones. */
+/** '' (all) first, then targets by damage desc (or by appearance with byTime), minus hidden ones. */
 export function buildTargetList(input: BuildTargetListInput): [string, number][] {
     const list: [string, number][] = Object.entries(input.totals)
         .sort(([, av], [, bv]) => bv - av);
+    const timeOf = input.timeOf;
+    if (input.byTime && timeOf) {
+        // Stable sort: same or unknown times keep the damage order.
+        list.sort(([a], [b]) => {
+            const ta = timeOf(a), tb = timeOf(b);
+            if (ta === undefined || tb === undefined) return (ta === undefined ? 1 : 0) - (tb === undefined ? 1 : 0);
+            return ta - tb;
+        });
+    }
     list.unshift(['', input.total]);
     let out = list.filter(([id]) => !id || !(input.isAlly?.(id)
         || input.hiddenIds.has(id) || input.hiddenRaces.has(input.raceOf(id))));
