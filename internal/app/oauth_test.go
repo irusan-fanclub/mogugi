@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -144,5 +145,29 @@ func TestOAuthOldCleanupPreservesReplacement(t *testing.T) {
 	flow.replace(func() {})
 	if c.Err() != nil {
 		t.Fatal("completed flow was cancelled by a later replacement")
+	}
+}
+
+func TestExchangeSendsTheAppVersion(t *testing.T) {
+	var got map[string]string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/mogugi/auth/exchange" || json.NewDecoder(r.Body).Decode(&got) != nil {
+			http.Error(w, "bad", http.StatusBadRequest)
+			return
+		}
+		_, _ = w.Write([]byte(`{"code":"MOGUGI-x"}`))
+	}))
+	defer srv.Close()
+	t.Setenv("MOGUGI_AUTH_BASE_URL", srv.URL)
+
+	code, err := exchangeCode("c", "http://127.0.0.1:53682/callback")
+	if err != nil || code != "MOGUGI-x" {
+		t.Fatalf("exchangeCode = %q, %v", code, err)
+	}
+	want := map[string]string{"code": "c", "redirectUri": "http://127.0.0.1:53682/callback", "version": Version}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("body[%q] = %q, want %q", k, got[k], v)
+		}
 	}
 }
