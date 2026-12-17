@@ -7,10 +7,31 @@ const row = (code: string, rewards: BattleRow['rewards']): BattleRow => ({
 });
 
 describe('rareDrops', () => {
-    it('gives every rule exactly one of item / enchant', () => {
+    it('gives every rule exactly one of item / enchant / anyEnchant', () => {
         for (const rules of Object.values(RARE_DROPS)) {
-            for (const r of rules) expect((r.item === undefined) !== (r.enchant === undefined)).toBe(true);
+            for (const r of rules) {
+                expect([r.item !== undefined, r.enchant !== undefined, r.anyEnchant === true].filter(Boolean)).toHaveLength(1);
+            }
         }
+    });
+    it('布里萊赫 counts every enchant scroll and its listed items', () => {
+        expect(isRareDrop('brileith', { ItemClass: 62059, Count: 1, Enchant: 20850 })).toBe(true);
+        expect(isRareDrop('brileith', { ItemClass: 62005, Count: 1, Enchant: 31523 })).toBe(true);
+        expect(isRareDrop('brileith', { ItemClass: 62059, Count: 1 })).toBe(false);
+        expect(isRareDrop('brileith', { ItemClass: 62059, Count: 1, Enchant: 0 })).toBe(false);
+        expect(isRareDrop('brileith', { ItemClass: 5100303, Count: 1 })).toBe(true);
+        expect(isRareDrop('brileith', { ItemClass: 4130571, Count: 1 })).toBe(true);
+        expect(isRareDrop('brileith_practice', { ItemClass: 62059, Count: 1, Enchant: 20850 })).toBe(false);
+    });
+    it('格倫貝爾納 and the 困難模式 dungeons have their own lists', () => {
+        expect(isRareDrop('glenn_bearna', { ItemClass: 3160099, Count: 1 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 5030738, Count: 1 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 62059, Count: 1, Enchant: 31696 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 62059, Count: 1, Enchant: 31523 })).toBe(false);
+        for (const code of ['alby_high_hard', 'ciar_high_hard', 'runda_high_hard']) {
+            expect(isRareDrop(code, { ItemClass: 64635, Count: 1 })).toBe(true);
+        }
+        expect(isRareDrop('brileith', { ItemClass: 64635, Count: 1 })).toBe(false);
     });
     it('matches items by class and scrolls by enchant, per dungeon', () => {
         expect(isRareDrop('brileith', { ItemClass: 5040788, Count: 1 })).toBe(true);
