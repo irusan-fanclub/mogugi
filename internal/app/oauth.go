@@ -219,8 +219,9 @@ func handleCallback(r *http.Request, wantState, redirectURI string) string {
 // code. The error is what the browser tab shows, so it is written for the
 // user, not the log.
 func exchangeCode(code, redirectURI string) (string, error) {
+	// version lets the server record which mogugi release activated.
 	payload, _ := json.Marshal(map[string]string{
-		"code": code, "redirectUri": redirectURI,
+		"code": code, "redirectUri": redirectURI, "version": Version,
 	})
 	req, err := http.NewRequest(http.MethodPost,
 		authBaseURL()+"/mogugi/auth/exchange", strings.NewReader(string(payload)))
