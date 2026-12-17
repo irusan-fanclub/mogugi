@@ -256,9 +256,9 @@ func TestDrops400DropsBatch(t *testing.T) {
 		t.Fatalf("400 kept the batch")
 	}
 	clk.advance(time.Hour)
-	u.trySend(context.Background())
-	if f.count() != 1 {
-		t.Fatalf("400 retried")
+	u.trySend(context.Background()) // only a heartbeat may follow
+	if f.count() != 2 || len(f.reqs[1].Items) != 0 {
+		t.Fatalf("400 retried: %+v", f.reqs)
 	}
 }
 
@@ -415,14 +415,15 @@ func TestDropsOlderThan23hDropped(t *testing.T) {
 	old := clk.item(dropsSamples[0])
 	old.AtMs -= (23*time.Hour + time.Second).Milliseconds()
 	u.add(old)
-	u.trySend(context.Background())
-	if f.count() != 0 || len(u.queue) != 0 {
-		t.Fatalf("stale item: requests=%d queued=%d", f.count(), len(u.queue))
+	u.trySend(context.Background()) // the stale item is pruned; an empty heartbeat goes instead
+	if f.count() != 1 || len(f.reqs[0].Items) != 0 || len(u.queue) != 0 {
+		t.Fatalf("stale item: requests=%+v queued=%d", f.reqs, len(u.queue))
 	}
+	clk.advance(dropsDefaultGap)
 	u.add(clk.item(dropsSamples[1]))
 	u.add(old)
 	u.trySend(context.Background())
-	if f.count() != 1 || len(f.reqs[0].Items) != 1 {
+	if f.count() != 2 || len(f.reqs[1].Items) != 1 {
 		t.Fatalf("reqs = %+v", f.reqs)
 	}
 }
@@ -450,12 +451,16 @@ func TestDropsDisableClearsQueue(t *testing.T) {
 	}
 }
 
-// runDrops wires an uploader (real clock) to a publisher and publishes one 上廣.
+// runDrops wires an uploader (real clock) to a publisher, publishes one 上廣 and
+// counts the requests that carried items; heartbeats have their own tests.
 func runDrops(t *testing.T, enabled, readOnly bool) int {
 	t.Helper()
 	var hits atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		hits.Add(1)
+		var body dropsWireBody
+		if b, _ := io.ReadAll(r.Body); json.Unmarshal(b, &body) == nil && len(body.Items) > 0 {
+			hits.Add(1)
+		}
 		jsonReply(200, `{"accepted":1,"dropped":0,"nextAfterSec":30}`)(w)
 	}))
 	t.Cleanup(srv.Close)
@@ -467,6 +472,8 @@ func runDrops(t *testing.T, enabled, readOnly bool) int {
 	u.url = srv.URL
 	u.code = func() (string, bool) { return testDropsCode, true }
 	u.server = func() string { return "愛麗沙" }
+	u.replaying = pub.readOnly.Load // live code reads currentPub, which is this pub
+	u.okAt = time.Now()             // no start-up heartbeat ahead of the 上廣
 	u.SetEnabled(enabled)
 	go u.run(ctx, pub)
 	time.Sleep(50 * time.Millisecond)
@@ -517,4 +524,95 @@ func TestDropsStatusState(t *testing.T) {
 	want("replay")
 	u.SetEnabled(false)
 	want("off")
+}
+
+func TestDropsHeartbeatSendsAnEmptyBatch(t *testing.T) {
+	var raw string
+	f := &fakeDrops{}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		raw = string(b)
+		r.Body = io.NopCloser(strings.NewReader(raw))
+		f.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	u, clk, _ := newTestDrops(t, f)
+	u.url = srv.URL
+
+	u.trySend(context.Background()) // nothing queued: the first heartbeat goes at once
+	if f.count() != 1 || f.reqs[0].Server != "娜歐" || len(f.reqs[0].Items) != 0 {
+		t.Fatalf("heartbeat = %d requests, %+v", f.count(), f.reqs)
+	}
+	if !strings.Contains(raw, `"items":[]`) {
+		t.Errorf("items must be an empty array, not null: %s", raw)
+	}
+	if st := u.status(); st.LastCount != 0 || st.LastAtMs != 0 {
+		t.Errorf("a heartbeat must not show as an upload: %+v", st)
+	}
+
+	clk.advance(dropsHeartbeat - time.Second)
+	u.trySend(context.Background())
+	if f.count() != 1 {
+		t.Fatal("heartbeat sent before its interval")
+	}
+	if d, ok := u.due(); !ok || d != time.Second {
+		t.Fatalf("due = %v, %v; want the rest of the heartbeat interval", d, ok)
+	}
+	clk.advance(time.Second)
+	u.trySend(context.Background())
+	if f.count() != 2 {
+		t.Fatalf("no heartbeat after %v: %d requests", dropsHeartbeat, f.count())
+	}
+}
+
+func TestDropsHeartbeatWaitsAfterARealUpload(t *testing.T) {
+	f := &fakeDrops{}
+	u, clk, _ := newTestDrops(t, f)
+	u.add(clk.item(dropsSamples[0]))
+	u.trySend(context.Background())
+	clk.advance(dropsDefaultGap)
+	u.trySend(context.Background()) // queue empty, a gap later: too soon for a heartbeat
+	if f.count() != 1 {
+		t.Fatalf("requests = %d, want only the data upload", f.count())
+	}
+	clk.advance(dropsHeartbeat - dropsDefaultGap)
+	u.trySend(context.Background())
+	if f.count() != 2 || len(f.reqs[1].Items) != 0 {
+		t.Fatalf("want a heartbeat %v after the upload: %d requests", dropsHeartbeat, f.count())
+	}
+	if st := u.status(); st.LastCount != 1 {
+		t.Errorf("the heartbeat overwrote the last upload: %+v", st)
+	}
+}
+
+func TestDropsNoHeartbeatOffServerOrInReplay(t *testing.T) {
+	f := &fakeDrops{}
+	u, clk, server := newTestDrops(t, f)
+	*server = ""
+	u.trySend(context.Background())
+	*server = "娜歐"
+	replaying := true
+	u.replaying = func() bool { return replaying }
+	clk.advance(time.Hour)
+	u.trySend(context.Background())
+	if f.count() != 0 {
+		t.Fatalf("heartbeat sent off a server or while replaying: %d", f.count())
+	}
+	replaying = false
+	clk.advance(time.Hour)
+	u.trySend(context.Background())
+	if f.count() != 1 {
+		t.Fatalf("heartbeat must resume live on a server: %d", f.count())
+	}
+}
+
+func TestDropsHeartbeat401Stops(t *testing.T) {
+	f := &fakeDrops{replies: []func(http.ResponseWriter){jsonReply(401, `{"error":"bad code"}`)}}
+	u, clk, _ := newTestDrops(t, f)
+	u.trySend(context.Background())
+	clk.advance(time.Hour)
+	u.trySend(context.Background())
+	if f.count() != 1 || u.status().State != "rejected" {
+		t.Fatalf("401 on a heartbeat must stop: %d requests, %+v", f.count(), u.status())
+	}
 }
