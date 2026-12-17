@@ -102,7 +102,8 @@ describe('RecordRow dungeon and rareDrop cells', () => {
         ] };
         const w = mount(RecordRow, { props: { row: row({ code: 'crombas', rewards }), col: 'rareDrop' } });
         expect(w.findAll('.item-icon')).toHaveLength(2);
-        const none = mount(RecordRow, { props: { row: row({ code: 'brileith', rewards }), col: 'rareDrop' } });
+        const plain = { Chests: [{ Owner: '1', OwnerName: 'p', Items: [{ ItemClass: 2004, Count: 1 }, { ItemClass: 62059, Count: 1 }] }] };
+        const none = mount(RecordRow, { props: { row: row({ code: 'brileith', rewards: plain }), col: 'rareDrop' } });
         expect(none.text()).toBe('—');
     });
 });
