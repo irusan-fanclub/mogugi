@@ -28,7 +28,7 @@ const (
 	dropsDefaultGap = 30 * time.Second
 	// dropsHeartbeat: with nothing queued, an empty batch this often still counts
 	// the uploader on the site's contributor list (a 30-minute window).
-	dropsHeartbeat      = 5 * time.Minute
+	dropsHeartbeat      = 10 * time.Minute
 	dropsBackoffMax     = 10 * time.Minute
 	dropsRequestTimeout = 15 * time.Second
 )
