@@ -23,6 +23,16 @@ describe('rareDrops', () => {
         expect(isRareDrop('brileith', { ItemClass: 4130571, Count: 1 })).toBe(true);
         expect(isRareDrop('brileith_practice', { ItemClass: 62059, Count: 1, Enchant: 20850 })).toBe(false);
     });
+    it('格倫貝爾納 and the 困難模式 dungeons have their own lists', () => {
+        expect(isRareDrop('glenn_bearna', { ItemClass: 3160099, Count: 1 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 5030738, Count: 1 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 62059, Count: 1, Enchant: 31696 })).toBe(true);
+        expect(isRareDrop('glenn_bearna', { ItemClass: 62059, Count: 1, Enchant: 31523 })).toBe(false);
+        for (const code of ['alby_high_hard', 'ciar_high_hard', 'runda_high_hard']) {
+            expect(isRareDrop(code, { ItemClass: 64635, Count: 1 })).toBe(true);
+        }
+        expect(isRareDrop('brileith', { ItemClass: 64635, Count: 1 })).toBe(false);
+    });
     it('matches items by class and scrolls by enchant, per dungeon', () => {
         expect(isRareDrop('brileith', { ItemClass: 5040788, Count: 1 })).toBe(true);
         expect(isRareDrop('crombas', { ItemClass: 5040788, Count: 1 })).toBe(false);
