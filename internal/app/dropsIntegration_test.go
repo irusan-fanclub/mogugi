@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-// Test-only key shared with MoguWorkshop tests/drops-code.test.mjs; never the production key.
+// Test-only key shared with moguforge tests/drops-code.test.mjs; never the production key.
 const dropsTestSeedHex = "1f8b3c5d7e9a0b2c4d6e8f01234567899876543210fedcba0123456789abcdef"
 
 // The local Worker from `npx wrangler dev --local --port 8787`; never production.
@@ -36,7 +36,7 @@ func signDropsTestCode(priv ed25519.PrivateKey, issuedAt uint32, userID uint64, 
 	return "MOGUGI-" + base64.RawURLEncoding.EncodeToString(raw)
 }
 
-// The signer must reproduce MoguWorkshop's golden vector byte for byte.
+// The signer must reproduce moguforge's golden vector byte for byte.
 func TestDropsTestSignerMatchesGoldenVector(t *testing.T) {
 	const golden = "MOGUGI-anQygAG2m0umMPNOVGVzdFVzZXLVuYq7jrWgngUFY2_nLbuZ72cqZ7u7LSSwyF94" +
 		"KcFUbBGkFgvdkSz7D3zkYc4lrrsxcsh0elF_o-Uc0JvVMo0P"
@@ -52,7 +52,7 @@ func TestDropsTestSignerMatchesGoldenVector(t *testing.T) {
 }
 
 // Run with MOGUGI_DROPS_IT=1 against a local `wrangler dev` started with the
-// test public key (see MoguWorkshop tests/drops-code.test.mjs).
+// test public key (see moguforge tests/drops-code.test.mjs).
 func TestDropsLocalWorkerIntegration(t *testing.T) {
 	if os.Getenv("MOGUGI_DROPS_IT") != "1" {
 		t.Skip("set MOGUGI_DROPS_IT=1 with a local wrangler dev on :8787")

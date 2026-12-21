@@ -21,5 +21,5 @@ Mabinogi damage meter for the Taiwan region. Go backend + Vue frontend, forked f
 - 只送 0x526D 第 2 類、符合這四種句型的上廣原文；不送聊天、密語、隊伍、公會訊息，也不送玩家廣播。網頁上名字只顯示第一個字。
 - 關閉時不連網；從開改關會立刻丟掉還沒送出的資料。重播錄製檔時不上傳。
 - 伺服器（娜歐／貝婷／愛麗沙）由遊戲連線的 IP 判斷，判斷不出來就不送。
-- 本機測試：在 MoguWorkshop 跑 `npx wrangler dev --local --port 8787 --var MOGUGI_PUBKEY_HEX:<測試公鑰>`，
+- 本機測試：在 moguforge 跑 `npx wrangler dev --local --port 8787 --var MOGUGI_PUBKEY_HEX:<測試公鑰>`，
   再執行 `MOGUGI_DROPS_IT=1 go test ./internal/app -run DropsLocalWorker`。上傳網址寫死在程式裡，測試只打本機。
