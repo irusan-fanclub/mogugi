@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"os"
+	"reflect"
 	"testing"
 )
 
@@ -170,7 +171,7 @@ func TestParseEntitySnapshot_MetalwareAndStats(t *testing.T) {
 	if it.Durability != 8000 || it.DurabilityMax != 8000 || it.Defense != 1 || it.AttackMin != 1 || it.AttackMax != 7 {
 		t.Fatalf("stats=%+v", it)
 	}
-	want := []MetalwareEntry{{4300106, 8}, {3500403, 17}, {3501002, 13}}
+	want := []MetalwareEntry{{AbilityID: 4300106, Level: 8}, {AbilityID: 3500403, Level: 17}, {AbilityID: 3501002, Level: 13}}
 	if len(it.Metalware) != 3 {
 		t.Fatalf("metalware=%+v", it.Metalware)
 	}
@@ -484,5 +485,57 @@ func TestParseItemAt_VariantA(t *testing.T) {
 	}
 	if end != len(msg)-1 {
 		t.Fatalf("end=%d want %d", end, len(msg)-1)
+	}
+}
+
+// extraEffectBin builds a 40-byte ExtraEffect record.
+func extraEffectBin(kind uint32, fn uint16, code uint8, level, skill, variable uint16, ability uint32) []byte {
+	b := make([]byte, 40)
+	le.PutUint32(b[0:], kind)
+	le.PutUint16(b[8:], fn)
+	b[12] = code
+	le.PutUint16(b[14:], level)
+	le.PutUint16(b[16:], skill)
+	le.PutUint16(b[18:], variable)
+	le.PutUint32(b[36:], ability)
+	return b
+}
+
+func TestParseEntitySnapshot_OldMetalwareAndAwakening(t *testing.T) {
+	info := make([]byte, 80)
+	le.PutUint32(info[0:], 2)
+	le.PutUint32(info[4:], 17872)
+	msg := Message{
+		NewMessageElemString("嫩煎雞小羊01"),
+		NewMessageElemLong(0x1234), NewMessageElemByte(2),
+		NewMessageElemBin(info), NewMessageElemBin(make([]byte, 144)),
+		NewMessageElemString(""), NewMessageElemString(""),
+		NewMessageElemByte(5),
+		NewMessageElemBin(extraEffectBin(7, 27, 155, 20, 54306, 2, 0)),
+		NewMessageElemBin(extraEffectBin(7, 27, 93, 4, 0, 0, 0)),
+		NewMessageElemBin(extraEffectBin(7, 27, 155, 1, 20011, 1, 0)),
+		NewMessageElemBin(extraEffectBin(7, 32, 0, 8, 0, 0, 4300106)),
+		NewMessageElemBin(extraEffectBin(8, 27, 155, 20, 54307, 8, 0)),
+	}
+	snap, err := ParseEntitySnapshot(msg)
+	if err != nil {
+		t.Fatalf("ParseEntitySnapshot: %v", err)
+	}
+	if len(snap.Items) != 1 {
+		t.Fatalf("items=%+v", snap.Items)
+	}
+	it := snap.Items[0]
+	wantMW := []MetalwareEntry{
+		{Level: 20, SkillEffect: &SkillEffect{Code: 155, Skill: 54306, Var: 2}},
+		{Level: 4, SkillEffect: &SkillEffect{Code: 93}},
+		{Level: 1, SkillEffect: &SkillEffect{Code: 155, Skill: 20011, Var: 1}},
+		{AbilityID: 4300106, Level: 8},
+	}
+	if !reflect.DeepEqual(it.Metalware, wantMW) {
+		t.Fatalf("metalware=%+v", it.Metalware)
+	}
+	wantAw := []Awakening{{Code: 155, Level: 20, Skill: 54307, Var: 8}}
+	if !reflect.DeepEqual(it.Awakening, wantAw) {
+		t.Fatalf("awakening=%+v", it.Awakening)
 	}
 }

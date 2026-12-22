@@ -72,6 +72,8 @@ describe('itemIndexView', () => {
         expect(storageText(H({ storage: 'bank' }))).toBe('銀行');
         expect(storageText(H({ storage: 'x' }))).toBe('x');
         expect(metalwareText(H({ metalware: [{ id: 9, level: 1 }, { id: 7, level: 2 }] }), deps)).toBe('#9 1 / 銳利 2');
+        const old = [{ id: 0, level: 2, code: 155, skill: 0, var: 7 }, { id: 0, level: 3, code: 93, skill: 0, var: 7 }];
+        expect(metalwareText(H({ metalware: old }), deps)).toBe('銳利 2 / 未知細工 3');
         expect(containerText(H({ bagName: '分頁' }), deps)).toBe('分頁');
         expect(containerText(H({ bagItemId: 2 }), deps)).toBe('背包');
         expect(containerText(H({ container: 'quest' }), deps)).toBe('任務');

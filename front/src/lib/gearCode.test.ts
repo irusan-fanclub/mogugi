@@ -70,6 +70,17 @@ describe('buildGear', () => {
         expect(JSON.stringify(gear)).not.toContain('eid');
     });
 
+    it('keeps old-style metalware fields and awakening under version 1', async () => {
+        const w = worn(10);
+        w.item.metalware = [{ id: 0, level: 20, code: 155, skill: 54306, var: 0 }];
+        w.item.awakening = [{ code: 155, level: 20, skill: 54307, var: 8 }];
+        const i = input({ equipment: [w] });
+        expect(buildGear(i).items).toMatchObject([{ item: { metalware: w.item.metalware, awakening: w.item.awakening } }]);
+        const code = await encodeGear(i);
+        expect(code.startsWith('mogugi-gear:1:')).toBe(true);
+        expect(JSON.parse(await decode(code))).toMatchObject({ v: 1, items: [{ item: { awakening: w.item.awakening } }] });
+    });
+
     it('omits an empty name', () => {
         expect(buildGear(input({ name: '' }))).not.toHaveProperty('name');
     });

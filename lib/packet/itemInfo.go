@@ -10,6 +10,24 @@ import (
 type MetalwareEntry struct {
 	AbilityID uint32
 	Level     uint32
+	// SkillEffect identifies an old-style entry (AbilityID 0); nil otherwise.
+	*SkillEffect
+}
+
+// SkillEffect identifies a FuncCode 27 record: param code, skill id and the
+// skill's variable number.
+type SkillEffect struct {
+	Code  uint32
+	Skill uint32
+	Var   int32
+}
+
+// Awakening is one echo stone awakening line.
+type Awakening struct {
+	Code  uint32
+	Level uint32
+	Skill uint32
+	Var   int32
 }
 
 // EnchantEffect is the rolled actual value of one equipment effect line
@@ -63,6 +81,8 @@ type InventoryItem struct {
 	Colors [6]uint32
 	// Metalware is the metalware ability list (kind-7 40-byte records).
 	Metalware []MetalwareEntry
+	// Awakening is the echo stone awakening list (kind-8 records).
+	Awakening []Awakening
 	// Effect-line actual values (40-byte records): kind-0 prefix / kind-1
 	// suffix / kind-10 bless / kind-11 relic.
 	PrefixEffects []EnchantEffect
@@ -105,16 +125,39 @@ func parseExtStats(ext []byte, it *InventoryItem) {
 }
 
 // parseMetalwareBin parses a 40-byte record trailing an item; when kind
-// (u32@0) is 7 it is a metalware ability: level u16@14, ability id u32@36.
-// Other kinds return false.
+// (u32@0) is 7 it is a metalware ability: level u16@14, ability id u32@36
+// (FuncCode u16@8 = 27 has no id). Other kinds return false.
 func parseMetalwareBin(b []byte) (MetalwareEntry, bool) {
 	if len(b) < 40 || le.Uint32(b[0:]) != 7 {
 		return MetalwareEntry{}, false
 	}
-	return MetalwareEntry{
+	m := MetalwareEntry{
 		AbilityID: le.Uint32(b[36:]),
 		Level:     uint32(le.Uint16(b[14:])),
-	}, true
+	}
+	if le.Uint16(b[8:]) == 27 {
+		e := parseSkillEffect(b)
+		m.SkillEffect = &e
+	}
+	return m, true
+}
+
+// parseSkillEffect reads code u8@12, skill u16@16 and variable i16@18.
+func parseSkillEffect(b []byte) SkillEffect {
+	return SkillEffect{
+		Code:  uint32(b[12]),
+		Skill: uint32(le.Uint16(b[16:])),
+		Var:   int32(int16(le.Uint16(b[18:]))),
+	}
+}
+
+// parseAwakeningBin parses a kind-8 40-byte record (echo stone awakening).
+func parseAwakeningBin(b []byte) (Awakening, bool) {
+	if len(b) < 40 || le.Uint32(b[0:]) != 8 {
+		return Awakening{}, false
+	}
+	e := parseSkillEffect(b)
+	return Awakening{Code: e.Code, Level: uint32(le.Uint16(b[14:])), Skill: e.Skill, Var: e.Var}, true
 }
 
 // parseEffectBin parses a kind=0/1/10/11 40-byte record (equipment effect

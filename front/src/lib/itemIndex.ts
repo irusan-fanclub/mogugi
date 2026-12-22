@@ -1,4 +1,6 @@
-export interface IndexMetalware { id: number; level: number }
+// code/skill/var are set only on old-style entries (id 0).
+export interface IndexMetalware { id: number; level: number; code?: number; skill?: number; var?: number }
+export interface IndexAwakening { code: number; level: number; skill: number; var: number }
 export interface IndexEnchantEffect { code: number; value: number; condSkill?: number; condRank?: number }
 interface ItemExtra {
     enchantPrefix?: number; enchantSuffix?: number;
@@ -6,6 +8,7 @@ interface ItemExtra {
     attackMin?: number; attackMax?: number;
     injuryMin?: number; injuryMax?: number; balance?: number; critical?: number;
     metalware?: IndexMetalware[];
+    awakening?: IndexAwakening[];
     prefixEffects?: IndexEnchantEffect[];
     suffixEffects?: IndexEnchantEffect[];
     blessEffects?: IndexEnchantEffect[];

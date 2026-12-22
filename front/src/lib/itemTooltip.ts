@@ -1,7 +1,7 @@
 // itemTooltip: 純函式（無框架、無反應式依賴）組出遊戲風 tooltip 的領域邏輯。
 // buildTip / displayName 皆以 deps 物件注入所需的名稱對照表與 helper，
 // 由 itemIndex.vue 傳入反應式 map 的 .value。
-import { parseItemMetadata, type Holder, type IndexEnchantEffect } from './itemIndex';
+import { parseItemMetadata, type Holder, type IndexEnchantEffect, type IndexMetalware } from './itemIndex';
 import type { EnchantInfo, ItemUpgrade, ManualForm, MetalwareAbility } from '@/store';
 import { MAGIC_CIRCLE_ABILITIES } from './magicCircleAbilities.gen';
 
@@ -148,6 +148,17 @@ export interface Tip {
     colorGroups: { label: string; colors: string[] }[];
 }
 
+// Old-style metalware (id 0) of code 155 is keyed by skill * 100 + var.
+export function metalwareAbility(
+    m: IndexMetalware, map: Record<number, MetalwareAbility>,
+): MetalwareAbility | undefined {
+    if (m.id) return map[m.id];
+    return m.code === 155 ? map[m.skill! * 100 + m.var!] : undefined;
+}
+
+export const metalwareName = (m: IndexMetalware, a?: MetalwareAbility): string =>
+    a?.name ?? (m.id ? `#${m.id}` : '未知細工');
+
 // displayName: 仿遊戲命名——
 //   卷軸/魔法粉（給予賦予）：「魔力賦予卷軸 - 生命」（物品名 - 賦予名）
 //   裝備（已附加賦予）：「辛勤的 杜克獵人手套」（賦予名前置，接頭 接尾 物品名）
@@ -290,14 +301,14 @@ export function buildTip(h: Holder, deps: TooltipDeps): Tip | null {
     // 細緻工匠：顯示值 = (init + (level-1) × per) × standard，
     // IsFloat 補兩位小數，後綴 SubDesc（"m 增加" / "% 增加"）。
     const metalware: TipMetalware[] = (h.metalware ?? []).map(m => {
-        const a = deps.metalwareMap[m.id];
+        const a = metalwareAbility(m, deps.metalwareMap);
         let text: string | null = null;
         if (a) {
             const v = (a.init + (m.level - 1) * a.per) * (a.standard || 1);
             text = `${a.isFloat ? v.toFixed(2) : Math.round(v)} ${a.subDesc}`;
         }
         return {
-            name: a?.name ?? `#${m.id}`,
+            name: metalwareName(m, a),
             level: m.level,
             max: a?.max || 20,
             value: text,

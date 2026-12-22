@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -104,7 +105,7 @@ func TestWriteAndReadItemIndex_MetalwareAndStats(t *testing.T) {
 	if it.Durability != 8000 || it.DurabilityMax != 8000 || it.Defense != 1 || it.AttackMin != 1 || it.AttackMax != 7 {
 		t.Fatalf("stats=%+v", it)
 	}
-	if len(it.Metalware) != 2 || it.Metalware[0] != (IndexMetalware{4300106, 8}) || it.Metalware[1] != (IndexMetalware{3501002, 13}) {
+	if len(it.Metalware) != 2 || it.Metalware[0] != (IndexMetalware{ID: 4300106, Level: 8}) || it.Metalware[1] != (IndexMetalware{ID: 3501002, Level: 13}) {
 		t.Fatalf("metalware=%+v", it.Metalware)
 	}
 }
@@ -333,5 +334,35 @@ func TestWriteEntitySnapshot_UsesItemsLogDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "汪汪.csv")); err != nil {
 		t.Fatalf("csv not written: %v", err)
+	}
+}
+
+func TestIndexItemFromInventory_OldMetalwareAndAwakening(t *testing.T) {
+	got, err := json.Marshal(indexItemFromInventory(packet.InventoryItem{
+		ItemID: 17872,
+		Metalware: []packet.MetalwareEntry{
+			{Level: 20, SkillEffect: &packet.SkillEffect{Code: 155, Skill: 54306, Var: 2}},
+			{Level: 4, SkillEffect: &packet.SkillEffect{Code: 93}},
+			{AbilityID: 4300106, Level: 8},
+		},
+		Awakening: []packet.Awakening{{Code: 155, Level: 20, Skill: 54307}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"metalware":[{"id":0,"level":20,"code":155,"skill":54306,"var":2},{"id":0,"level":4,"code":93,"skill":0,"var":0},{"id":4300106,"level":8}]`,
+		`"awakening":[{"code":155,"level":20,"skill":54307,"var":0}]`,
+	} {
+		if !strings.Contains(string(got), want) {
+			t.Fatalf("json=%s missing %s", got, want)
+		}
+	}
+	plain, err := json.Marshal(indexItemFromInventory(packet.InventoryItem{ItemID: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "awakening") || strings.Contains(string(plain), "metalware") {
+		t.Fatalf("json=%s", plain)
 	}
 }

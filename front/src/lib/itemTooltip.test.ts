@@ -80,6 +80,22 @@ describe('buildTip', () => {
         expect(tip!.metalware[0].value).toBe('20 % 增加');
     });
 
+    it('舊式細工：以 skill * 100 + var 查表，查無則顯示「未知細工」', () => {
+        const h = holder({ metalware: [
+            { id: 0, level: 20, code: 155, skill: 54306, var: 2 },
+            { id: 0, level: 4, code: 93, skill: 54306, var: 2 },
+            { id: 0, level: 1, code: 155, skill: 20011, var: 1 },
+        ] });
+        const deps = makeDeps({
+            metalwareMap: {
+                5430602: { name: '衝射', init: 1, per: 1, max: 20, standard: 1, isFloat: false, subDesc: '增加' },
+            },
+        });
+        const tip = buildTip(h, deps)!;
+        expect(tip.metalware.map(m => m.name)).toEqual(['衝射', '未知細工', '未知細工']);
+        expect(tip.metalware[0].value).toBe('20 增加');
+    });
+
     it('(c) 遺物：kind-11 RelicEffects 行 + relicDesc（pocket 在 32-35）', () => {
         const h = holder({
             id: 5000,

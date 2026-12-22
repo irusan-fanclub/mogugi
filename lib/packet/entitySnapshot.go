@@ -143,8 +143,8 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 			end = j + 1
 		}
 		// After the two strings: Byte(count) + count x Bin(40)
-		// (Aura upgradeEffect): kind=7 metalware, kind=0 prefix effect
-		// line, kind=1 suffix effect line, kind=10 bless effect.
+		// (Aura upgradeEffect): kind=7 metalware, kind=8 awakening, kind=0
+		// prefix effect line, kind=1 suffix effect line, kind=10 bless effect.
 		if j+3 < len(msg) && msg[j+2].Type() == MessageElemTypeString && msg[j+3].Type() == MessageElemTypeByte {
 			if cnt, ok := msg[j+3].Data().(uint8); ok {
 				end = j + 3
@@ -159,6 +159,10 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 					end = j + 4 + k
 					if mw, ok := parseMetalwareBin(b); ok {
 						it.Metalware = append(it.Metalware, mw)
+						continue
+					}
+					if aw, ok := parseAwakeningBin(b); ok {
+						it.Awakening = append(it.Awakening, aw)
 						continue
 					}
 					if kind, eff, ok := parseEffectBin(b); ok {

@@ -24,6 +24,23 @@ var itemsLogDirPath = DataPath("items_log")
 type IndexMetalware struct {
 	ID    uint32 `json:"id"`
 	Level uint32 `json:"level"`
+	// Set only for old-style entries; nil omits code, skill and var.
+	*IndexSkillEffect
+}
+
+// IndexSkillEffect identifies an old-style metalware entry (for JSON).
+type IndexSkillEffect struct {
+	Code  uint32 `json:"code"`
+	Skill uint32 `json:"skill"`
+	Var   int32  `json:"var"`
+}
+
+// IndexAwakening is one echo stone awakening line (for JSON).
+type IndexAwakening struct {
+	Code  uint32 `json:"code"`
+	Level uint32 `json:"level"`
+	Skill uint32 `json:"skill"`
+	Var   int32  `json:"var"`
 }
 
 // IndexEnchantEffect is one effect-line actual value (for JSON).
@@ -58,6 +75,7 @@ type IndexItem struct {
 	BagName       string               `json:"bagName,omitempty"`
 	AttackMax     uint32               `json:"attackMax,omitempty"`
 	Metalware     []IndexMetalware     `json:"metalware,omitempty"`
+	Awakening     []IndexAwakening     `json:"awakening,omitempty"`
 	PrefixEffects []IndexEnchantEffect `json:"prefixEffects,omitempty"`
 	SuffixEffects []IndexEnchantEffect `json:"suffixEffects,omitempty"`
 	BlessEffects  []IndexEnchantEffect `json:"blessEffects,omitempty"`
@@ -82,7 +100,8 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		Balance: it.Balance, Critical: it.Critical,
 		BagItemID: it.BagItemID, Pocket: it.Pocket, BagPocket: it.BagPocket,
 		Colors:        decodeColors(encodeColors(it.Colors)),
-		Metalware:     decodeMetalware(encodeMetalware(it.Metalware)),
+		Metalware:     indexMetalware(it.Metalware),
+		Awakening:     indexAwakening(it.Awakening),
 		PrefixEffects: decodeEffects(encodeEffects(it.PrefixEffects)),
 		SuffixEffects: decodeEffects(encodeEffects(it.SuffixEffects)),
 		BlessEffects:  decodeEffects(encodeEffects(it.BlessEffects)),
@@ -95,8 +114,24 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 // which had the effective range in the upper 16 bits.
 func storedProtection(v int64) int32 { return int32(int16(v)) }
 
+func indexMetalware(list []packet.MetalwareEntry) []IndexMetalware {
+	var out []IndexMetalware
+	for _, m := range list {
+		out = append(out, IndexMetalware{m.AbilityID, m.Level, (*IndexSkillEffect)(m.SkillEffect)})
+	}
+	return out
+}
+
+func indexAwakening(list []packet.Awakening) []IndexAwakening {
+	var out []IndexAwakening
+	for _, a := range list {
+		out = append(out, IndexAwakening(a))
+	}
+	return out
+}
+
 // encodeMetalware / decodeMetalware store metalware in one CSV column as
-// "id:lv|id:lv".
+// "id:lv|id:lv". CSV and items.db keep only id and level.
 func encodeMetalware(list []packet.MetalwareEntry) string {
 	parts := make([]string, 0, len(list))
 	for _, m := range list {
