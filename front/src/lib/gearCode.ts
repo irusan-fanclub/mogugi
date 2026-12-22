@@ -2,6 +2,7 @@
 import type { ownerCondition, ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
 import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
+import { packRanks } from '@/vendor/gear/ranks.js';
 import { deflateToBase64Url } from './deflateText';
 
 export const GEAR_PREFIX = 'mogugi-gear:1:';
@@ -61,7 +62,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
     if (i.profile && i.totems) gear.totems = i.totems.map(e => gearItem(e, TOTEM_KEYS));
-    if (skillRanks) gear.skillRanks = skillRanks;
+    if (skillRanks) gear.skillRanks = packRanks(skillRanks);
     // Matched here, not in the backend, so that moved gear keeps its weapon.
     if (egoWeapons) {
         gear.egoWeapons = i.equipment.flatMap(({ pocket, eid }) => egoWeapons

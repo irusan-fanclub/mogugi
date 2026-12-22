@@ -45,7 +45,7 @@ describe('syncGear', () => {
     });
 
     it('copies the shared fixture when the source has one', () => {
-        const names = ['code.txt', 'tables.json', 'expected.json'];
+        const names = ['code.txt', 'code-packed.txt', 'tables.json', 'expected.json'];
         const head = commit(Object.fromEntries(names.map(n => [`tests/fixtures/gear/shared/${n}`, `${n}\n`])));
         syncGear(head, { repo, dest });
         for (const n of names) {

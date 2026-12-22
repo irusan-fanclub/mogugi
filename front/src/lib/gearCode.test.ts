@@ -103,8 +103,22 @@ describe('buildGear', () => {
     it('lifts ogham and skill ranks out of the profile', () => {
         const gear = buildGear(input());
         expect(gear.ogham).toEqual([{ kind: 12, level: 3, options: [10, 23], slot: 2 }]);
-        expect(gear.skillRanks).toEqual({ '59120': 18 });
+        expect(gear.skillRanks).toEqual({ 18: [59120] });
         expect(gear.profile).toEqual({ titles: { titleId: 1, optionTitleId: 0 }, talent: null, multiClass: null });
+    });
+
+    it('groups the skills by rank as steps between their ids, and reads them back', () => {
+        const skillRanks = { '10003': 15, '10001': 15, '10002': 0, '59120': 18, '10010': 15 };
+        const gear = buildGear(input({ profile: { ...profile(), skillRanks } }));
+        expect(gear.skillRanks).toEqual({ 0: [10002], 15: [10001, 2, 7], 18: [59120] });
+        expect(gear.v).toBe(1);
+        expect(normalizeGear(gear).skillRanks).toEqual(skillRanks);
+    });
+
+    it('writes ranks that do not fit that form as they are', () => {
+        const skillRanks = { '10001': 15, '10002': 99 };
+        expect(buildGear(input({ profile: { ...profile(), skillRanks } })).skillRanks).toEqual(skillRanks);
+        expect(buildGear(input({ profile: { ...profile(), skillRanks: {} } })).skillRanks).toEqual({});
     });
 
     it('omits unread ogham and skill ranks but keeps an empty ogham', () => {

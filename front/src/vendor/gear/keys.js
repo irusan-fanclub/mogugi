@@ -40,10 +40,16 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 
+// Type codes of the game. 8 is 64 bits wide and often an entity id, and s is any text: only pet slots, whose value is not kept, may have
+// them, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
+const TYPES = /^[1248fsb]$/;
+const PLAIN_TYPES = /^[124fb]$/;
+
 /** The value a code may hold for a key, or null. A pet slot only says whether it is taken. */
-function allowed(key, value) {
-  if (key.startsWith('PHSLOT')) return value === '' ? '' : '1';
-  return (key === 'MIESUI' ? NUMBERS : NUMBER).test(value) ? value : null;
+function allowed(key, type, value) {
+  if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
+  if (key === 'MIESUI') return type === 's' && NUMBERS.test(value) ? value : null;
+  return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
 }
 
 /** `KEY:type:value;…` with only the listed keys and values of the right form. */
@@ -51,7 +57,7 @@ export function trimMeta(text, keys) {
   if (typeof text !== 'string') return '';
   return text.split(';').map((token) => {
     const [key, type, ...rest] = token.split(':');
-    const value = rest.length && keys.test(key) ? allowed(key, rest.join(':')) : null;
+    const value = rest.length && keys.test(key) ? allowed(key, type, rest.join(':')) : null;
     return value === null ? '' : `${key}:${type}:${value};`;
   }).join('');
 }

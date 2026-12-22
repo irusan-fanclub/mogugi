@@ -1,6 +1,6 @@
 {
     "repo": "moguforge",
-    "commit": "c5a6b97ff9c340f7b9aa3b6289e9675037aa70bc",
+    "commit": "866d1ee054c5f8aee459a35b02fccc6e595d3500",
     "files": {
         "total.js": "696e8d3114162063ff9d49d2beeef3e1a0c6e9cb7ba4645595d6544cafef8379",
         "info.js": "689addb6dc9a5657206f408f44d8298d00dea6bf9d34fc8336ed8d8cba8aab0f",
@@ -11,13 +11,14 @@
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
         "rates.js": "55c06d0152613fee780ea7766cf7fdf4be56fdb34c5f05d4f4eadd469ce6508c",
         "data.js": "ec1cb2f84819dec05dfaa4ff5b88c2a028afe4f3f0dd10de4b346e5ed2ea4f0c",
-        "normalize.js": "68a83ea072517549dd874a8c38a137a62c2ba1ae4e237be1563ae4b8aef3bab5",
+        "normalize.js": "b52f7e41f4673aba8f2b6621c3f9d17ad646d22bdb4a04dbc89bbb75a2839c98",
         "attack.js": "b24df5e4b5a067ed0c444a63d5ae4f15d1fa703d160d38eeda42fa1b5b7733ef",
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
         "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "conditions.js": "a14b53f9a9ef43e42b709047e796c1e2854e936884c6d223b91f2533a6cda42c",
-        "keys.js": "8b8b724e988a42b49ed3baf25e673335daed8c04ad5f3ef0f9f909b76ca0d425",
+        "keys.js": "a2746bfaca1074c04b7564ff38bdc542d531942b514ea6d76040d17e3e5b1f61",
         "special.js": "4d146f30e722ea31076bced8abfba934db463f42e7aaedc4b5f6a67f2fb0d4ac",
+        "ranks.js": "b5c8600fca359454dc4d6dba7a1896c7c6c17813b58dca9bc93be2bbd15deeae",
         "arcana/index.js": "48936396614830de8a5c84063fb289702a9652c6f710336e1201d48ef18d73ad",
         "arcana/bishop.js": "8ed5d3155ba4a285df6370a295b0ad10eda72b480079ed2b2daf33f3ec8290e6",
         "arcana/dark-mage.js": "3cec4434e271fe29a645ddf20543864c9ef6d4db40970b7358ac9ab5e75d8d6b",
@@ -27,6 +28,7 @@
         "arcana/forbidden-alchemist.js": "7ff51d5bd9b7f81768c8799642b7b517749ab45468cb46f7a2902cc8d56821c5",
         "arcana/melodic-puppeteer.js": "f7b973aaaf95eecacbeb64ca74de219a93cc2a072116b7f472d6aaa5ea7df5f4",
         "fixture/code.txt": "5b46e143889e3bdbb7fa5d5994875e8b32c53959338aff9c8e33cb091c55fbd5",
+        "fixture/code-packed.txt": "9f84cc3cbf928e80b06680551094aaf05749dc85d99db5d32ae1db9ddfa01c1d",
         "fixture/tables.json": "b882d04dbc4adc59915856ed1a879a55cf315c1d81d2d6148e9897e277ba887f",
         "fixture/expected.json": "10bd946d58b8c7669998545bc9d12ee71bbed23845b06aa7f0e72592e838d549"
     }

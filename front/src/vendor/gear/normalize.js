@@ -2,6 +2,7 @@
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
 import { EFFECT_LISTS } from './keys.js';
+import { isPacked, unpackRanks } from './ranks.js';
 
 const MAX_RANK = 100; // skills end at 18; loops run up to the rank
 
@@ -78,8 +79,8 @@ const item = (v) => {
 };
 const entries = listOf((v) => (isObject(v) && isNumber(v.pocket) && isObject(v.item) && isNumber(v.item.id) ? { ...scalars(v), item: item(v.item) } : undefined));
 
-const ranks = object((v) => Object.fromEntries(Object.entries(v)
-  .filter(([id, rank]) => /^\d+$/.test(id) && Number.isInteger(rank) && rank >= 0 && rank <= MAX_RANK)));
+const ranks = object((v) => (isPacked(v) ? unpackRanks(v) : Object.fromEntries(Object.entries(v)
+  .filter(([id, rank]) => /^\d+$/.test(id) && Number.isInteger(rank) && rank >= 0 && rank <= MAX_RANK))));
 
 const farm = listOf((v) => (isObject(v) && isNumber(v.facility) ? { ...scalars(v), text: text(v.text) ?? '' } : undefined));
 const conditions = listOf((v) => (isObject(v) && isNumber(v.id) ? { ...scalars(v), params: text(v.params) ?? '' } : undefined));
@@ -87,6 +88,7 @@ const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined
 const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
 const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
 
+/** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {

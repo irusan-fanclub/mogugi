@@ -36,8 +36,8 @@ describe('vendored gear modules', () => {
         expect(STATS.map(s => s.key)).toEqual(GEAR_COLUMNS.map(c => c.key));
     });
 
-    it.skipIf(!hasFixture)('give the agreed totals for the shared character', async () => {
-        const gear = normalizeGear(await decode(raw['./fixture/code.txt']!));
+    it.skipIf(!hasFixture).each(['code.txt', 'code-packed.txt'])('give the agreed totals for the shared character, %s', async (file) => {
+        const gear = normalizeGear(await decode(raw[`./fixture/${file}`]!));
         const data = buildGearData(JSON.parse(raw['./fixture/tables.json']!));
         const expected = JSON.parse(raw['./fixture/expected.json']!);
         for (const weaponSet of ['I', 'II'] as const) {
