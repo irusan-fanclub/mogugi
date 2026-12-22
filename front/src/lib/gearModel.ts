@@ -146,16 +146,36 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
 /** The groups whose rows are worn items, so their enchants have conditions to tell. */
 const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
 
-/** A clause the module could not put into words is all ASCII, and means nothing to the player. */
-const conditionText = ({ text }: { text: string }) => (/^[\x20-\x7e]*$/.test(text) ? '條件不明' : text);
+/** '' for a condition the module has no words for: a clause in ASCII, or its own 條件不明. */
+const conditionText = ({ text }: { text: string }) => (/^([\x20-\x7e]*|條件不明)$/.test(text) ? '' : text);
 
 /** The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing. */
 function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean) {
     const entry = gear.items?.find(e => e.pocket === row.pocket);
     if (!entry) return;
     const { open, inactive } = itemEffects(entry, gear, { optionsets: data.optionsets });
-    if (assumed) row.open = open.map(conditionText);
+    if (assumed) row.open = open.map(c => conditionText(c) || '條件不明');
     if (inactive.length) row.inactive = inactive.map(conditionText);
+}
+
+/** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
+export function unreadSources(
+    { profile, totems, farm, conditions }: Pick<GearInput, 'profile' | 'totems' | 'farm' | 'conditions'>,
+): string[] {
+    if (!profile) return [];
+    const sources: [string, unknown][] = [
+        ['農場物品', farm?.recorded ? farm : null],
+        ['稱號', profile.titles],
+        ['才能', profile.talent],
+        ['秘法', profile.multiClass],
+        ['技能段位', profile.skillRanks],
+        ['歐甘符文', profile.ogham],
+        ['精靈武器', profile.egoWeapons],
+        ['圖騰', totems],
+        ['布蘿妮的祝福', profile.blessing],
+        ['活動增益', conditions],
+    ];
+    return sources.filter(([, value]) => value == null).map(([name]) => name);
 }
 
 /** set: 0 = weapon set I, 1 = II. */

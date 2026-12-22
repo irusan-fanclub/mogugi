@@ -8,7 +8,9 @@ import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { asHolder, makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
-import { OTHER_SOURCES, blankModel, gearModel, loadGearTables, type GearRow, type GearTables } from '@/lib/gearModel';
+import {
+    OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
+} from '@/lib/gearModel';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
 import type { GroupId } from '@/vendor/gear/total.js';
@@ -92,9 +94,11 @@ const warning = computed(() => {
     const failed = tables.value?.failed;
     if (!failed?.length) return '';
     // All of them failing means there is no game data, and the names would tell a player nothing.
-    return failed.length === TABLES.length ? '缺少計算素質用的遊戲資料，素質會少算很多，請更新 mogugi'
+    return failed.length === TABLES.length ? '缺少計算素質用的遊戲資料，素質會少算很多，請把 gamedata 資料夾一起更新'
         : `遊戲資料不完整，素質會少算：${failed.join('、')}`;
 });
+
+const unread = computed(() => unreadSources(gearInput.value));
 
 // Picks both hands for the board, the table and the stats; not remembered.
 const weaponSet = ref<0 | 1>(0);
@@ -197,6 +201,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
+          :unread="unread"
           :assumed="assumed"
           @copy="copy"
         />

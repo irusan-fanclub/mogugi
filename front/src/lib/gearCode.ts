@@ -31,6 +31,12 @@ const stripParams = (params: string) => params.split(';').slice(0, -1).filter(en
     return !!key && type !== 's' && (type !== '8' || key === 'SBT');
 }).map(entry => `${entry};`).join('');
 
+/** Farm text holds pet entity ids, and the calculator only asks whether a house slot is taken. */
+const cleanFarmText = (text: string) => text.split(';').filter(entry => {
+    const key = entry.split(':', 1)[0]!;
+    return key !== 'JBD' && !/^PHSLOT\d+_PREV$/.test(key) && !key.endsWith('_LAST_COLLECT_TIME');
+}).map(entry => entry.replace(/^(PHSLOT\d+:[^:]*:).+$/, (_, head: string) => `${head}1`)).join(';');
+
 function gearItem({ pocket, item }: ownerEquipmentItem) {
     const out: Record<string, unknown> = { ...item };
     for (const field of UNUSED_ITEM_FIELDS) delete out[field];
@@ -59,7 +65,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
     gear.panel = i.panel;
     gear.profile = i.profile && profile;
     gear.items = i.equipment.map(gearItem);
-    if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: f.metadata }));
+    if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: cleanFarmText(f.metadata) }));
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
     if (i.profile && i.totems) gear.totems = i.totems.map(gearItem);

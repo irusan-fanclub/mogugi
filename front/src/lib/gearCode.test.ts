@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { buildGearData } from '@/vendor/gear/data.js';
+import { normalizeGear } from '@/vendor/gear/normalize.js';
+import { sourceTable } from '@/vendor/gear/total.js';
 import { buildGear, encodeGear, GEAR_PREFIX, type GearInput } from './gearCode';
 import type { ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
 
@@ -206,6 +209,39 @@ describe('buildGear', () => {
         expect(at).toMatch(/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d[+-]\d\d:\d\d$/);
         expect(at.startsWith('2026-01-02T03:04:05')).toBe(true);
         expect(new Date(at).getTime()).toBe(input().now.getTime());
+    });
+});
+
+describe('buildGear farm text', () => {
+    const house = 'PHSLOT1:8:4503000000000001;PHSLOT1_PREV:8:4503000000000002;PHSLOT1_LAST_COLLECT_TIME:8:12345;'
+        + 'PHSLOT2:s:4503000000000003;PHSLOT3:s:;JBD:s:4503000000000004;';
+    const model = 'EST:1:5;ETL:1:3;';
+    const farm = { recorded: true, count: 2, at: 0, items: [
+        { facilityId: 602, metadata: house }, { facilityId: 57, metadata: model },
+    ] };
+    const cleaned = () => buildGear(input({ farm })).farm as { facility: number; text: string }[];
+
+    it('tells only whether a pet slot is taken, without any id', () => {
+        expect(cleaned()).toEqual([
+            { facility: 602, text: 'PHSLOT1:8:1;PHSLOT2:s:1;PHSLOT3:s:;' }, { facility: 57, text: model },
+        ]);
+        expect(JSON.stringify(cleaned())).not.toContain('4503');
+    });
+
+    it('gives the same farm rows as the text it came from', () => {
+        const data = buildGearData({
+            farm_facility: [
+                { facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3, 智力 +2' },
+                { facility_id: 57, kit_item_id: 11, additional_bonus_id: 1 },
+            ],
+            gear_item_name: [{ item_id: 11, local_name: '示範模型' }],
+        });
+        const rows = (list: unknown[]) => sourceTable(normalizeGear({ farm: list }), data)
+            .groups.find(g => g.id === 'farm')!.rows;
+        const before = rows(farm.items.map(f => ({ facility: f.facilityId, text: f.metadata })));
+        expect(before.filter(r => r.key?.startsWith('pet:')).map(r => r.label))
+            .toEqual(['寵物小屋', '寵物小屋', '寵物小屋（沒有寵物）']);
+        expect(rows(cleaned())).toEqual(before);
     });
 });
 

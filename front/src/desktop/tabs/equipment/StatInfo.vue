@@ -12,6 +12,8 @@ const props = defineProps<{
     version: string | null;
     /** Game data that is missing; '' when complete. */
     warning: string;
+    /** Sources that were not read. */
+    unread: string[];
     /** Enchant conditions that cannot be told and are counted as met. */
     assumed: number;
 }>();
@@ -61,6 +63,7 @@ function menu(e: MouseEvent, s: Entry) {
   <div>
     <div v-if="warning" class="warn" data-gear-warning>{{ warning }}</div>
     <div v-if="loading" class="note">讀取遊戲資料中</div>
+    <div v-else-if="unread.length" class="warn" data-gear-unread>未讀到：{{ unread.join('、') }}，素質會少算</div>
     <div class="big" data-big>
       <div v-for="s in big" :key="s.key" class="cell" :data-stat="s.key" @contextmenu="menu($event, s)">
         <span class="lab">{{ s.label }}</span>

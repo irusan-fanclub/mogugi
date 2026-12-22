@@ -418,6 +418,16 @@ describe('EquipmentTab', () => {
             expect(qa('[data-condition]')).toEqual([]);
             expect(document.querySelector('[data-assumed]')).toBeNull();
         });
+        it('shows an unmet condition without words as not counted, with no text after it', async () => {
+            useDb({ optionset: [{
+                optionset_id: 9, local_name: '示範賦予', description: '',
+                option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +5);',
+            }] });
+            ownerProfile.value = profile({ supportRace: 1 });
+            ownerEquipment.value = [worn(10, 2, { enchantPrefix: 9, prefixEffects: [{ code: 10, value: 5, condSkill: 2 }] })];
+            await mountTab();
+            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(['條件不符，未計入']);
+        });
         it('Eweca: dashes until the character is read, then the values from the packet', async () => {
             await mountTab();
             await select('eweca');
@@ -676,6 +686,49 @@ describe('EquipmentTab', () => {
         });
     });
 
+    describe('unread sources', () => {
+        const unread = () => qa('[data-gear-unread]').map(e => e.textContent!.trim());
+        const all = profile({
+            titles: { titleId: 0, optionTitleId: 0 }, talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
+            multiClass: arcana(0), ogham: [], skillRanks: {}, egoWeapons: [], blessing: 0,
+        }) as Record<string, unknown>;
+        function readAll() {
+            ownerProfile.value = all as never;
+            ownerTotems.value = [];
+            ownerConditions.value = [];
+            ownerFarm.value = { recorded: true, count: 0, at: 0, items: [] };
+        }
+
+        it('says which are missing from the numbers, once a snapshot exists', async () => {
+            await mountTab();
+            expect(unread()).toEqual([]);
+            readAll(); await nextTick();
+            expect(unread()).toEqual([]);
+            ownerProfile.value = { ...all, talent: null } as never;
+            ownerFarm.value = null; await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品、才能，素質會少算']);
+        });
+        it('says nothing while the tables load', async () => {
+            ownerProfile.value = profile();
+            mountNow();
+            expect(unread()).toEqual([]);
+            await flushPromises();
+            expect(unread()).toHaveLength(1);
+        });
+        it('judges the frozen input while auto-update is off', async () => {
+            settingsStorage.setItem('equipmentAutoFetch', 'false');
+            readAll();
+            ownerFarm.value = null;
+            await mountTab();
+            q('[data-refresh]').click(); await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
+            readAll(); await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
+            q('[data-refresh]').click(); await nextTick();
+            expect(unread()).toEqual([]);
+        });
+    });
+
     describe('game data', () => {
         const values = () => qa('[data-stat] [data-value]').map(e => e.textContent!.trim());
         const warnings = () => qa('[data-gear-warning]').map(e => e.textContent!.trim());
@@ -699,7 +752,7 @@ describe('EquipmentTab', () => {
             ownerEquipment.value = [worn(10, 2)];
             await mountTab();
             expect(title()).toBe('長劍');
-            const text = '缺少計算素質用的遊戲資料，素質會少算很多，請更新 mogugi';
+            const text = '缺少計算素質用的遊戲資料，素質會少算很多，請把 gamedata 資料夾一起更新';
             expect(warnings()).toEqual([text, text]);
         });
         it('names only the tables that are missing', async () => {

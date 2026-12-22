@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { adaptRows, blankModel, gearModel, isDimmed, loadGearTables, REWORDED, type GearRow } from './gearModel';
+import {
+    adaptRows, blankModel, gearModel, isDimmed, loadGearTables, REWORDED, unreadSources, type GearRow,
+} from './gearModel';
 import type { GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
@@ -298,6 +300,22 @@ describe('gearModel', () => {
         expect(head.open).toEqual(['條件不明']);
     });
 
+    it('gives no text for an unmet condition it cannot put into words', () => {
+        const data = buildGearData({ optionset: [{
+            optionset_id: 9, local_name: '示範賦予', description: '',
+            option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +5);',
+        }] });
+        // An ASCII clause, then a condition the module has no words for at all.
+        const equipment = [{ pocket: 8, eid: 'e8', item: { id: 1, enchantPrefix: 9, prefixEffects: [
+            { code: 10, value: 5, condSkill: 2 }, { code: 10, value: 7, cond: { func: 16, a: 5, b: 0 } },
+        ] } as unknown as ownerEquipmentItem['item'] }];
+        const profile = { supportRace: 1 } as unknown as ownerProfile;
+        const model = gearModel(input({ equipment, profile, conditions: [] }), { data }, 0);
+        const head = rowsOf(model).find(r => r.key === 'p:8')!;
+        expect(head.inactive).toEqual(['', '']);
+        expect(head.open).toBeUndefined();
+    });
+
     it('gives the agreed totals for the fixture character', async () => {
         const gear = JSON.parse(await inflateToText(code.trim().replace('mogugi-gear:1:', '')));
         const entry = (e: any) => ({ ...e, eid: `e${e.pocket}` });
@@ -364,5 +382,43 @@ describe('farm rows', () => {
         const rows = adaptRows({ id: 'farm', name: '農場物品', inBase: false, sum: {},
             rows: [slot('item:1'), slot('pet:602:1')] }, new Map(), [], []);
         expect(rows.map(r => r.pet)).toEqual([false, true]);
+    });
+});
+
+describe('unreadSources', () => {
+    const profile = {
+        titles: { titleId: 0, optionTitleId: 0 }, talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
+        multiClass: { currentClassId: 0, classes: [] }, ogham: [], skillRanks: {}, egoWeapons: [], blessing: 0,
+    } as unknown as ownerProfile;
+    const farm = { recorded: true, count: 0, at: 0, items: [] };
+    const read = (over: Partial<GearInput> = {}) => unreadSources(input({ profile, farm, totems: [], conditions: [], ...over }));
+
+    it('names nothing when all is read, empty lists and zero included', () => {
+        expect(read()).toEqual([]);
+    });
+
+    it.each([
+        ['titles', '稱號'], ['talent', '才能'], ['multiClass', '秘法'], ['skillRanks', '技能段位'],
+        ['ogham', '歐甘符文'], ['egoWeapons', '精靈武器'], ['blessing', '布蘿妮的祝福'],
+    ])('names an unread %s', (key, name) => {
+        for (const value of [null, undefined]) {
+            expect(read({ profile: { ...profile, [key]: value } })).toEqual([name]);
+        }
+    });
+
+    it('names unread totems, conditions and farm', () => {
+        expect(read({ totems: null })).toEqual(['圖騰']);
+        expect(read({ conditions: null })).toEqual(['活動增益']);
+        expect(read({ farm: null })).toEqual(['農場物品']);
+        expect(read({ farm: { ...farm, recorded: false } })).toEqual(['農場物品']);
+    });
+
+    it('names several at once, farm first', () => {
+        expect(read({ farm: null, totems: null, profile: { ...profile, talent: null, titles: null } }))
+            .toEqual(['農場物品', '稱號', '才能', '圖騰']);
+    });
+
+    it('names nothing before a snapshot', () => {
+        expect(unreadSources(input())).toEqual([]);
     });
 });
