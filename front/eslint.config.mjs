@@ -5,7 +5,8 @@ import { defineConfigWithVueTs, vueTsConfigs } from '@vue/eslint-config-typescri
 
 export default defineConfigWithVueTs(
     { files: ['src/**/*.{ts,js,vue}'] },
-    { ignores: ['dist/**', 'node_modules/**', '.cache/**', 'public/**'] },
+    // src/vendor/gear/*.js is copied verbatim from moguforge (scripts/sync-gear.mjs).
+    { ignores: ['dist/**', 'node_modules/**', '.cache/**', 'public/**', 'src/vendor/gear/**/*.js'] },
     pluginVue.configs['flat/essential'],
     vueTsConfigs.recommended,
     {

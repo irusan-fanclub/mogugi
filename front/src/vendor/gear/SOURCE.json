@@ -1,0 +1,21 @@
+{
+    "repo": "moguforge",
+    "commit": "117eae66f4a632a4afb892dfda14c7d8b8f3c0b7",
+    "files": {
+        "total.js": "613e2b9992921522a48a3c59b5a1a3f9e8477d112eb0174b2c572fb9fcff04d8",
+        "info.js": "7520acad9f99bf435ba5f98225434a89e413fe3853a5bd693154f158f7f16ada",
+        "sources.js": "ad7fdaa823c913572c6fef22e1836205fc11c92c018746764a9ac61846c9218f",
+        "bonuses.js": "033fceeae308746447f974c15619754fc178b8f04106dcebae59b6c697a9bd74",
+        "farm.js": "225f143838237b52223226e241d3f9652906b6ad98529a4d54720c2c2c4a70d4",
+        "effects.js": "b70035662a5b6b8f56c322771198684bda398ee294186540e3b515705e457251",
+        "meta.js": "6f9e170934a4a63407db8cb560ae97951dd88697c424fdf3447d3183f523af89",
+        "rates.js": "2c6449e03e5b91fab05ea7a14379ecd4c40ddc2a3a797d34ca46d1d7fec9c7f0",
+        "data.js": "15f7ab80a9d36bc8838bf610527f7a21928f5cc43dcb710fca4364631466fd71",
+        "normalize.js": "9f3b8167d3e8d1f2980b6eae8606581b1529e491956f1bab46f0922391809977",
+        "attack.js": "7192e7a3c0a085e2012263b6f94e41b4f5f5d34b086979d78a791ecc9342696b",
+        "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
+        "fixture/code.txt": "b0516fa843e94150f424c19c205c4ab6cff977ca6adc3230618a0547b6a39f60",
+        "fixture/tables.json": "e07325fd413bb2acd7ba350ed41a717cc34df08b2a5c305c36c04b6ac09712fa",
+        "fixture/expected.json": "4a8e22715f38b779db374e77a154d21558bd30cfcb2ddc2a21140ddf9ab493e3"
+    }
+}

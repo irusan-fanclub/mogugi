@@ -1,2 +1,6 @@
 # esbuild/vitest chokes on CRLF .mjs after autocrlf checkout; pin them to LF.
 *.mjs text eol=lf
+# Vendored from moguforge (scripts/sync-gear.mjs): LF in the working tree too, as written by the sync.
+front/src/vendor/gear/*.js text eol=lf
+front/src/vendor/gear/SOURCE.json text eol=lf
+front/src/vendor/gear/fixture/* text eol=lf

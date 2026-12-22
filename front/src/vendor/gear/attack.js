@@ -1,0 +1,66 @@
+// Damage, balance and alchemy the client adds from attributes. Read from Client.exe tw v175 (functions
+// 0x140c2ee70, 0x140c30490, 0x140c34bd0, 0x140c2c1e0); fungarium moguforge/features/gear.md has the checks.
+
+/** Attributes, minus 10 each: [[stats, divisor for max, divisor for min], ...]. */
+const FORMULA = {
+  dualGun: [[['str', 'int'], 4, 5]],
+  shuriken: [[['will', 'str'], 4, 5]],
+  range: [[['dex'], 2.5, 3.5]],
+  chainBlade: [[['luck'], 4, 5], [['dex'], 2.5, 3.5]],
+  knuckle: [[['will'], 3, 3.5]],
+  handle: [[['str', 'dex'], 3.5, 5]],
+  melee: [[['str'], 2.5, 3]],
+};
+FORMULA.lance = FORMULA.melee;
+const LABEL = { str: '力量', int: '智力', dex: '敏捷', will: '意志', luck: '幸運' };
+
+/** The attributes a kind of weapon uses, for the source table. */
+export const attackFrom = (kind, race) => (kind === 'range' && race === 'giant' ? '力量' : FORMULA[kind].flatMap(([from]) => from.map((k) => LABEL[k])).join('＋'));
+
+/** totals: { [attribute]: number | null }. Not rounded: the game drops the fraction only from the final damage. */
+export function attributeAttack(kind, totals, race) {
+  // Giants throw with strength, and without the minus 10.
+  if (kind === 'range' && race === 'giant') return Number.isFinite(totals.str) ? { attackMax: totals.str / 3, attackMin: totals.str / 5 } : null;
+  const out = { attackMax: 0, attackMin: 0 };
+  for (const [from, max, min] of FORMULA[kind]) {
+    if (!from.every((k) => Number.isFinite(totals[k]))) return null;
+    const points = from.reduce((n, k) => n + totals[k] - 10, 0);
+    out.attackMax += points / max;
+    out.attackMin += points / min;
+  }
+  return out;
+}
+
+// Lances and handles share the melee value; knuckles have their own on top of it.
+const MASTERY = { dualGun: ['dualGun'], shuriken: ['shuriken'], range: ['range', 'archeryTalent'], chainBlade: ['chainBlade'], knuckle: ['melee', 'knuckle'] };
+
+/** The per-weapon damage the server sends: { kind: [min, max] }. */
+export function masteryAttack(kind, weaponAttack) {
+  const pairs = (MASTERY[kind] ?? ['melee']).map((k) => weaponAttack?.[k]).filter(Array.isArray);
+  const add = (i) => pairs.reduce((n, p) => n + (Number.isFinite(p[i]) ? p[i] : 0), 0);
+  return { attackMin: add(0), attackMax: add(1) };
+}
+
+// Arcana sync effects the client adds to the window: [class id, weapon kind or alchemy, variable of arcana_level].
+const SYNC = [[4, 'range', 'var13'], [6, 'lance', 'var1'], [7, 'dualGun', 'var1'], [8, 'alchemy', 'var1']];
+
+/** row: arcana_level of the current class. → { attack, alchemy } */
+export function syncBonus(classId, kind, row) {
+  const value = (what) => { const hit = SYNC.find(([id, k]) => id === classId && k === what); return hit ? row?.[hit[2]] ?? 0 : 0; };
+  return { attack: value(kind), alchemy: value('alchemy') };
+}
+
+export function balanceBonus(dex) {
+  if (!Number.isFinite(dex)) return null;
+  return Math.min(50, Math.trunc(12.59 * Math.log((Math.max(0, Math.trunc(dex - 10)) + 20.33) / 20.33)));
+}
+
+// 2500 and the eweca part come from two characters that both match; str could as well be dex, equal in both.
+const POOL_CAP = 2500;
+
+/** What fire, water, wind and earth share. pools and limits: { life, mana, stamina }; null = something is unknown. */
+export function alchemyShared(pools, limits, eweca) {
+  const raise = ((eweca.str ?? 0) + 2 * (eweca.int ?? 0)) / 3;
+  const parts = ['life', 'mana', 'stamina'].map((k) => (Number.isFinite(pools[k]) ? Math.min(pools[k], POOL_CAP + (limits?.[k] ?? Infinity) + raise) : null));
+  return parts.includes(null) ? null : Math.trunc(parts.reduce((a, b) => a + b, 0) / 15);
+}
