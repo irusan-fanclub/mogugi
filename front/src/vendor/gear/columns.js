@@ -2,7 +2,7 @@
 import { STATS } from './info.js';
 
 const GROUPS = [
-  ['damage', ['critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']],
+  ['damage', ['critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']],
   ['attributes', ['str', 'int', 'dex', 'will', 'luck']],
   ['pools', ['life', 'mana', 'stamina']],
   ['defence', ['defense', 'protection', 'magicDefense', 'magicProtection']],

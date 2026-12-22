@@ -566,11 +566,11 @@ describe('EquipmentTab', () => {
         });
         it('puts the attack stats of the current arcana first', async () => {
             await mountTab();
-            expect(first(3)).toEqual(['attackMax', 'attackMin', 'critDamage']);
+            expect(first(3)).toEqual(['attackMax', 'attackMin', 'critRate']);
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
-            expect(first(2)).toEqual(['magicAttack', 'critDamage']);
+            expect(first(2)).toEqual(['magicAttack', 'critRate']);
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
-            expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critDamage']);
+            expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critRate']);
         });
         it('folds the stats of no use to the arcana, and remembers when they are opened', async () => {
             const keys = () => qa('.group [data-stat]').map(e => e.dataset.stat);
@@ -578,7 +578,7 @@ describe('EquipmentTab', () => {
             expect(q('[data-other-stats]')).toBeNull();
             expect(keys()).toContain('magicAttack');
             ownerProfile.value = profile({ multiClass: arcana(9) }); await nextTick();
-            expect(keys()).toEqual(['attackMax', 'attackMin', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            expect(keys()).toEqual(['attackMax', 'attackMin', 'critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
                 'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
             const fold = q('[data-other-stats]');
             expect([fold.textContent!.trim(), fold.getAttribute('aria-expanded')]).toEqual(['其他素質（5 項）', 'false']);
@@ -622,7 +622,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(groupRows()).toHaveLength(16);
             expect(itemRows()).toHaveLength(0);
-            expect(qa('[data-table] thead th')).toHaveLength(24);
+            expect(qa('[data-table] thead th')).toHaveLength(25);
             await expandAll();
             expect(itemRows().length).toBeGreaterThan(20);
             expect(names().join()).toContain('長劍');
@@ -635,20 +635,20 @@ describe('EquipmentTab', () => {
             const wide = () => new Set(qa('[data-table] tr').map(r => r.children.length));
             ownerProfile.value = profile({ multiClass: arcana(7) });
             await mountTab();
-            expect(heads()).toHaveLength(19);
-            expect(heads().slice(1, 5)).toEqual(['最大傷害', '最小傷害', '暴擊傷害', '額外傷害']);
-            expect(wide()).toEqual(new Set([19]));
+            expect(heads()).toHaveLength(20);
+            expect(heads().slice(1, 6)).toEqual(['最大傷害', '最小傷害', '暴擊率', '暴擊傷害', '額外傷害']);
+            expect(wide()).toEqual(new Set([20]));
             const button = q('[data-other-columns]');
             expect(button.textContent!.trim()).toBe('顯示全部欄位（還有 5 欄）');
             button.click(); await nextTick();
             expect(button.textContent!.trim()).toBe('只顯示主要欄位');
             expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
-            expect(wide()).toEqual(new Set([24]));
+            expect(wide()).toEqual(new Set([25]));
             button.click(); await nextTick();
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
-            expect(heads()).toHaveLength(24);
+            expect(heads()).toHaveLength(25);
         });
         it('expands one group with its own button', async () => {
             await mountTab();

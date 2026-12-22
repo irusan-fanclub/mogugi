@@ -5,6 +5,7 @@ import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM, readLines, sumEffects } from './sources.js';
 import { raceOf } from './info.js';
+import { bowKind, weaponKind } from './weapon-kind.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const same = (stats, value) => stats.map((stat) => ({ stat, value }));
@@ -122,7 +123,8 @@ export function setList(items, data) {
   return rows.map(({ condition, ...r }) => r);
 }
 
-const STONE_STAT = ['str', 'int', 'dex', 'will', null]; // black gives life, mana and stamina; the split is unknown
+// Black gives its number to each of the three: it closes the gap of life, mana and stamina of one character.
+const STONE_STAT = [['str'], ['int'], ['dex'], ['will'], ['life', 'mana', 'stamina']];
 
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
 export function echoList(gear, data) {
@@ -130,9 +132,8 @@ export function echoList(gear, data) {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
     const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
-    const stat = STONE_STAT[colour];
     return {
-      pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: stat ? [{ stat, value: innate }] : [],
+      pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: same(STONE_STAT[colour] ?? [], innate),
       awakening: list(item.awakening).map((line) => effectLine(line, data)),
     };
   });
@@ -155,6 +156,15 @@ export function oghamList(gear, data) {
       effects: abilities.flatMap((a) => (paramToStat(a.ability_code) ? [{ stat: paramToStat(a.ability_code), value: a.value }] : [])),
     };
   });
+}
+
+/** The first three runes form a combination; its strength is the sum of their levels. Six characters: none fits with runes 1, 3 and 5. */
+export function oghamCombo(gear, data) {
+  const runes = [1, 2, 3].map((slot) => list(gear.ogham).find((o) => o.slot === slot));
+  if (runes.some((r) => !r)) return null;
+  const points = runes.reduce((n, r) => n + r.level, 0);
+  return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
+    && [c.frame1_id, c.frame3_id, c.frame5_id].every((id, i) => id === runes[i].kind) && c.rarity_point === points) ?? null;
 }
 
 /** Relics with an arcana skill bonus; value is the percentage shown in game. enabled: enchants on it only work with such an option. */
@@ -234,6 +244,10 @@ const GUARD = { defense: raised('防禦'), protection: raised('保護'), magicDe
 const PASSIVE = [
   { id: 20001, gives: BASIC }, { id: 59023, gives: BASIC }, { id: 23002, gives: { life: /生命值\s*\+\s*([\d.]+)/ } },
   { id: 27209, gives: MANA }, { id: 27211, gives: MANA }, { id: 58003, gives: GUARD },
+  // Two characters: the attack is in the server sum. The attack of the dual gun mastery is already in panel.parts.weaponAttack.
+  { id: 23060, gives: { attackMin: /遠距離攻擊最小傷害值?增加\s*([\d.]+)/, attackMax: /遠距離攻擊最大傷害值?增加\s*([\d.]+)/ }, weapon: 'bow' },
+  { id: 23061, gives: { attackMin: /遠距離攻擊最小傷害值?增加\s*([\d.]+)/, attackMax: /遠距離攻擊最大傷害值?增加\s*([\d.]+)/, critRate: /暴擊率?\s*\+\s*([\d.]+)/ }, weapon: 'crossbow' },
+  { id: 54302, gives: { critRate: /暴擊率\s*\+\s*([\d.]+)/ }, weapon: 'dualGun' },
   { id: 23019, gives: GUARD, armour: 'light' }, { id: 23018, gives: GUARD, armour: 'heavy' },
 ];
 
@@ -246,12 +260,14 @@ function dexterityLost(text, gear, data) {
   return [{ stat: 'dex', value: -round((parts[0] + talents + (parts[4] ?? 0)) * share / 100) }];
 }
 
-export function passiveList(gear, data) {
+/** weaponId: the weapon in the main hand. */
+export function passiveList(gear, data, weaponId) {
   const body = (Array.isArray(gear.items) ? gear.items : []).find((i) => i?.pocket === 5);
   const worn = armourKind(body?.item?.id);
-  return PASSIVE.flatMap(({ id, gives, armour }) => {
+  const held = bowKind(weaponId) ?? weaponKind(weaponId);
+  return PASSIVE.flatMap(({ id, gives, armour, weapon }) => {
     const level = gear.skillRanks?.[id];
-    if (!level || (armour && armour !== worn)) return [];
+    if (!level || (armour && armour !== worn) || (weapon && weapon !== held)) return [];
     const text = data.rank(id, level, raceOf(gear))?.effect_description ?? '';
     const effects = Object.entries(gives).map(([stat, pattern]) => ({ stat, value: Number(pattern.exec(text)?.[1]) })).filter((e) => e.value);
     if (armour) effects.push(...dexterityLost(text, gear, data));
@@ -277,10 +293,10 @@ export function rarityEffects(worn, base) {
 const FIVE = ['str', 'int', 'dex', 'will', 'luck'];
 const MEDAL_STATS = {
   1: ['str'], 2: ['int'], 3: ['dex'], 4: ['will'], 5: ['luck'], 6: FIVE, 7: ['life'], 8: ['mana'], 9: ['stamina'], 10: ['life', 'mana', 'stamina'],
-  11: ['extraDamage'], 15: ['attackMax'], 16: ['magicAttack'], 17: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  11: ['extraDamage'], 15: ['attackMax'], 16: ['magicAttack'], 17: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'], 18: ['critRate'],
   19: ['defense'], 20: ['protection'], 21: ['magicDefense'], 22: ['magicProtection'],
 };
-const MEDAL_OTHERS = [12, 13, 14, 18]; // music effect and duration, speed, critical chance
+const MEDAL_OTHERS = [12, 13, 14]; // music effect and duration, speed
 const EVENT_MEDAL = 1175;
 export const BATTLE_SERVICE = 747; // bonusdmg="1" in CharacterCondition.xml
 

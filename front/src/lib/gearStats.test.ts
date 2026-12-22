@@ -2,13 +2,13 @@ import { describe, it, expect } from 'vitest';
 import { GEAR_COLUMNS, fmtStat, statLines } from './gearStats';
 
 describe('GEAR_COLUMNS', () => {
-    it('lists the 23 columns in the web page order', () => {
+    it('lists the 24 columns in the web page order', () => {
         expect(GEAR_COLUMNS.map(c => c.key)).toEqual([
             'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth',
-            'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            'critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
             'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection',
         ]);
-        expect(GEAR_COLUMNS.filter(c => c.percent).map(c => c.key)).toEqual(['critDamage', 'extraDamage', 'balance']);
+        expect(GEAR_COLUMNS.filter(c => c.percent).map(c => c.key)).toEqual(['critRate', 'critDamage', 'extraDamage', 'balance']);
     });
 });
 

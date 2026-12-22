@@ -5,7 +5,7 @@ const PARAM = {
   str: 'str', int: 'int', dex: 'dex', will: 'will', luck: 'luck',
   attmax: 'attackMax', attmin: 'attackMin', magicattack: 'magicAttack', rate: 'balance', // wAttMax is the wound rate
   def: 'defense', prot: 'protection', protect: 'protection', magicdefence: 'magicDefense', magicprotect: 'magicProtection',
-  critical_damage_bonus: 'critDamage', criticaldamage: 'critDamage', bonusdamage: 'extraDamage',
+  crit: 'critRate', critical: 'critRate', critical_damage_bonus: 'critDamage', criticaldamage: 'critDamage', bonusdamage: 'extraDamage',
   alchemy_fire: 'alchemyFire', alchemy_water: 'alchemyWater', alchemy_wind: 'alchemyWind', alchemy_earth: 'alchemyEarth',
   grandmasterbonus_attack_max: 'attackMax', grandmasterbonus_attack_min: 'attackMin',
 };
@@ -16,7 +16,7 @@ export const LABEL = {
   魔力: 'mana', 魔法: 'mana', 魔法值: 'mana', 最大魔法: 'mana', 最大魔法值: 'mana',
   耐力: 'stamina', 最大耐力: 'stamina', 最大耐力值: 'stamina',
   最大傷害: 'attackMax', 最大攻擊力: 'attackMax', 魔法攻擊力: 'magicAttack',
-  暴擊傷害: 'critDamage', 暴擊傷害值: 'critDamage', 額外傷害: 'extraDamage', 額外傷害值: 'extraDamage',
+  暴擊率: 'critRate', 暴擊傷害: 'critDamage', 暴擊傷害值: 'critDamage', 額外傷害: 'extraDamage', 額外傷害值: 'extraDamage',
   防禦: 'defense', 保護: 'protection', 魔法防禦: 'magicDefense', 魔法保護: 'magicProtection',
 };
 

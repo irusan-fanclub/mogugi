@@ -12,10 +12,10 @@ const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
 
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
 // Skills whose rates the module's rates.js reads from the rank text and variables.
-export const RATE_SKILLS = [53001, 54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
-    59121, 59122, 59123, 59161, 59162, 59163, 59164, 59165];
+export const RATE_SKILLS = [21002, 22011, 53001, 54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
+    59060, 59061, 59062, 59063, 59064, 59121, 59122, 59123, 59161, 59162, 59163, 59164, 59165];
 // Passive skills whose stat the module's bonuses.js reads from the rank text.
-export const PASSIVE_SKILLS = [20001, 23002, 23018, 23019, 27209, 27211, 58003, 59023];
+export const PASSIVE_SKILLS = [20001, 23002, 23018, 23019, 23060, 23061, 27209, 27211, 54302, 58003, 59023];
 const VAR_COLUMNS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
 const among = ids => `skill_id IN (${ids.join(', ')})`;
 const IS_RATE_SKILL = among(RATE_SKILLS);

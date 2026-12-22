@@ -4,7 +4,7 @@ import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
 import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
-import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
+import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
@@ -174,7 +174,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
-    { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: '技能', ...plain(p) })) },
+    { id: 'passive', name: '技能被動', rows: passiveList(gear, data, at(main)?.item.id).map((p) => ({ label: '技能', ...plain(p) })) },
     ...(conditions.length ? [{ id: 'condition', name: '活動增益', note: '輸出代碼當下的狀態，到期就沒有', rows: conditions.map((r) => ({ label: r.label, ...plain(r), ...(r.finalDamage ? { finalDamage: r.finalDamage } : {}) })) }] : []),
     // The game text gives every attribute +1 per stage.
     ...(BLESSING_STAGES.includes(stage) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: stageFrom, rows: [
@@ -214,11 +214,13 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const given = converted(before);
   const attack = attributeAttack(kind, valueOf(['str', 'int', 'dex', 'will', 'luck']), race);
   const balance = balanceBonus(before.dex.value);
-  const alchemy = alchemyShared(valueOf(['life', 'mana', 'stamina']), gear.panel?.limits, ewecaPart(gear));
+  const crit = critFrom(before);
+  const alchemy = alchemyShared(valueOf(['life', 'mana', 'stamina']), gear.panel?.limits, ewecaPart(gear), condition);
   groups.push(summed({ id: 'converted', name: '素質換算', note: '依目前算出的五維與生命、魔法、耐力，來源補齊後會變', rows: CONVERSIONS.filter(({ stat }) => given[stat])
     .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } }))
     .concat(
       attack ? [{ label: attackFrom(kind, race), name: '最大、最小傷害', stats: round(attack) }] : [],
+      crit ? [{ label: '（幸運－10）÷5＋（意志－10）÷10', name: '暴擊率', stats: round({ critRate: crit }) }] : [],
       balance ? [{ label: '敏捷（算式推定）', name: '平衡性', stats: { balance } }] : [],
       alchemy ? [{ label: '生命＋魔法＋耐力（上限推定）', name: '鍊金術傷害', stats: Object.fromEntries(ALCHEMY.map((stat) => [stat, alchemy])) }] : [],
       given.armorPierce !== undefined ? [pierceRow(gear)] : [],
@@ -232,14 +234,16 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   for (const k of lacks) totals[k].partial = '缺遊戲資料';
   missing(['attackMax', 'attackMin'], attack);
   missing(['balance'], balance);
+  missing(['critRate'], crit);
   missing(ALCHEMY, alchemy);
   const rest = unclassified(gear, inServer, { condition });
   // Attributes we miss also cost what is made from them: the same formulas with the totals of the server give the gap.
   const wrap = (values) => Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }]));
   const server = serverTotals(gear);
   const made = (t) => {
-    const shared = alchemyShared(t, gear.panel?.limits, ewecaPart(gear));
-    return { ...converted(wrap(t)), ...attributeAttack(kind, t, race), ...(shared === null ? {} : Object.fromEntries(ALCHEMY.map((k) => [k, shared]))) };
+    const shared = alchemyShared(t, gear.panel?.limits, ewecaPart(gear), condition);
+    const critRate = critFrom(wrap(t));
+    return { ...converted(wrap(t)), ...(critRate === null ? {} : { critRate }), ...attributeAttack(kind, t, race), ...(shared === null ? {} : Object.fromEntries(ALCHEMY.map((k) => [k, shared]))) };
   };
   const ours = made(valueOf(Object.keys(server)));
   for (const [k, v] of Object.entries(made(server))) {

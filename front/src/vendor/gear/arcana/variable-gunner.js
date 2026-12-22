@@ -21,5 +21,5 @@ export default {
     circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command
   },
   highlights: ['balance', 'armorPierce', 'finalDamage', 'weapon', 'circles'],
-  tools: ['procat'],
+  command: 'gunslinger',
 };

@@ -1,10 +1,10 @@
-// gearStats.ts — the 23 stat columns of the gear tab and how their values are shown (pure).
+// gearStats.ts — the 24 stat columns of the gear tab and how their values are shown (pure).
 import { displayed } from '@/vendor/gear/info.js';
 
 export type GearStatKey =
     | 'attackMax' | 'attackMin' | 'magicAttack'
     | 'alchemyFire' | 'alchemyWater' | 'alchemyWind' | 'alchemyEarth'
-    | 'critDamage' | 'extraDamage' | 'balance' | 'armorPierce'
+    | 'critRate' | 'critDamage' | 'extraDamage' | 'balance' | 'armorPierce'
     | 'str' | 'int' | 'dex' | 'will' | 'luck'
     | 'life' | 'mana' | 'stamina'
     | 'defense' | 'protection' | 'magicDefense' | 'magicProtection';
@@ -18,6 +18,7 @@ export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean 
     { key: 'alchemyWater', label: '鍊金術傷害（水）' },
     { key: 'alchemyWind', label: '鍊金術傷害（風）' },
     { key: 'alchemyEarth', label: '鍊金術傷害（土）' },
+    { key: 'critRate', label: '暴擊率', percent: true },
     { key: 'critDamage', label: '暴擊傷害', percent: true },
     { key: 'extraDamage', label: '額外傷害', percent: true },
     { key: 'balance', label: '平衡性', percent: true },

@@ -7,6 +7,7 @@ export const STATS = [
   { key: 'alchemyWater', label: '鍊金術傷害（水）', unit: '' },
   { key: 'alchemyWind', label: '鍊金術傷害（風）', unit: '' },
   { key: 'alchemyEarth', label: '鍊金術傷害（土）', unit: '' },
+  { key: 'critRate', label: '暴擊率', unit: '%' },
   { key: 'critDamage', label: '暴擊傷害', unit: '%' },
   { key: 'extraDamage', label: '額外傷害', unit: '%' },
   { key: 'balance', label: '平衡性', unit: '%' },
@@ -32,9 +33,9 @@ const ATTACK = ['attackMax', 'attackMin'];
 const BASE_FIRST = [...ATTACK, 'balance', ...ATTRIBUTES];
 const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
 
-const NO_BASE = ['magicAttack', 'magicDefense', 'magicProtection'];
+const NO_BASE = ['critRate', 'magicAttack', 'magicDefense', 'magicProtection'];
 // Compared with the whole panel.parts array.
-const SERVER_PARTS = [...BASE_FIRST, 'defense', 'protection', 'magicDefense', 'magicProtection'];
+const SERVER_PARTS = [...BASE_FIRST, 'critRate', 'defense', 'protection', 'magicDefense', 'magicProtection'];
 
 const ATTRIBUTE_CAP = 1500;
 const EWECA_CAP = 300;
@@ -47,8 +48,15 @@ export const CONVERSIONS = [
   { stat: 'armorPierce', from: 'dex', per: 15 },
 ];
 
-/** The window drops the fraction of everything but the percentages of damage. */
+/** Critical rate from luck and will, fractions kept: with the other sources it is the window of three characters. null = unknown. */
+export function critFrom(totals) {
+  const { luck, will } = totals;
+  return luck.value === null || will.value === null ? null : Math.max(0, luck.value - 10) / 5 + Math.max(0, will.value - 10) / 10;
+}
+
+/** The window drops the fraction of everything but the percentages of damage; the critical rate has one decimal. */
 export function displayed(key, value) {
+  if (key === 'critRate') return Math.ceil(value * 10 - 0.5 - 1e-6) / 10; // 459.35 is shown as 459.3, 479.775 as 479.8
   const { unit } = STATS.find((s) => s.key === key);
   return unit === '%' && key !== 'balance' ? value : Math.trunc(value + Math.sign(value) * 1e-6);
 }
@@ -123,7 +131,8 @@ export function statTotals(gear, sources = {}, { condition = {} } = {}) {
 
 function serverSum(panel, key) {
   const { parts } = panel;
-  if (ATTACK.includes(key) && panel.dualWield) return null;
+  // With two weapons the server leaves the weapon part of these at 0; stat 115 of the critical rate has no sample.
+  if ((ATTACK.includes(key) || key === 'critRate') && panel.dualWield) return null;
   // The fourth attack part is the melee value again; masteryAttack counts it for the weapons that use it.
   if (ATTACK.includes(key)) return Array.isArray(parts?.[key]) && parts[key].slice(0, 3).every(Number.isFinite) ? sum(parts[key].slice(0, 3)) : null;
   if (SERVER_PARTS.includes(key)) {

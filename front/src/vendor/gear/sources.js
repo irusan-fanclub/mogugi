@@ -23,7 +23,7 @@ export function wornItems(gear, set) {
 // Enchant param codes, iruneko itemrecord/paramcode.csv. Per-weapon damage (dual gun, marionette…) has no column.
 export const PARAM = {
   1: ['life'], 3: ['mana'], 5: ['stamina'], 10: ['str'], 11: ['dex'], 12: ['int'], 13: ['will'], 14: ['luck'],
-  15: ['attackMin'], 16: ['attackMax'], 20: ['protection'], 21: ['defense'], 22: ['balance'],
+  15: ['attackMin'], 16: ['attackMax'], 19: ['critRate'], 20: ['protection'], 21: ['defense'], 22: ['balance'],
   52: ['magicDefense'], 53: ['magicAttack'], 54: ['magicProtection'],
   94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY, 265: ['critDamage'],
 };
@@ -70,7 +70,10 @@ export function readLines(lines, { name = '', option, gear = {}, unmet = new Set
 export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = new Set() } = {}) {
   const base = [];
   const add = (stat, value) => { if (Number.isFinite(value) && value) base.push({ stat, value }); };
-  if (WEAPON_POCKETS.includes(pocket)) for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
+  if (WEAPON_POCKETS.includes(pocket)) {
+    for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
+    add('critRate', item.critical);
+  }
   add('defense', item.defense);
   add('protection', item.protection);
   const meta = parseMeta(item.metadata, ITEM_KEYS);

@@ -140,7 +140,7 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
 }
 .toggle:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 /* A fixed width, so that opening rows does not widen the sticky first column. */
-.source { width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.source { width: 200px; white-space: normal; overflow-wrap: anywhere; }
 .child { box-sizing: border-box; padding-left: var(--space-5); }
 .slot { margin-right: var(--space-3); color: var(--c-text-dim); }
 .note { margin-top: var(--space-2); font-size: var(--fs-sm); color: var(--c-text-dim); }

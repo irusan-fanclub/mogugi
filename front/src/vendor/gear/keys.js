@@ -11,10 +11,11 @@ export const SET_ROLLS = {
 };
 
 /** metadata of items. MIESBG is only shown; the rest is used in calculations.
+ * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
  * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust. */
 export const ITEM_KEYS = new RegExp(`^(?:${[
-  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI',
+  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
   'EHLV', 'EHTY', 'MIESBG',
 ].join('|')})$`);

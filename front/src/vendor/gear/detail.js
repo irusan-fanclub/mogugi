@@ -5,7 +5,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
@@ -120,19 +120,9 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
 function echoDetail(stone) {
   return {
     label: '回音石', name: `回音石（${STONE[stone.colour] ?? '—'}）`, sub: stone.level ? `${stone.level} 級` : '',
-    sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '生命、魔法、耐力怎麼分配還不清楚，沒有計入。' }]),
+    sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '代碼讀不到固有能力，沒有計入。' }]),
       section('覺醒能力', stone.awakening.map(lineRow))],
   };
-}
-
-/** Rune frames 1, 3 and 5 form a combination; its strength is the sum of their levels. */
-export function oghamCombo(gear, data) {
-  const at = (slot) => (gear.ogham ?? []).find((o) => o.slot === slot);
-  const frames = [1, 3, 5].map(at);
-  if (frames.some((f) => !f)) return null;
-  const points = frames.reduce((n, f) => n + f.level, 0);
-  return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
-    && c.frame1_id === frames[0].kind && c.frame3_id === frames[1].kind && c.frame5_id === frames[2].kind && c.rarity_point === points) ?? null;
 }
 
 function groupDetail(group) {
