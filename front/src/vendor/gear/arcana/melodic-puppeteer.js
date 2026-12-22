@@ -1,5 +1,6 @@
 export default {
   id: 9,
+  others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   rates: [
     { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },
     { key: 'act2a', name: '第二幕（第 1 段）', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2', weapon: 'act2', sets: { 128: 15 }, fromClient: true },
@@ -17,5 +18,5 @@ export default {
     { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', note: '另加第七幕傷害', pending: '倍率尚未核對' },
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105' },
-  derived: ['puppetAttack'],
+  derived: ['puppetAttack', 'puppetCrit'],
 };

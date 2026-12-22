@@ -125,6 +125,8 @@ export function buildGearData(tables) {
     grandmasterBonus: (talent) => rows('talent_grandmaster_bonus').filter((r) => r.talent_id === talent).flatMap((r) => parseParams(r.bonus)),
     arcanaLevel: levelFinder('arcana_class_level', 'level'),
     awakeningLevel: levelFinder('arcana_awakening_level', 'awakening_level'),
+    /** The highest awakening level there is, or null. */
+    awakeningMax: rows('arcana_awakening_level').reduce((n, r) => Math.max(n, r.awakening_level), 0) || null,
     awakeningBonus: (classId, level) => awakeBonus.get(key(classId, level)) ?? null,
     arcanaBonus: (classId, level, race) => byRace(classBonus, race, classId, level),
     arcanaSync: (classId, level) => syncRows.get(key(classId, level)) ?? null,

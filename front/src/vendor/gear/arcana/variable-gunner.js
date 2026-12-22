@@ -2,6 +2,7 @@ const CROSS_NOTE = '另加十字槍擊傷害';
 
 export default {
   id: 7,
+  others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'dualGun', column: 'var1' },
   rates: [
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
