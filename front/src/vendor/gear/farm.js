@@ -46,6 +46,25 @@ function keepHighest(rows) {
   });
 }
 
+/**
+ * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models (confirmed in the game).
+ * That only the highest of a stat counts among them is inferred: with sums one character has 10 life too much.
+ */
+function petRows(placed, houses) {
+  return placed.flatMap(({ facility, text }) => {
+    const house = houses?.[facility];
+    const meta = parseMeta(text);
+    return (house?.slots ?? []).map((slot, i) => {
+      const resting = Boolean(meta[`PHSLOT${i + 1}`]);
+      const given = resting ? slot.effects : [];
+      return {
+        key: `pet:${facility}:${i + 1}`, itemId: house.itemId, name: `${house.name ?? `#${facility}`} 第 ${i + 1} 格：${slot.text}`,
+        best: sumEffects(given.filter((e) => e.stat)), unmapped: given.filter((e) => e.raw).map((e) => e.raw), kind: 'pet', pet: { resting },
+      };
+    });
+  });
+}
+
 /** Set effects of the models placed; the game text says they compete with ordinary models. */
 function setRows(placed, sets) {
   return sets.flatMap(({ id, name, facilities, steps }) => {
@@ -83,9 +102,10 @@ export function farmList(gear, data, manual = []) {
     for (const [stat, value] of Object.entries(stats)) row.best[stat] = Math.max(row.best[stat] ?? -Infinity, value);
     row.unmapped = [...new Set([...row.unmapped, ...unmapped])];
   }
-  const placed = new Set((Array.isArray(gear.farm) ? gear.farm : []).map((p) => p?.facility));
+  const all = (Array.isArray(gear.farm) ? gear.farm : []).filter(Boolean);
+  const placed = new Set(all.map((p) => p.facility));
   return [
-    ...keepHighest([...rows.values(), ...setRows(placed, data.farm.sets ?? [])]),
+    ...keepHighest([...rows.values(), ...setRows(placed, data.farm.sets ?? []), ...petRows(all, data.farm.pets)]),
     ...manual.map((m, i) => ({ key: `manual:${i}`, itemId: null, name: m.name, effects: m.effects, unmapped: [] })),
   ];
 }

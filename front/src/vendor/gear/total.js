@@ -78,6 +78,12 @@ const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
   return hit ? { label: `${label} ${i + 1}`, ...toRow(hit) } : empty(`${label} ${i + 1}`, { pocket: p });
 });
 
+function farmLabel({ covered, pet }) {
+  if (pet && !pet.resting) return '寵物小屋（沒有寵物）';
+  if (covered) return pet ? '寵物小屋（有更高的，未生效）' : '農場（有更高的，未生效）';
+  return pet ? '寵物小屋（小屋之間取最高，推定）' : '農場';
+}
+
 /**
  * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
  * inBase rows are listed but not added: the server already counts them in the character base.
@@ -130,7 +136,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
     }) },
     { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data), itemRow('星塵', at(54), gear, data)] },
-    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: r.covered ? '農場（有更高的，未生效）' : '農場', covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
+    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },

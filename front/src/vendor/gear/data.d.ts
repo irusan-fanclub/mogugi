@@ -17,6 +17,8 @@ export interface GearData {
         items: Record<number, TextEffect[] | undefined>;
         /** Which models compete, by kit item. */
         kinds: Record<number, 'ordinary' | 'special' | 'actor' | 'doll' | 'goddess' | undefined>;
+        /** Pet houses by facility, one entry per slot. */
+        pets: Record<number, { itemId: number | null; name: string | null; slots: { text: string; effects: TextEffect[] }[] } | undefined>;
         sets: { id: number; name: string; facilities: number[]; steps: { count: number; effects: TextEffect[] }[] }[];
     };
     talentTitle: Record<number, { talent: number; level: number } | undefined>;

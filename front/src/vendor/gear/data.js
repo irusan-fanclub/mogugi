@@ -34,16 +34,25 @@ function farmSet({ set_bonus_id: id, local_name: name, set_effect: xml }) {
   };
 }
 
+/** Slot n of a pet house gives the n-th effect of its text; all 43 slots of the client file agree. */
+function petSlots(text) {
+  const effects = String(text ?? '').split('休息中效果')[1];
+  return (effects ?? '').replace(/\\n|\n/g, ' ').replace(/^\s*-\s*/, '').split(',').map((s) => s.trim()).filter(Boolean)
+    .map((line) => ({ text: line, effects: parseFarmText(`[*${line}]`) }));
+}
+
 /** tables: { [name]: rows }. A missing table makes its lookups return null (or nothing), never throw. */
 export function buildGearData(tables) {
   const rows = (name) => tables[name] ?? [];
 
   const names = lookup(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
-  const farm = { facilities: {}, items: {}, kinds: {}, sets: rows('farm_set_bonus').map(farmSet) };
+  const farm = { facilities: {}, items: {}, kinds: {}, pets: {}, sets: rows('farm_set_bonus').map(farmSet) };
   const giving = new Set();
   for (const f of rows('farm_facility')) {
     if (f.kit_item_id) farm.facilities[f.facility_id] = f.kit_item_id;
     if (f.additional_bonus_id) giving.add(f.kit_item_id);
+    const slots = petSlots(f.description);
+    if (slots.length) farm.pets[f.facility_id] = { itemId: f.kit_item_id ?? null, name: f.local_name ?? null, slots };
     if (f.kit_item_id && f.is_enhanceable !== undefined) farm.kinds[f.kit_item_id] = modelKind(f);
     if (f.facility_id === GODDESS && f.kit_item_id) farm.kinds[f.kit_item_id] = 'goddess';
   }

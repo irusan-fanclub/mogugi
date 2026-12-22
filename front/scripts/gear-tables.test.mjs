@@ -75,6 +75,30 @@ describe('writeGearTables', () => {
         expect(columnsOf(dst, 'gd_farm_set_bonus')).toEqual(['set_bonus_id', 'local_name', 'set_effect']);
     });
 
+    it('copies the farm rows with their values and types', () => {
+        const src = upstream();
+        src.exec(`DROP TABLE farm_facility;
+            CREATE TABLE farm_facility (facility_id INTEGER, local_name TEXT, description TEXT,
+                kit_item_id INTEGER, additional_bonus_id INTEGER, is_enhanceable INTEGER);
+            DROP TABLE farm_set_bonus;
+            CREATE TABLE farm_set_bonus (set_bonus_id INTEGER, local_name TEXT, local_name_key TEXT,
+                set_effect TEXT, source_it TEXT);`);
+        const house = { facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果\n - 生命值 +10, 力量 +5',
+            kit_item_id: 54000, additional_bonus_id: null, is_enhanceable: 0 };
+        const goddess = { facility_id: 693, local_name: '示範女神像', description: '[力量 +3]',
+            kit_item_id: 54001, additional_bonus_id: 7, is_enhanceable: 0 };
+        insert(src, 'farm_facility', house);
+        insert(src, 'farm_facility', goddess);
+        const set = { set_bonus_id: 1, local_name: '示範組合', set_effect: '<SetBonus SetFacility="602,693"/>' };
+        insert(src, 'farm_set_bonus', { ...set, local_name_key: 'k', source_it: 's' });
+        const dst = write(src);
+        expect(dst.prepare('SELECT * FROM gd_farm_facility ORDER BY facility_id').all()).toEqual([house, goddess]);
+        expect(dst.prepare('SELECT * FROM gd_farm_set_bonus').all()).toEqual([set]);
+        const types = table => dst.prepare(`PRAGMA table_info(${table})`).all().map(c => c.type);
+        expect(types('gd_farm_facility')).toEqual(['INTEGER', 'INTEGER', 'INTEGER', 'INTEGER', 'TEXT', 'TEXT']);
+        expect(types('gd_farm_set_bonus')).toEqual(['INTEGER', 'TEXT', 'TEXT']);
+    });
+
     it('keeps skill ranks that have a bonus, override a base one or carry a skill rate', () => {
         const src = upstream();
         const zero = Object.fromEntries(BONUS.map(c => [c, 0]));
