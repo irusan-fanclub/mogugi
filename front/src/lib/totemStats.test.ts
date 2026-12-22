@@ -27,7 +27,12 @@ describe('totemStats', () => {
     it('adds the charm bonus option by its id, on top of the same stat', () => {
         expect(meta('MIETBI:2:18;MIETBV:2:11;')).toEqual({ alchemyEarth: 11 });
         expect(totemStats(totem({ defense: 6, metadata: 'MIETBI:2:10;MIETBV:2:4;' }))).toEqual({ defense: 10 });
+        expect(meta('MIETBI:2:39;MIETBV:2:5;')).toEqual({ balance: 5 });
+        expect(meta('MIETBI:2:59;MIETBV:2:3;')).toEqual({ extraDamage: 3 });
         expect(meta('MIETBI:2:27;MIETBV:2:18;')).toEqual({});
+    });
+    it('ignores the charm bonus ids that are unconfirmed', () => {
+        for (const id of [15, 16, 17, 33, 34, 46, 48, 57]) expect(meta(`MIETBI:2:${id};MIETBV:2:1;`)).toEqual({});
     });
     it('gives nothing for an activated totem without readable stats', () => {
         expect(meta('ITOTOPGEN:b:true;ITOTACT:b:true;')).toEqual({});

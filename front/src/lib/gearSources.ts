@@ -7,7 +7,7 @@ import { OGHAM_RUNE_NAMES } from './gearNames.gen';
 import { totemStats } from './totemStats';
 import type { GearStatKey } from './gearStats';
 
-/** `p:<pocket>`, `ogham:<1-5>`, `farm`, `totem`, `skill`, `talent`, `arcana`. */
+/** `p:<pocket>`, `ogham:<1-5>`, `farm`, `totem:<eid>`, `skill`, `talent`, `arcana`. */
 export type SourceId = string;
 type Stats = Partial<Record<GearStatKey, number>>;
 export type OwnerRune = NonNullable<ownerProfile['ogham']>[number];
@@ -43,6 +43,8 @@ function total(rows: SourceRow[]): Stats {
         for (const [k, v] of Object.entries(row.stats) as [GearStatKey, number][]) out[k] = (out[k] ?? 0) + v;
     }
     for (const k of Object.keys(out) as GearStatKey[]) if (!out[k]) delete out[k];
+    // Balance does not add up between hands, so two of them have no total.
+    if (rows.filter(r => r.stats.balance).length > 1) delete out.balance;
     return out;
 }
 
@@ -66,7 +68,7 @@ export function buildSources(i: {
         return { id: `ogham:${n}`, slot: `歐甘符文 ${n}`, name, stats: {} };
     });
     const totems = i.totems
-        .map((t): SourceRow => ({ id: 'totem', slot: '圖騰', name: t.name, stats: totemStats(t.item) }))
+        .map((t): SourceRow => ({ id: `totem:${t.eid}`, slot: '圖騰', name: t.name, stats: totemStats(t.item) }))
         .filter(row => Object.keys(row.stats).length);
 
     return [

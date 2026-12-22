@@ -1,7 +1,7 @@
 // gen-character-info.test.mjs — pure-function tests for the character-info generator.
 import { describe, it, expect } from 'vitest';
 import {
-    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, parseOghamRunes,
+    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, parseOghamRunes, resolveDirs,
 } from './gen-character-info.mjs';
 
 describe('parseTitles', () => {
@@ -58,5 +58,20 @@ describe('parseOghamRunes', () => {
 <OghamScriptInfoList Id="3" LocalName="_LT[xml.oghamscript.404]" />
 </OghamScriptInfoList>`;
         expect([...parseOghamRunes(xml, loc)]).toEqual([[12, '甲'], [1, '乙']]);
+    });
+});
+
+describe('resolveDirs', () => {
+    const exists = p => p !== 'gone';
+    it('uses the data folder for both when no arcana folder is given', () => {
+        expect(resolveDirs(['a'], exists)).toEqual({ dir: 'a', arcanaDir: 'a' });
+        expect(resolveDirs(['a', 'b'], exists)).toEqual({ dir: 'a', arcanaDir: 'b' });
+    });
+    it('says how to run it when the data folder argument is missing', () => {
+        expect(() => resolveDirs([], exists)).toThrow('<dataDir> [arcanaDir]');
+    });
+    it('names the folder that does not exist', () => {
+        expect(() => resolveDirs(['gone'], exists)).toThrow('folder not found: gone');
+        expect(() => resolveDirs(['a', 'gone'], exists)).toThrow('folder not found: gone');
     });
 });

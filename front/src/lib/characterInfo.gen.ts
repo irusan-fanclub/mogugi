@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 // Source: Title.xml, talenttitle.xml, MultiClassCommon.xml + their taiwan locale files.
 
 /** Title id -> name (Title.xml). */

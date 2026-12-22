@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 // Source: OghamScript.xml + oghamscript.taiwan.txt.
 
 /** Ogham rune kind -> name. */

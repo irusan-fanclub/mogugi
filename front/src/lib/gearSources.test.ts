@@ -54,6 +54,14 @@ describe('buildSources', () => {
         expect(g.rows[1].stats).toEqual({ defense: 4, protection: -2 });
         expect(g.total).toEqual({ defense: 7, magicDefense: 1.5, life: 20 });
     });
+    it('leaves balance out of a total when more than one row has it', () => {
+        const one = new Map([[10, entry('甲', { balance: 60 })], [14, entry('乙', { attackMax: 1 })]]);
+        expect(group('武器', { entries: one }).total).toEqual({ balance: 60, attackMax: 1 });
+        const both = new Map([[10, entry('甲', { balance: 60, attackMax: 2 })], [14, entry('乙', { balance: 60, attackMax: 1 })]]);
+        const g = group('武器', { entries: both });
+        expect(g.total).toEqual({ attackMax: 3 });
+        expect(g.rows.map(r => r.stats.balance)).toEqual([60, 60]);
+    });
     it('lists only the totems that add stats', () => {
         const totems = [
             { eid: '1', name: '甲圖騰', item: item({ metadata: 'ITOTACT:b:true;ISBSTR:2:5;' }) },
@@ -62,7 +70,7 @@ describe('buildSources', () => {
         ];
         const g = group('圖騰', { totems });
         expect(g.rows.map(r => [r.id, r.name, r.stats])).toEqual([
-            ['totem', '甲圖騰', { str: 5 }], ['totem', '丙圖騰', { attackMax: 10 }],
+            ['totem:1', '甲圖騰', { str: 5 }], ['totem:3', '丙圖騰', { attackMax: 10 }],
         ]);
         expect(g.total).toEqual({ str: 5, attackMax: 10 });
     });

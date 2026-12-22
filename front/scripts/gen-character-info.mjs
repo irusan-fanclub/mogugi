@@ -2,11 +2,11 @@
 // Generates src/lib/characterInfo.gen.ts (title and talent names, grandmaster
 // titles, arcana exp thresholds) and src/lib/gearNames.gen.ts (ogham rune names).
 //
-// Regenerate: node front/scripts/gen-character-info.mjs [dataDir] [arcanaDir]
+// Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 //
 // arcanaDir (default dataDir) supplies the awakening thresholds and the runes:
 // db/MultiClassCommon.xml, db/OghamScript.xml, local/xml/oghamscript.taiwan.txt.
-// dataDir defaults to a client extraction's `data/` folder; it must hold
+// dataDir is a client extraction's `data/` folder; it must hold
 // db/Title.xml, db/talenttitle.xml, db/MultiClassCommon.xml (UTF-16) and
 // local/xml/Title.taiwan.txt, local/xml/talenttitle.taiwan.txt (UTF-8 BOM).
 
@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_DATA = 'D:/Projects/MabinogiProjects/mabi_it_workspace/tw169_extracted/data';
+const COMMAND = 'node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]';
 const OUT_PATH = path.resolve(import.meta.dirname, '..', 'src', 'lib', 'characterInfo.gen.ts');
 const NAMES_PATH = path.resolve(import.meta.dirname, '..', 'src', 'lib', 'gearNames.gen.ts');
 
@@ -109,7 +109,7 @@ function render({ titles, grandmasters, levels, awakening }) {
     const gmNames = gm.map(([id, v]) => `    ${id}: ${JSON.stringify(v.name)},`).join('\n');
     const gmTitles = gm.map(([id, v]) => `    ${id}: ${v.title},`).join('\n');
     return `// GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: ${COMMAND}
 // Source: Title.xml, talenttitle.xml, MultiClassCommon.xml + their taiwan locale files.
 
 /** Title id -> name (Title.xml). */
@@ -139,7 +139,7 @@ function renderRunes(runes) {
     const body = [...runes].sort((a, b) => a[0] - b[0])
         .map(([id, name]) => `    ${id}: ${JSON.stringify(name)},`).join('\n');
     return `// GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: ${COMMAND}
 // Source: OghamScript.xml + oghamscript.taiwan.txt.
 
 /** Ogham rune kind -> name. */
@@ -149,13 +149,18 @@ ${body}
 `;
 }
 
+export function resolveDirs([dir, arcanaDir = dir], exists = fs.existsSync) {
+    if (!dir) throw new Error(`usage: ${COMMAND}`);
+    for (const d of [dir, arcanaDir]) if (!exists(d)) throw new Error(`folder not found: ${d}`);
+    return { dir, arcanaDir };
+}
+
 function main() {
-    const dir = process.argv[2] ?? DEFAULT_DATA;
+    const { dir, arcanaDir } = resolveDirs(process.argv.slice(2));
     const read = p => fs.readFileSync(path.join(dir, p));
     const titles = parseTitles(utf16(read('db/Title.xml')), parseLocale(read('local/xml/Title.taiwan.txt')));
     const grandmasters = parseGrandmasters(utf16(read('db/talenttitle.xml')), parseLocale(read('local/xml/talenttitle.taiwan.txt')));
     const levels = parseClassLevels(utf16(read('db/MultiClassCommon.xml')));
-    const arcanaDir = process.argv[3] ?? dir;
     const readArcana = p => fs.readFileSync(path.join(arcanaDir, p));
     const awakening = parseAwakeningLevels(utf16(readArcana('db/MultiClassCommon.xml')));
     const runes = parseOghamRunes(utf16(readArcana('db/OghamScript.xml')), parseLocale(readArcana('local/xml/oghamscript.taiwan.txt')));
@@ -167,4 +172,11 @@ function main() {
 }
 
 const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-if (isDirectRun) main();
+if (isDirectRun) {
+    try {
+        main();
+    } catch (e) {
+        console.error(`[gen-character-info] ${e.message}`);
+        process.exit(1);
+    }
+}

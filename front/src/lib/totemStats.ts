@@ -13,10 +13,11 @@ const META_STATS: Record<string, GearStatKey[]> = {
     EHTOPT5: ['will'], EHTOPT6: ['life'], EHTOPT7: ['stamina'], EHTOPT8: ['mana'],
 };
 
-// Charm bonus option: id MIETBI, value MIETBV. Ids without a column are left out.
+// Charm bonus option: id MIETBI, value MIETBV (iruneko amulet-enhance.md).
+// Left out: ids without a column, and those that file marks 疑 or has not confirmed.
 const CHARM_BONUS: Record<number, GearStatKey> = {
     10: 'defense', 11: 'attackMax', 12: 'attackMin', 13: 'magicAttack', 14: 'magicDefense',
-    15: 'alchemyWater', 16: 'alchemyFire', 17: 'alchemyWind', 18: 'alchemyEarth',
+    18: 'alchemyEarth', 39: 'balance', 59: 'extraDamage',
 };
 
 export function totemStats(item: IndexItem): Partial<Record<GearStatKey, number>> {
