@@ -1,7 +1,7 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
-import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
 import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
@@ -234,6 +234,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const lacks = [...[main, ...offHeld].map(at).flatMap((e) => (e && ergEffects(e.item, data)?.lacks) ?? []),
     ...(sync.missing && current?.arcanaLevel ? (arcanaOf(classId).sync.kind === 'alchemy' ? ALCHEMY : ['attackMax']) : [])];
   for (const k of lacks) totals[k].partial = '缺遊戲資料';
+  if (lacksArcanaDamage(gear)) totals.arcanaDamage.partial = '代碼缺圖騰的數值，請用新版 mogugi 重新複製';
   missing(['attackMax', 'attackMin'], attack);
   missing(['balance'], balance);
   missing(['critRate'], crit);

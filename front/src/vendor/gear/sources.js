@@ -25,7 +25,7 @@ export const PARAM = {
   1: ['life'], 3: ['mana'], 5: ['stamina'], 10: ['str'], 11: ['dex'], 12: ['int'], 13: ['will'], 14: ['luck'],
   15: ['attackMin'], 16: ['attackMax'], 19: ['critRate'], 20: ['protection'], 21: ['defense'], 22: ['balance'],
   52: ['magicDefense'], 53: ['magicAttack'], 54: ['magicProtection'],
-  94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY, 265: ['critDamage'],
+  94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY, 265: ['critDamage'], 288: ['arcanaDamage'],
 };
 const NO_VALUE_CODE = 153; // a flag line, not a stat
 
@@ -90,7 +90,7 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
 export const TOTEM_META = {
   MDEF: ['magicDefense'], ISBLIFE: ['life'], ISBMANA: ['mana'], ISBSTAM: ['stamina'],
   ISBSTR: ['str'], ISBDEX: ['dex'], ISBINT: ['int'], ISBWILL: ['will'], ISBLUCK: ['luck'],
-  ISBMAGICDMG: ['magicAttack'], IMITAAD: ALCHEMY, IMITBD: ['extraDamage'], IMITCD: ['critDamage'],
+  ISBMAGICDMG: ['magicAttack'], IMITAAD: ALCHEMY, IMITBD: ['extraDamage'], IMITCD: ['critDamage'], IMITAKD: ['arcanaDamage'],
   EHTOPT1: ['int'], EHTOPT2: ['str'], EHTOPT3: ['luck'], EHTOPT4: ['dex'],
   EHTOPT5: ['will'], EHTOPT6: ['life'], EHTOPT7: ['stamina'], EHTOPT8: ['mana'],
 };
@@ -100,6 +100,14 @@ const CHARM_BONUS = {
   10: 'defense', 11: 'attackMax', 12: 'attackMin', 13: 'magicAttack', 14: 'magicDefense',
   15: 'alchemyWater', 16: 'alchemyFire', 17: 'alchemyWind', 18: 'alchemyEarth', 59: 'extraDamage',
 };
+
+const TOTEM_NATIVE = { attackMin: 'attackMin', attackMax: 'attackMax', defense: 'defense', critical: 'critRate' };
+const NO_COLUMN = ['IMITHE', 'IMITMBD', 'IMITMBF'];
+
+// The three coins of Bri Leith that raise the damage of arcana skills. Codes made before IMITAKD was listed lack it.
+const COINS = [5160409, 5160410, 5160411];
+export const lacksArcanaDamage = (gear) => list(gear.totems)
+  .some((e) => COINS.includes(e?.item?.id) && parseMeta(e.item.metadata, TOTEM_KEYS).IMITAKD === undefined);
 
 /** Sum of one extra option (MIETBI, 10 + its place in random_enhance_bonus_option) over the charms. */
 export function charmOption(gear, id) {
@@ -115,8 +123,11 @@ export function totemList(gear, names) {
     if (!item) continue;
     const effects = [];
     const unmapped = [];
-    for (const stat of ['attackMax', 'defense']) if (item[stat]) effects.push({ stat, value: item[stat] });
     const meta = parseMeta(item.metadata, TOTEM_KEYS);
+    for (const [field, stat] of Object.entries(TOTEM_NATIVE)) if (item[field]) effects.push({ stat, value: item[field] });
+    // A badge may write one number in both places, as it does with the maximum damage.
+    if (!item.defense && Number(meta.ISBDEFENSE)) effects.push({ stat: 'defense', value: Number(meta.ISBDEFENSE) });
+    for (const key of NO_COLUMN) if (Number(meta[key])) unmapped.push(`${key} ${meta[key]}`);
     for (const [key, stats] of Object.entries(TOTEM_META)) {
       if (Number(meta[key])) effects.push(...effectsOf(stats, Number(meta[key])));
     }

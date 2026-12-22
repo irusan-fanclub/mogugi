@@ -113,7 +113,10 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
 }
 
 // The module speaks of a pasted code; here the values come from the packets.
-export const REWORDED: Record<string, string> = { '代碼沒有這一項，當作 0': '沒讀到，當作 0' };
+export const REWORDED: Record<string, string> = {
+    '代碼沒有這一項，當作 0': '沒讀到，當作 0',
+    '代碼缺圖騰的數值，請用新版 mogugi 重新複製': '沒讀到圖騰的數值',
+};
 const reword = (text: string) => REWORDED[text] ?? text;
 
 /**
@@ -211,7 +214,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
     });
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
-        if (partial) total.partial = partial;
+        if (partial) total.partial = reword(partial);
         if (capUnknown) total.capUnknown = true;
         return [key, total];
     })) as GearModel['totals'];

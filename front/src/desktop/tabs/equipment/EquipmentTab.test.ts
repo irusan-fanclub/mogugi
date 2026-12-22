@@ -11,7 +11,7 @@ import {
 } from '@/store';
 import { encodeGear } from '@/lib/gearCode';
 import { gearModel } from '@/lib/gearModel';
-import { resetSettingsForTest, settingsStorage } from '@/lib/settingsStorage';
+import { resetSettingsForTest, saveSetting, settingsStorage } from '@/lib/settingsStorage';
 import { TABLES } from '@/vendor/gear/data.js';
 import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
 
@@ -74,6 +74,7 @@ const qa = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 const slot = (pocket: number) => q(`[data-pocket="${pocket}"]`);
 const source = (id: string) => q(`[data-source="${id}"]`);
 const select = async (id: string) => { source(id).click(); await nextTick(); };
+const openLists = (...ids: string[]) => saveSetting('equipmentOpenLists', ids);
 const title = () => q('[data-detail-title]').textContent!.trim();
 const detail = () => q('[data-detail]').textContent!;
 const menu = () => qa('[role="menuitem"]').map(e => e.textContent!.trim());
@@ -189,6 +190,7 @@ describe('EquipmentTab', () => {
 
     describe('auto-update off', () => {
         it('freezes equipment, totems, stats, profile, farm, name and the code until refresh', async () => {
+            openLists('totem');
             ownerProfile.value = profile({ skillRanks: {} });
             ownerStats.value = panel({ level: 100 });
             ownerEquipment.value = [worn(8, 1)];
@@ -339,6 +341,7 @@ describe('EquipmentTab', () => {
             }
         });
         it('farm: unread is a dash; recorded lists each model with its stats', async () => {
+            openLists('farm');
             useDb({ farm_facility: [{ facility_id: 1217, kit_item_id: 54131, additional_bonus_id: 1 }] });
             await mountTab();
             await select('farm');
@@ -366,6 +369,7 @@ describe('EquipmentTab', () => {
             expect(detail()).toContain('2 個選項');
         });
         it('skills: the rows already in the base, and the ranks of the current arcana', async () => {
+            openLists('skill');
             useDb({ skill_rank: [{ skill_id: 59120, race: 'base', skill_level: 1, bonus_str: 3 }] });
             skillNameMap.value = { 59120: '示範射擊', 59040: '別的秘法技' };
             ownerProfile.value = profile({ multiClass: arcana(7) });
@@ -400,6 +404,7 @@ describe('EquipmentTab', () => {
             expect(source('title').textContent).toContain('最大傷害 72、力量 34');
         });
         it('talent and arcana details list their rows', async () => {
+            openLists('talent', 'arcana');
             useDb({
                 arcana_class_level: [{ level: 9, exp: 100 }, { level: 10, exp: 0 }],
                 arcana_class_level_bonus: [{ class_id: 1, level: 10, stat_bonus: '0|0|0|11|0|0|0|0' }],
@@ -499,6 +504,7 @@ describe('EquipmentTab', () => {
             expect(slot(14).textContent).toContain('無');
         });
         it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
+            openLists('totem');
             ownerEquipment.value = [worn(10, 2)];
             ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 1, '')];
             ownerProfile.value = profile();
@@ -511,6 +517,31 @@ describe('EquipmentTab', () => {
             expect(title()).toBe('長劍');
             expect(q('[data-totems]').textContent).toContain('圖騰（0）');
             expect(q('[data-totems]').textContent).toContain('無');
+        });
+        it('starts with the lists of single items folded, the sum in sight, and remembers what is opened', async () => {
+            useDb({ skill_rank: [{ skill_id: 59120, race: 'base', skill_level: 1, bonus_str: 3 }] });
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 5, 'IMITAKD:f:1.8;')];
+            ownerProfile.value = profile({ skillRanks: { 59120: 18 } });
+            await mountTab();
+            const fold = (id: string) => q(`[data-list-fold="${id}"]`);
+            expect(fold('totem').textContent!.trim()).toBe('各項（2）');
+            expect(fold('totem').getAttribute('aria-expanded')).toBe('false');
+            expect(q('[data-totems] [data-list-sum]').textContent).toBe('合計秘法技能額外傷害 1.8%、力量 4');
+            expect(source('totem:t1')).toBeNull();
+            await select('skill');
+            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計力量 3');
+            expect(qa('[data-detail] [data-source-row]')).toEqual([]);
+            fold('skill').click(); await nextTick();
+            fold('totem').click(); await nextTick();
+            expect(qa('[data-detail] [data-source-row]')).toHaveLength(1);
+            expect(source('totem:t2').textContent).toContain('秘法技能額外傷害 1.8%');
+            w!.unmount(); await mountTab();
+            expect(source('totem:t1')).not.toBeNull();
+            await select('skill');
+            expect(fold('skill').getAttribute('aria-expanded')).toBe('true');
+            fold('skill').click(); await nextTick();
+            expect(qa('[data-detail] [data-source-row]')).toEqual([]);
+            expect(source('totem:t1')).not.toBeNull();
         });
         it('totems are a dash before the snapshot', async () => {
             await mountTab();
@@ -603,7 +634,7 @@ describe('EquipmentTab', () => {
             expect(q('[data-other-stats]')).toBeNull();
             expect(keys()).toContain('magicAttack');
             ownerProfile.value = profile({ multiClass: arcana(9) }); await nextTick();
-            expect(keys()).toEqual(['attackMax', 'attackMin', 'critRate', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            expect(keys()).toEqual(['attackMax', 'attackMin', 'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
                 'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
             const fold = q('[data-other-stats]');
             expect([fold.textContent!.trim(), fold.getAttribute('aria-expanded')]).toEqual(['其他素質（5 項）', 'false']);
@@ -647,7 +678,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(groupRows()).toHaveLength(16);
             expect(itemRows()).toHaveLength(0);
-            expect(qa('[data-table] thead th')).toHaveLength(25);
+            expect(qa('[data-table] thead th')).toHaveLength(26);
             await expandAll();
             expect(itemRows().length).toBeGreaterThan(20);
             expect(names().join()).toContain('長劍');
@@ -660,20 +691,20 @@ describe('EquipmentTab', () => {
             const wide = () => new Set(qa('[data-table] tr').map(r => r.children.length));
             ownerProfile.value = profile({ multiClass: arcana(7) });
             await mountTab();
-            expect(heads()).toHaveLength(20);
+            expect(heads()).toHaveLength(21);
             expect(heads().slice(1, 6)).toEqual(['最大傷害', '最小傷害', '暴擊率', '暴擊傷害', '額外傷害']);
-            expect(wide()).toEqual(new Set([20]));
+            expect(wide()).toEqual(new Set([21]));
             const button = q('[data-other-columns]');
             expect(button.textContent!.trim()).toBe('顯示全部欄位（還有 5 欄）');
             button.click(); await nextTick();
             expect(button.textContent!.trim()).toBe('只顯示主要欄位');
             expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
-            expect(wide()).toEqual(new Set([25]));
+            expect(wide()).toEqual(new Set([26]));
             button.click(); await nextTick();
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
-            expect(heads()).toHaveLength(25);
+            expect(heads()).toHaveLength(26);
         });
         it('expands one group with its own button', async () => {
             await mountTab();
@@ -907,6 +938,7 @@ describe('EquipmentTab', () => {
             expect(str()).toBe('200');
         });
         it('goes back to the main hand when the selected source is gone', async () => {
+            openLists('totem');
             ownerEquipment.value = [worn(10, 2)];
             ownerProfile.value = profile();
             ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];

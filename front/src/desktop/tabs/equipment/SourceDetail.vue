@@ -9,8 +9,10 @@ import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
 import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
+import { FOLDED_LISTS } from '@/vendor/gear/folds.js';
 import type { Tip } from '@/lib/itemTooltip';
 import ItemTip from '../../ui/ItemTip.vue';
+import FoldedList from './FoldedList.vue';
 
 // The full content of the selected source: a row (worn slot, rune, totem) or a whole group.
 const props = defineProps<{
@@ -63,6 +65,11 @@ const sections = computed(() => {
         { heading: '寵物小屋', rows: rows.filter(r => r.pet).map(line) },
     ].filter(s => s.rows.length);
 });
+/** What the folded list of the group needs; null for a group that is listed openly. */
+const folded = computed(() => {
+    const { group } = props;
+    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum } : null;
+});
 </script>
 
 <template>
@@ -96,13 +103,15 @@ const sections = computed(() => {
         <div v-if="farmLine.hint" class="dim">{{ farmLine.hint }}</div>
       </template>
       <div v-if="group!.inBase" class="dim" data-detail-note>{{ IN_BASE_LABEL }}</div>
-      <template v-for="s in sections" :key="s.heading">
-        <h4 v-if="s.heading">{{ s.heading }}</h4>
-        <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
-          <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
-          <span :class="{ dim: r.state }">{{ r.effect }}</span>
-        </div>
-      </template>
+      <component :is="folded ? FoldedList : 'div'" v-bind="folded">
+        <template v-for="s in sections" :key="s.heading">
+          <h4 v-if="s.heading">{{ s.heading }}</h4>
+          <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
+            <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
+            <span :class="{ dim: r.state }">{{ r.effect }}</span>
+          </div>
+        </template>
+      </component>
       <div v-if="!sections.length && kind !== 'farm'" class="dim">—</div>
       <template v-if="kind === 'skill' && skills?.length">
         <h4>目前秘法技能</h4>

@@ -10,6 +10,7 @@ export const STATS = [
   { key: 'critRate', label: '暴擊率', unit: '%' },
   { key: 'critDamage', label: '暴擊傷害', unit: '%' },
   { key: 'extraDamage', label: '額外傷害', unit: '%' },
+  { key: 'arcanaDamage', label: '秘法技能額外傷害', unit: '%' }, // only arcana skills have it, so it is not part of extraDamage
   { key: 'balance', label: '平衡性', unit: '%' },
   { key: 'armorPierce', label: '防禦貫通', unit: '' },
   { key: 'str', label: '力量', unit: '' },

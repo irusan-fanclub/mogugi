@@ -1,4 +1,5 @@
-// What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows }] }.
+// What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows, list }] }.
+// list: the id of the source whose single items the section has.
 // A row is { label, value, note } or { text }.
 import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
@@ -127,7 +128,7 @@ function echoDetail(stone) {
 
 function groupDetail(group) {
   return { label: group.inBase ? '已含在基礎素質' : '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') })))] };
+    { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });

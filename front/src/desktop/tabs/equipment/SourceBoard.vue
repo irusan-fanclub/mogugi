@@ -9,6 +9,7 @@ import { statLines } from '@/lib/gearStats';
 import type { GroupId } from '@/vendor/gear/total.js';
 import DSegmented from '../../ui/DSegmented.vue';
 import EquipSlot from './EquipSlot.vue';
+import FoldedList from './FoldedList.vue';
 
 const props = defineProps<{
     cells: BoardCell[];
@@ -131,18 +132,20 @@ const others = computed(() => OTHER_SOURCES.flatMap(id => {
     <div data-totems>
       <h4>圖騰<template v-if="read">（{{ totems.length }}）</template></h4>
       <div v-if="!totems.length" class="dim">{{ read ? '無' : '—' }}</div>
-      <button
-        v-for="t in totems"
-        :key="t.id"
-        type="button"
-        class="src line"
-        :data-source="t.id"
-        :aria-pressed="selected === t.id"
-        @click="emit('select', t.id)"
-      >
-        <span>{{ t.name }}</span>
-        <span class="dim">{{ t.effect }}</span>
-      </button>
+      <FoldedList v-else id="totem" :count="totems.length" :sum="group('totem').sum">
+        <button
+          v-for="t in totems"
+          :key="t.id"
+          type="button"
+          class="src line"
+          :data-source="t.id"
+          :aria-pressed="selected === t.id"
+          @click="emit('select', t.id)"
+        >
+          <span>{{ t.name }}</span>
+          <span class="dim">{{ t.effect }}</span>
+        </button>
+      </FoldedList>
     </div>
 
     <h4>其他加成</h4>

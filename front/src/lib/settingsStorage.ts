@@ -27,6 +27,7 @@ const ENTRIES: Entry[] = [
     { key: 'equipmentAutoFetch', section: 'ui', name: 'equipmentAutoFetch', json: true },
     { key: 'equipmentOtherStats', section: 'ui', name: 'equipmentOtherStats', json: true },
     { key: 'equipmentOtherColumns', section: 'ui', name: 'equipmentOtherColumns', json: true },
+    { key: 'equipmentOpenLists', section: 'ui', name: 'equipmentOpenLists', json: true },
     { key: 'importBattles', section: 'ui', name: 'importBattles', json: true },
     { key: 'skillAnalysis.groups', section: 'ui', name: 'skillGroups', json: true },
     { key: 'skillAnalysis.split', section: 'ui', name: 'skillSplit', json: true },

@@ -1,8 +1,9 @@
 // @vitest-environment happy-dom
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SourceDetail from './SourceDetail.vue';
 import type { GearGroup, GearRow } from '@/lib/gearModel';
+import { resetSettingsForTest, saveSetting } from '@/lib/settingsStorage';
 
 const row = (over: Partial<GearRow>): GearRow => (
     { key: 'farm:0', label: '農場', name: '示範模型', inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
@@ -13,6 +14,9 @@ const mountDetail = (rows: GearRow[]) => {
 const detail = (rows: GearRow[]) => mountDetail(rows).findAll('[data-source-row]');
 
 describe('SourceDetail', () => {
+    beforeEach(() => saveSetting('equipmentOpenLists', ['farm']));
+    afterEach(resetSettingsForTest);
+
     it('dims a farm model that a better one overrides, and says so', () => {
         const [used, covered] = detail([
             row({ stats: { str: 7 } }),

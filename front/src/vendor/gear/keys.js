@@ -5,7 +5,7 @@
 /** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
 export const SET_ROLLS = {
   dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
-  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
+  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_2: 'PR2', pierce_regist_5: 'PR5', stompdefence: 'SD',
   // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
   continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
 };
@@ -29,8 +29,8 @@ export const ITEM_KEYS = new RegExp(`^(?:${[
  */
 export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
 
-/** metadata of totems */
-export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG)|IMITAAD|IMITBD|IMITCD|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+/** metadata of totems. Only activated totems are in a code. IMITHE, IMITMBD and IMITMBF (healing and music) have no column: they are only counted. */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[DF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 
 /** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
