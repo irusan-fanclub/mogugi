@@ -44,3 +44,24 @@ func TestParseItemInfo_TooShort(t *testing.T) {
 		t.Fatal("expected error for short Item.Info")
 	}
 }
+
+func TestParseExtStats_SignedFields(t *testing.T) {
+	ext := func(balance, critical int8, protection int16) []byte {
+		b := make([]byte, 144)
+		b[36], b[37] = byte(balance), byte(critical)
+		le.PutUint16(b[44:], uint16(protection))
+		le.PutUint16(b[46:], 800) // EffectiveRange, the neighbouring field
+		return b
+	}
+	for _, c := range []struct{ balance, critical, protection int32 }{
+		{0, 0, 0},
+		{-5, -2, -3},
+	} {
+		var it InventoryItem
+		parseExtStats(ext(int8(c.balance), int8(c.critical), int16(c.protection)), &it)
+		if it.Balance != c.balance || it.Critical != c.critical || it.Protection != c.protection {
+			t.Errorf("balance/critical/protection = %d/%d/%d, want %d/%d/%d",
+				it.Balance, it.Critical, it.Protection, c.balance, c.critical, c.protection)
+		}
+	}
+}

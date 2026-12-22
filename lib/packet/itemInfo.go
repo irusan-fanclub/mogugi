@@ -51,13 +51,13 @@ type InventoryItem struct {
 	Durability    uint32
 	DurabilityMax uint32
 	Defense       uint32
-	Protection    uint32
+	Protection    int32
 	AttackMin     uint32
 	AttackMax     uint32
 	InjuryMin     uint32
 	InjuryMax     uint32
-	Balance       uint32
-	Critical      uint32
+	Balance       int32
+	Critical      int32
 	// Colors are the six dye slots A-F (Bin80 @8/12/16/24/28/32, low 24 bits
 	// = 0xRRGGBB).
 	Colors [6]uint32
@@ -84,10 +84,9 @@ func parseExtEnchants(ext []byte) (prefix, suffix uint32) {
 	return uint32(le.Uint16(ext[60:])), uint32(le.Uint16(ext[62:]))
 }
 
-// parseExtStats reads item stats from the ext Bin: durability u32@16,
-// durability max u32@20 (both x1000), attack min/max u16@28/@30, injury
-// min/max u16@32/@34, balance u8@36, critical u8@37, defense u32@40,
-// protection u32@44.
+// parseExtStats reads item stats from the ext Bin(144): durability u32@16/@20 (x1000),
+// attack u16@28/@30, injury u16@32/@34, balance i8@36, critical i8@37, defense u32@40,
+// protection i16@44 (@46 is the effective range, not read).
 func parseExtStats(ext []byte, it *InventoryItem) {
 	if len(ext) < 48 {
 		return
@@ -99,10 +98,10 @@ func parseExtStats(ext []byte, it *InventoryItem) {
 	it.AttackMax = uint32(le.Uint16(ext[30:]))
 	it.InjuryMin = uint32(le.Uint16(ext[32:]))
 	it.InjuryMax = uint32(le.Uint16(ext[34:]))
-	it.Balance = uint32(ext[36])
-	it.Critical = uint32(ext[37])
+	it.Balance = int32(int8(ext[36]))
+	it.Critical = int32(int8(ext[37]))
 	it.Defense = le.Uint32(ext[40:])
-	it.Protection = le.Uint32(ext[44:])
+	it.Protection = int32(int16(le.Uint16(ext[44:])))
 }
 
 // parseMetalwareBin parses a 40-byte record trailing an item; when kind

@@ -3,6 +3,7 @@ package app
 import (
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -106,6 +107,52 @@ func TestWriteAndReadItemIndex_MetalwareAndStats(t *testing.T) {
 	if len(it.Metalware) != 2 || it.Metalware[0] != (IndexMetalware{4300106, 8}) || it.Metalware[1] != (IndexMetalware{3501002, 13}) {
 		t.Fatalf("metalware=%+v", it.Metalware)
 	}
+}
+
+// signedStatItems covers negative stats and protection stored by older
+// builds, whose upper half is the effective range.
+func signedStatItems() []packet.InventoryItem {
+	return []packet.InventoryItem{
+		{ItemID: 1, Qty: 1, Container: "bag", PosX: 0, Protection: -3, Balance: -5, Critical: -2},
+		{ItemID: 2, Qty: 1, Container: "bag", PosX: 1, Protection: 800 << 16},
+		{ItemID: 3, Qty: 1, Container: "bag", PosX: 2, Protection: 800<<16 | 34},
+		{ItemID: 4, Qty: 1, Container: "bag", PosX: 3, Protection: 800<<16 | 0xfffd},
+	}
+}
+
+func checkSignedStats(t *testing.T, items []IndexItem) {
+	t.Helper()
+	got := map[uint32][3]int32{}
+	for _, it := range items {
+		got[it.ID] = [3]int32{it.Protection, it.Balance, it.Critical}
+	}
+	want := map[uint32][3]int32{1: {-3, -5, -2}, 2: {0, 0, 0}, 3: {34, 0, 0}, 4: {-3, 0, 0}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("protection/balance/critical = %v, want %v", got, want)
+	}
+}
+
+func TestItemLog_SignedStats(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeEntityCSVTo(dir, &packet.EntitySnapshot{Name: "a", Items: signedStatItems()}); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := readItemIndexFrom(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkSignedStats(t, idx[0].Items)
+
+	// The export written from the index reads back the same.
+	exported := t.TempDir()
+	if err := writeIndexEntityCSV(exported, idx[0]); err != nil {
+		t.Fatal(err)
+	}
+	again, err := readItemIndexFrom(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkSignedStats(t, again[0].Items)
 }
 
 func TestWriteAndReadItemIndex_AllColumns(t *testing.T) {

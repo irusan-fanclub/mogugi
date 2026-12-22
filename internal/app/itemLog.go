@@ -47,11 +47,11 @@ type IndexItem struct {
 	DurabilityMax uint32               `json:"durabilityMax,omitempty"`
 	Defense       uint32               `json:"defense,omitempty"`
 	AttackMin     uint32               `json:"attackMin,omitempty"`
-	Protection    uint32               `json:"protection,omitempty"`
+	Protection    int32                `json:"protection,omitempty"`
 	InjuryMin     uint32               `json:"injuryMin,omitempty"`
 	InjuryMax     uint32               `json:"injuryMax,omitempty"`
-	Balance       uint32               `json:"balance,omitempty"`
-	Critical      uint32               `json:"critical,omitempty"`
+	Balance       int32                `json:"balance,omitempty"`
+	Critical      int32                `json:"critical,omitempty"`
 	BagItemID     uint32               `json:"bagItemId,omitempty"`
 	Pocket        uint32               `json:"pocket,omitempty"`
 	BagPocket     uint32               `json:"bagPocket,omitempty"`
@@ -90,6 +90,10 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		Metadata:      it.Metadata,
 	}
 }
+
+// storedProtection keeps the low half of values written by older builds,
+// which had the effective range in the upper 16 bits.
+func storedProtection(v int64) int32 { return int32(int16(v)) }
 
 // encodeMetalware / decodeMetalware store metalware in one CSV column as
 // "id:lv|id:lv".
@@ -307,13 +311,13 @@ func writeEntityCSVTo(dir string, snap *packet.EntitySnapshot) error {
 			encodeEffects(it.SuffixEffects),
 			encodeEffects(it.PrefixEffects),
 			encodeEffects(it.BlessEffects),
-			strconv.FormatUint(uint64(it.Protection), 10),
+			strconv.FormatInt(int64(it.Protection), 10),
 			encodeColors(it.Colors),
 			it.Metadata,
 			strconv.FormatUint(uint64(it.InjuryMin), 10),
 			strconv.FormatUint(uint64(it.InjuryMax), 10),
-			strconv.FormatUint(uint64(it.Balance), 10),
-			strconv.FormatUint(uint64(it.Critical), 10),
+			strconv.FormatInt(int64(it.Balance), 10),
+			strconv.FormatInt(int64(it.Critical), 10),
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeEffects(it.RelicEffects),
@@ -370,13 +374,13 @@ func writeIndexEntityCSV(dir string, ent IndexEntity) error {
 			encodeIndexEffects(it.SuffixEffects),
 			encodeIndexEffects(it.PrefixEffects),
 			encodeIndexEffects(it.BlessEffects),
-			strconv.FormatUint(uint64(it.Protection), 10),
+			strconv.FormatInt(int64(it.Protection), 10),
 			strings.Join(it.Colors, "|"),
 			it.Metadata,
 			strconv.FormatUint(uint64(it.InjuryMin), 10),
 			strconv.FormatUint(uint64(it.InjuryMax), 10),
-			strconv.FormatUint(uint64(it.Balance), 10),
-			strconv.FormatUint(uint64(it.Critical), 10),
+			strconv.FormatInt(int64(it.Balance), 10),
+			strconv.FormatInt(int64(it.Critical), 10),
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeIndexEffects(it.RelicEffects),
@@ -491,20 +495,20 @@ func readOneEntityCSV(path string) (IndexEntity, error) {
 		if len(row) >= 19 {
 			item.PrefixEffects = decodeEffects(row[14])
 			item.BlessEffects = decodeEffects(row[15])
-			prot, _ := strconv.ParseUint(row[16], 10, 32)
-			item.Protection = uint32(prot)
+			prot, _ := strconv.ParseInt(row[16], 10, 64)
+			item.Protection = storedProtection(prot)
 			item.Colors = decodeColors(row[17])
 			item.Metadata = row[18]
 		}
 		if len(row) >= 23 {
 			imin, _ := strconv.ParseUint(row[19], 10, 32)
 			imax, _ := strconv.ParseUint(row[20], 10, 32)
-			bal, _ := strconv.ParseUint(row[21], 10, 32)
-			crit, _ := strconv.ParseUint(row[22], 10, 32)
+			bal, _ := strconv.ParseInt(row[21], 10, 32)
+			crit, _ := strconv.ParseInt(row[22], 10, 32)
 			item.InjuryMin = uint32(imin)
 			item.InjuryMax = uint32(imax)
-			item.Balance = uint32(bal)
-			item.Critical = uint32(crit)
+			item.Balance = int32(bal)
+			item.Critical = int32(crit)
 		}
 		if len(row) >= 24 {
 			bid, _ := strconv.ParseUint(row[23], 10, 32)
