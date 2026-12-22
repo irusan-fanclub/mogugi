@@ -37,6 +37,17 @@ export function arcanaLevelRows(gear, data) {
   });
 }
 
+/**
+ * What the sync level of the current arcana gives; the levels of the others give nothing (three characters fit this and not the sum of all).
+ * The first eight places of stat_bonus are those of the arcana levels. What the later ones are is not known (the gunslinger has 5 in place 14): left out.
+ */
+function syncStats(gear, data) {
+  const { classes, currentClassId } = gear.profile?.multiClass ?? {};
+  const level = classes?.find((c) => c.classId === currentClassId)?.arcanaLevel;
+  const values = String(data.arcanaSync(currentClassId, level)?.stat_bonus ?? '').split('|').map(Number);
+  return clean(Object.fromEntries(STATS.map((stat, i) => [stat, values[i] || 0])));
+}
+
 const add = (rows) => rows.reduce((sum, { stats }) => { for (const [k, v] of Object.entries(stats)) sum[k] = (sum[k] ?? 0) + v; return sum; }, {});
 
 /**
@@ -54,13 +65,15 @@ function packetBase(gear) {
 /** { [stat]: value }, a stat left out when unknown: what counts, and what "a share of the base" is taken of. */
 export function characterBase(gear, data, mode = BASE_MODE) {
   if (mode === 'packet' || !gear.panel) return packetBase(gear);
-  return add([...growthRows(gear, data), ...skillRows(gear, data), ...arcanaLevelRows(gear, data)]);
+  return add([...growthRows(gear, data), ...skillRows(gear, data), ...arcanaLevelRows(gear, data), { stats: syncStats(gear, data) }]);
 }
 
 /** The rows of the base, which add up to characterBase(): with the base of the server the last one is what we cannot explain. */
 export function baseRows(gear, data, mode = BASE_MODE) {
   if (!gear.panel) return [];
   const rows = [...growthRows(gear, data), { label: '', name: '技能加成', stats: clean(add(skillRows(gear, data))) }, { label: '', name: '秘法等級加成', stats: clean(add(arcanaLevelRows(gear, data))) }];
+  const sync = syncStats(gear, data);
+  if (Object.keys(sync).length) rows.push({ label: '', name: '秘法同步加成', stats: sync });
   if (!gear.skillRanks) rows.push({ label: '', name: '沒讀到技能段位，無法計算技能加成', stats: {} });
   if (mode !== 'packet') return rows;
   const known = add(rows);

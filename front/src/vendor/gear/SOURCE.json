@@ -1,11 +1,11 @@
 {
     "repo": "moguforge",
-    "commit": "0de1e7dfdc8c984625051f483029fc2ec2034bbd",
+    "commit": "f64cbd096472c11a991a7d4706210d3ad6cdd884",
     "files": {
-        "total.js": "af2bec29604566f65f58455a4ebb6691d0a0b17efc1aa57a6ac45e6dfefd0b97",
+        "total.js": "b937d4dc71bc93aae06993b41f16654caa1ad3f94d3ffc3189ef729b0882e085",
         "info.js": "8cb4a70d06e2b5ec86529e57c7be594d71a26e5a26d859bbd6c3188a3091723c",
         "sources.js": "168b5a42b6fd0631955cda1fcdd659240cbac5abd91115f64d83e49e8a673ea5",
-        "bonuses.js": "7cfdf873b38b6e1951a70aed5b89fc067d90c3fa2ae6824429c2dff0ff050368",
+        "bonuses.js": "eb3e19fb0c90160161b54317876edeb1e83b52d25ae5ba243d9f0edcef746ac9",
         "farm.js": "0aa2fa7e76c4142c9b974774f5d02ac415267979f54226224bb62c6b5932f2b9",
         "effects.js": "c293ee5ea293e8663b22ebf0bd51f935b5ac516f9d924c3cfaa43245db2e1025",
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
@@ -26,7 +26,7 @@
         "folds.js": "9ca90b6719261247da545f83c8a81e363af2ca2672e53ce125fc097840d62e40",
         "final-damage.js": "f76f4256524c1a4e406f097f8c2f57e3e130684692c2c9ecf202073ecf880758",
         "relics.js": "3e72fc75d4342c2bc543246a8b922b6d5afca4c70122cf1f98868e840c93ec4f",
-        "base.js": "fb87f563449d7e7420396a109088849726aa7507ca9e89a1cb9e6cb58ca7e7eb",
+        "base.js": "6a4e02841b52c52f82325ea00af81299d06d57cadca4429933dabcb6d7113ff5",
         "growth.js": "e420c3fa5b779e0e6e39477afe9e6f74e0a93739c4ed64d8fd3ea27dca217e78",
         "arcana/index.js": "6b7aef2c27ff92da01a3938a48c9e81913cd6c140bcc955d5d016ffd9f9122d3",
         "arcana/bishop.js": "8ed5d3155ba4a285df6370a295b0ad10eda72b480079ed2b2daf33f3ec8290e6",
@@ -39,6 +39,6 @@
         "fixture/code.txt": "5b46e143889e3bdbb7fa5d5994875e8b32c53959338aff9c8e33cb091c55fbd5",
         "fixture/code-packed.txt": "9f84cc3cbf928e80b06680551094aaf05749dc85d99db5d32ae1db9ddfa01c1d",
         "fixture/tables.json": "b882d04dbc4adc59915856ed1a879a55cf315c1d81d2d6148e9897e277ba887f",
-        "fixture/expected.json": "4968f9a8ba019050133f4e7c84f67a38ac59e518d3838dd69d98bb4dced7e086"
+        "fixture/expected.json": "d71ffa6ecbf78db1f40225edae001eb3c6416741ca63555c40c8ae022baeb5e2"
     }
 }
