@@ -5,8 +5,8 @@ import "math"
 // Character stats travel in two shapes, both using the same stat ids:
 //
 //	0x7530 / 0x7532  delta — (byte type, int count) then count × (int id, value)
-//	0x5209           full snapshot — positional, element 30 holds stat 26, so
-//	                 element i holds stat i-4; the only packet carrying the
+//	0x5209           full snapshot — positional from element 30 (stat 26) in the
+//	                 order of statSnapshotIds; the only packet carrying the
 //	                 *base* values (a delta never resends an unchanged stat).
 //
 // Ids are Aura's Stat enum shifted by +2 in the 26..99 range; 109 and up hold
@@ -63,20 +63,22 @@ const (
 	StatCritical  uint16 = 115
 	StatBalance   uint16 = 118
 
-	// 信念值 gauge (CTuairim) and its cap; only the owner's 0x7530 carries them.
+	// 信念值 gauge (CTuairim) and its cap, in the owner's snapshot and 0x7530.
 	StatTuairim    uint16 = 198
 	StatTuairimMax uint16 = 199
 )
 
-// statSnapshotFirst is the 0x5209 element index holding the first stat, and
-// statSnapshotIdOffset the gap between element index and stat id.
+// statSnapshotFirst is the 0x5209 element index holding the first stat.
 const (
-	statSnapshotFirst    = 30
-	statSnapshotIdOffset = 4
-	// The block runs well past this, but nothing above it is understood yet.
-	statSnapshotLastId = 210
-	snapshotTypeElem   = 6
+	statSnapshotFirst = 30
+	snapshotTypeElem  = 6
 )
+
+// statSnapshotIds is the id order of the positional block; ids between the
+// ranges are not sent, and what follows 214 (a Short first) is not a stat.
+var statSnapshotIds = [...]struct{ first, last uint16 }{
+	{26, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214},
+}
 
 // statFromSnapshot is a reserved key, no real stat id: ParseStatSnapshot sets
 // it so a merged table remembers that it has been through a snapshot.
@@ -123,24 +125,23 @@ func ParseStatUpdate(msg Message) StatTable {
 }
 
 // ParseStatSnapshot reads the positional stat block of a 0x5209 owner
-// snapshot. Non-numeric stats (155 is the last spawn point, a string) are
-// skipped without shifting the ids that follow.
+// snapshot. Non-numeric stats (169 is the last town, a string) are skipped
+// without shifting the ids that follow.
 func ParseStatSnapshot(msg Message) StatTable {
 	if len(msg) <= statSnapshotFirst {
 		return nil
 	}
-	st := make(StatTable, statSnapshotLastId)
+	st := make(StatTable, 256)
 	st[statFromSnapshot] = 1
 	if msg[snapshotTypeElem].Type() == MessageElemTypeInt {
 		st[StatType] = float64(msg[snapshotTypeElem].Data().(uint32))
 	}
-	for i := statSnapshotFirst; i < len(msg); i++ {
-		id := uint16(i - statSnapshotIdOffset)
-		if id > statSnapshotLastId {
-			break
-		}
-		if v, ok := statValue(msg[i]); ok {
-			st[id] = v
+	i := statSnapshotFirst
+	for _, r := range statSnapshotIds {
+		for id := r.first; id <= r.last && i < len(msg); id, i = id+1, i+1 {
+			if v, ok := statValue(msg[i]); ok {
+				st[id] = v
+			}
 		}
 	}
 	return st

@@ -80,3 +80,22 @@ func TestTuairim_LeadSnapshotAndOverlay(t *testing.T) {
 		t.Fatal("owner change kept the old gauge")
 	}
 }
+
+// The snapshot carries the gauge too: 198 sits at stat element 151, after the id gaps.
+func TestHandleStatTable_TuairimFromSnapshot(t *testing.T) {
+	p := newTestPublisher()
+	p.ownerId = 42
+	stats := make([]packet.IMessageElem, 153)
+	for i := range stats {
+		stats[i] = packet.NewMessageElemFloat(0)
+	}
+	stats[151], stats[152] = packet.NewMessageElemFloat(30), packet.NewMessageElemFloat(100)
+
+	p.handleStatTable(statSnapshotPacket(42, stats...))
+	p.handleStatTable(statSnapshotPacket(42, stats...))
+
+	evs := tuairimEvents(p)
+	if len(evs) != 1 || evs[0].Value != 30 || evs[0].Max != 100 {
+		t.Fatalf("events=%d, want one of 30/100", len(evs))
+	}
+}

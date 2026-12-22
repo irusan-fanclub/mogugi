@@ -57,7 +57,7 @@ func TestParseStatUpdateStopsAtCount(t *testing.T) {
 }
 
 // snapshotMsg builds a 0x5209 head (30 elements) plus a positional stat block;
-// element 30 carries stat 26, so element i carries stat i-4.
+// element 30 carries stat 26 and the ids run on consecutively up to 148.
 func snapshotMsg(stats ...IMessageElem) Message {
 	m := make(Message, 30)
 	for i := range m {
@@ -88,28 +88,48 @@ func TestParseStatSnapshot(t *testing.T) {
 	}
 }
 
-// A String stat (155 = last spawn point) sits in the middle of the block and
-// must not shift the ids that follow it.
-func TestParseStatSnapshotSkipsNonNumeric(t *testing.T) {
-	stats := make([]IMessageElem, 0, 132)
-	for i := 26; i <= 157; i++ {
-		switch i {
-		case 155:
-			stats = append(stats, NewMessageElemString("Uladh_Dunbarton/x/y"))
-		case 156:
-			stats = append(stats, NewMessageElemShort(9))
-		default:
-			stats = append(stats, NewMessageElemShort(0))
+// Ids have gaps after 148, and each element here carries its own id, so any
+// shift shows. 169 is the last town, a string.
+func TestParseStatSnapshotIdOrder(t *testing.T) {
+	var stats []IMessageElem
+	for _, r := range [][2]int{{26, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214}} {
+		for id := r[0]; id <= r[1]; id++ {
+			if id == 169 {
+				stats = append(stats, NewMessageElemString("Uladh_Dunbarton/x/y"))
+				continue
+			}
+			stats = append(stats, NewMessageElemFloat(float32(id)))
 		}
 	}
+	// The extra Short and the status bytes that follow are not stats.
+	stats = append(stats, NewMessageElemShort(999), NewMessageElemByte(1), NewMessageElemByte(1))
 
 	st := ParseStatSnapshot(snapshotMsg(stats...))
 
-	if _, ok := st[155]; ok {
-		t.Error("string stat 155 must not be stored as a number")
+	for _, id := range []uint16{148, 162, 164, 168, 171, 176, 180, 184, 191, 195, 198, 200, 201, 204, 205, 214} {
+		if got := st[id]; got != float64(id) {
+			t.Errorf("stat %d = %v", id, got)
+		}
 	}
-	if st[156] != 9 {
-		t.Errorf("stat 156 = %v, want 9 (ids after a string stay aligned)", st[156])
+	for _, id := range []uint16{149, 155, 163, 169, 170, 185, 190, 215} {
+		if v, ok := st[id]; ok {
+			t.Errorf("stat %d = %v, want absent", id, v)
+		}
+	}
+	p := st.Panel(nil).Parts
+	for name, c := range map[string]struct{ got, want [6]float64 }{
+		"str":  {p.Str, [6]float64{47, 48, 60, 164, 191, 176}},
+		"int":  {p.Int, [6]float64{51, 52, 62, 165, 192, 177}},
+		"dex":  {p.Dex, [6]float64{49, 50, 61, 166, 193, 178}},
+		"will": {p.Will, [6]float64{53, 54, 63, 167, 194, 179}},
+		"luck": {p.Luck, [6]float64{55, 56, 64, 168, 195, 180}},
+	} {
+		if c.got != c.want {
+			t.Errorf("%s = %v, want %v", name, c.got, c.want)
+		}
+	}
+	if p.WeaponAttack.ChainBlade != [2]float64{200, 201} || p.WeaponAttack.Knuckle != [2]float64{204, 205} {
+		t.Errorf("chainBlade %v knuckle %v", p.WeaponAttack.ChainBlade, p.WeaponAttack.Knuckle)
 	}
 }
 
