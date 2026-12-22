@@ -252,6 +252,18 @@ describe('gearModel', () => {
         expect(rowsOf(model).filter(r => r.open || r.inactive)).toHaveLength(1);
     });
 
+    it('adds a row of its own for the bullets of the gun, beside the weapon on the same pocket', () => {
+        const equipment = [{ pocket: 10, eid: 'e10', item: {
+            id: 1, metadata: 'GBAMAX:4:30;GBAMIN:4:20;',
+        } as ownerEquipmentItem['item'] }];
+        const rows = (set: 0 | 1) => group(gearModel(input({ equipment }), emptyData(), set), 'weapon').rows;
+        const bullets = rows(0).find(r => r.label === '子彈（假設已裝填）')!;
+        expect(bullets).toMatchObject({ key: 'p:10:2', name: null, stats: { attackMax: 30, attackMin: 20 } });
+        expect(isDimmed('weapon', bullets)).toBe(false);
+        expect(rows(0)[0]!.key).toBe('p:10');
+        expect(rows(1).map(r => r.label)).not.toContain('子彈（假設已裝填）');
+    });
+
     it('gives the agreed totals for the fixture character', async () => {
         const gear = JSON.parse(await inflateToText(code.trim().replace('mogugi-gear:1:', '')));
         const entry = (e: any) => ({ ...e, eid: `e${e.pocket}` });

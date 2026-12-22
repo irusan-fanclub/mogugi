@@ -1,4 +1,5 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
+import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
 import { blessEffects, conditionList, echoList, egoList, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects } from './bonuses.js';
@@ -97,10 +98,15 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const pockets = weaponPockets(weaponSet);
   const [main, ...off] = pockets;
   const offHeld = off.filter(at);
+  const egos = egoList(gear, data).filter((e) => pockets.includes(e.pocket));
+  // The game adds these while the gun has bullets; the code does not say whether it has.
+  const meta = parseMeta(at(main)?.item.metadata);
+  const bullets = [{ stat: 'attackMax', value: Number(meta.GBAMAX) }, { stat: 'attackMin', value: Number(meta.GBAMIN) }].filter((e) => e.value);
   const weapon = [
     itemRow('主手', at(main), gear, data, unmet),
     ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data, unmet)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data, unmet)]),
-    ...egoList(gear, data).filter((e) => pockets.includes(e.pocket)).map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
+    ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
+    ...(bullets.length ? [{ label: '子彈（假設已裝填）', name: null, stats: statsOf(bullets), pocket: main }] : []),
   ];
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.active);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};
@@ -175,7 +181,8 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   // The client adds these to the window by itself, so the server sum lacks them (iruneko character-parameter.md).
   const inServer = { ...sources, attackMax: (sources.attackMax ?? 0) - mastery.attackMax, attackMin: (sources.attackMin ?? 0) - mastery.attackMin };
   const lacking = (list, stats) => { for (const { stat, value } of list) if (stats.includes(stat)) inServer[stat] -= value; };
-  lacking(master?.effects ?? [], ['attackMax', 'attackMin']);
+  lacking([...(master?.effects ?? []), ...bullets], ['attackMax', 'attackMin']);
+  lacking(egos.flatMap((e) => e.effects), ['attackMax', 'attackMin', ...ALCHEMY]);
   lacking(sets.flatMap((s) => s.effects), ['attackMax', 'magicAttack', ...ALCHEMY]);
   lacking([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))].filter((e) => e.value), ['attackMax', ...ALCHEMY]);
   const condition = statsOf(echoes.flatMap((e) => e.effects));
