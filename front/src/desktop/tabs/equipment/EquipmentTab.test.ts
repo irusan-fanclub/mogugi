@@ -166,11 +166,11 @@ describe('EquipmentTab', () => {
             expect(source('farm').textContent).toContain('未記錄');
             await vi.waitFor(() => expect(code().value).not.toBe(frozen));
         });
-        it('starts frozen on an empty snapshot when stored off', () => {
+        it('starts frozen on an unread snapshot when stored off', () => {
             settingsStorage.setItem('equipmentAutoFetch', 'false');
             ownerEquipment.value = [worn(8, 1)];
             mountTab();
-            expect(slot(8).textContent).toContain('無');
+            expect(slot(8).textContent).toContain('—');
         });
     });
 
@@ -188,6 +188,16 @@ describe('EquipmentTab', () => {
             await select('p:8');
             expect(title()).toBe('頭部');
             expect(detail()).toContain('無');
+        });
+        it('tells unread slots from empty ones', async () => {
+            mountTab();
+            const texts = () => [slot(10), slot(8), slot(32), q('[data-detail]')].map(e => e.textContent!);
+            for (const t of texts()) { expect(t).toContain('—'); expect(t).not.toContain('無'); }
+            ownerProfile.value = profile(); await nextTick();
+            for (const t of texts()) { expect(t).toContain('無'); expect(t).not.toContain('—'); }
+            ownerProfile.value = null;
+            ownerEquipment.value = [worn(5, 1)]; await nextTick();
+            for (const t of texts()) expect(t).toContain('無');
         });
         it('puts accessories either side of the head on the top row', () => {
             mountTab();

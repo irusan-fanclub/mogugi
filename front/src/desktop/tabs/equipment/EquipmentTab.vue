@@ -77,6 +77,7 @@ const totems = computed(() => data.value.totems.map(({ eid, item }) => {
 const weaponSet = ref<0 | 1>(0);
 const cells = computed(() => buildBoard(data.value.equipment, weaponSet.value, deps.value, entries.value));
 const runes = computed(() => data.value.profile?.ogham ?? null);
+const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
 const groups = computed(() => buildSources({
     entries: entries.value, set: weaponSet.value, totems: totems.value, runes: runes.value,
 }));
@@ -142,7 +143,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
       <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
     </div>
 
-    <GearCodeBar :input="data" />
+    <GearCodeBar :input="data" @copy="copy" />
 
     <div class="cols">
       <section class="block">
@@ -164,11 +165,13 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
           :skills="skills"
           :runes="runes"
           :read="!!data.profile"
+          :worn="worn"
           @select="picked = $event"
           @slot-menu="slotMenu"
         />
       </section>
-      <section class="block">
+      <!-- Keyed so that another source starts scrolled to the top. -->
+      <section :key="selected" class="block detail-block">
         <h3 data-block-title>明細</h3>
         <SourceDetail
           :row="selectedRow"
@@ -176,6 +179,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
           :farm="data.farm"
           :skills="skills"
           :runes="runes"
+          :worn="worn"
         />
       </section>
     </div>
@@ -185,17 +189,21 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
 </template>
 
 <style scoped>
-.eq { height: 100%; overflow-y: auto; padding: var(--space-4); box-sizing: border-box; scrollbar-gutter: stable; }
+/* A size container: the layout follows its width, the detail its height. */
+.eq {
+    container-type: size;
+    height: 100%; overflow-y: auto; padding: var(--space-4); box-sizing: border-box; scrollbar-gutter: stable;
+}
 .toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); margin-bottom: var(--space-3); }
 .wip {
     flex: none; padding: 0 var(--space-2); border: 1px solid var(--c-warn); border-radius: var(--radius);
     color: var(--c-warn); font-size: var(--fs-sm);
 }
 .hint { font-size: var(--fs-sm); color: var(--c-text-dim); }
-/* Two columns, one when the window cannot hold both. */
+/* One column; two when both fit, never more. */
 .cols {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(400px, 100%), 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: var(--space-4);
     margin-bottom: var(--space-4);
 }
@@ -207,4 +215,10 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
     background: var(--c-surface);
 }
 h3 { margin: 0 0 var(--space-3); font-size: var(--fs-md); }
+/* 812px = two 400px columns and the gap. */
+@container (min-width: 812px) {
+    .cols { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    /* The source board is far taller than the window; keep the detail beside it in view. */
+    .detail-block { position: sticky; top: 0; align-self: start; max-height: 100cqh; overflow-y: auto; box-sizing: border-box; }
+}
 </style>

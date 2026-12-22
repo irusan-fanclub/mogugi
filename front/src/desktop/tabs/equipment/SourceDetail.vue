@@ -20,6 +20,8 @@ const props = defineProps<{
     farm: FarmRecord | null;
     skills: ArcanaSkill[] | null;
     runes: ownerProfile['ogham'];
+    /** A snapshot or equipment arrived, so an empty slot holds nothing. */
+    worn: boolean;
 }>();
 
 const kind = computed(() => props.row.id.split(':')[0]);
@@ -34,7 +36,7 @@ const totemStats = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key
 
     <template v-if="kind === 'p'">
       <ItemTip v-if="tip" :tip="tip" />
-      <div v-else-if="row.name === null" class="dim">無</div>
+      <div v-else-if="row.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
     </template>
 
     <template v-else-if="kind === 'ogham'">

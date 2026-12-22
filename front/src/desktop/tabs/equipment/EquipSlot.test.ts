@@ -5,7 +5,7 @@ import EquipSlot from './EquipSlot.vue';
 import type { BoardCell } from '@/lib/equipBoard';
 
 const cell = (id: number, name: string): BoardCell => ({
-    region: 'main', pocket: 3, label: '頭', tall: false, empty: false,
+    pocket: 3, label: '頭', tall: false, empty: false,
     entry: { item: { id }, name, brief: '' } as unknown as BoardCell['entry'],
 });
 

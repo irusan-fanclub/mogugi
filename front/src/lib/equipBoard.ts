@@ -12,8 +12,8 @@ export const MAIN_AREAS: { area: string; pocket?: number; tall?: boolean }[] = [
     { area: 'wl', tall: true }, { area: 'body', pocket: 5, tall: true }, { area: 'wr', tall: true },
     { area: 'hand', pocket: 6 }, { area: 'foot', pocket: 7 }, { area: 'robe', pocket: 9 },
 ];
-export const LEFT_POCKETS = [32, 33, 34, 35, 54];
-export const RIGHT_POCKETS = [51, 62, 63, 64];
+/** Slots outside the 3x3 grid: relics, 威光, 星塵, echo stones. */
+export const OTHER_POCKETS = [32, 33, 34, 35, 51, 54, 62, 63, 64];
 
 // Accessories (16/17) share group 'armor' with real armour slots, so tell them apart by pocket.
 const ACCESSORY_POCKETS = new Set([16, 17]);
@@ -51,8 +51,7 @@ export function entryByPocket(equipment: EquipmentList, deps: TooltipDeps): Map<
 export const slotLabel = (pocket: number): string => EQUIP_SLOTS.find(s => s.pocket === pocket)?.label ?? `#${pocket}`;
 
 export interface BoardCell {
-    region: 'left' | 'main' | 'right';
-    area?: string;        // CSS grid area (main region only)
+    area?: string;        // CSS grid area (3x3 grid cells only)
     pocket: number;
     label: string;
     tall: boolean;
@@ -62,24 +61,24 @@ export interface BoardCell {
     empty: boolean;
 }
 
-// Left column, main 3x3 grid, right column, in that order.
+// The 3x3 grid, then the other slots.
 export function buildBoard(
     equipment: EquipmentList, set: 0 | 1, deps: TooltipDeps,
     entries: Map<number, SlotEntry> = entryByPocket(equipment, deps),
 ): BoardCell[] {
-    const cell = (region: BoardCell['region'], pocket: number, extra: Partial<BoardCell> = {}): BoardCell => {
+    const cell = (pocket: number, extra: Partial<BoardCell> = {}): BoardCell => {
         const entry = entries.get(pocket);
-        return { region, pocket, label: slotLabel(pocket), tall: false, entry, empty: !entry, ...extra };
+        return { pocket, label: slotLabel(pocket), tall: false, entry, empty: !entry, ...extra };
     };
-    const out: BoardCell[] = LEFT_POCKETS.map(p => cell('left', p));
+    const out: BoardCell[] = [];
     for (const a of MAIN_AREAS) {
         if (a.area === 'wl' || a.area === 'wr') {
-            out.push(cell('main', WEAPON_POCKETS[a.area][set], { area: a.area, tall: !!a.tall, weapon: a.area, set }));
+            out.push(cell(WEAPON_POCKETS[a.area][set], { area: a.area, tall: !!a.tall, weapon: a.area, set }));
         } else {
-            out.push(cell('main', a.pocket!, { area: a.area, tall: !!a.tall }));
+            out.push(cell(a.pocket!, { area: a.area, tall: !!a.tall }));
         }
     }
-    for (const p of RIGHT_POCKETS) out.push(cell('right', p));
+    for (const p of OTHER_POCKETS) out.push(cell(p));
     return out;
 }
 

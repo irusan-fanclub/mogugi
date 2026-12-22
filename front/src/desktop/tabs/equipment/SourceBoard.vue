@@ -17,12 +17,14 @@ const props = defineProps<{
     runes: { slot: number; level: number }[] | null;
     /** A snapshot arrived, so an empty totem list means none. */
     read: boolean;
+    /** A snapshot or equipment arrived, so an empty slot holds nothing. */
+    worn: boolean;
 }>();
 const set = defineModel<0 | 1>('set', { required: true });
 const emit = defineEmits<{ select: [id: SourceId]; slotMenu: [e: MouseEvent, cell: BoardCell] }>();
 const SETS: { value: 0 | 1; label: string }[] = [{ value: 0, label: 'I' }, { value: 1, label: 'II' }];
 
-const main = computed(() => props.cells.filter(c => c.region === 'main'));
+const main = computed(() => props.cells.filter(c => c.area));
 const rows = computed(() => {
     const pick = (pockets: number[]) => pockets.map(p => props.cells.find(c => c.pocket === p)!);
     return [
@@ -67,6 +69,7 @@ const others = computed(() => {
         v-for="c in main"
         :key="c.area"
         :cell="c"
+        :read="worn"
         :selected="selected === `p:${c.pocket}`"
         :style="{ gridArea: c.area }"
         @select="emit('select', `p:${c.pocket}`)"
@@ -82,6 +85,7 @@ const others = computed(() => {
           :key="c.pocket"
           compact
           :cell="c"
+          :read="worn"
           :selected="selected === `p:${c.pocket}`"
           @select="emit('select', `p:${c.pocket}`)"
           @contextmenu="emit('slotMenu', $event, c)"
@@ -172,7 +176,10 @@ h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weig
     overflow-wrap: anywhere;
     cursor: pointer;
 }
-.src.line { flex-direction: row; flex-wrap: wrap; justify-content: space-between; width: 100%; margin-bottom: var(--space-2); }
+.src.line {
+    flex-direction: row; flex-wrap: wrap; justify-content: space-between;
+    width: 100%; margin-bottom: var(--space-2); text-align: left;
+}
 .src:hover { border-color: var(--c-text-dim); }
 .src:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 .src[aria-pressed="true"] { border-color: var(--c-accent); background: var(--c-surface-2); }

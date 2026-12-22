@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildBoard, brief, tipText, entryByPocket, MAIN_AREAS, LEFT_POCKETS, RIGHT_POCKETS, WEAPON_POCKETS } from './equipBoard';
+import { buildBoard, brief, tipText, entryByPocket, MAIN_AREAS, OTHER_POCKETS, WEAPON_POCKETS } from './equipBoard';
 import { makeTooltipDeps } from './tooltipDeps';
 import type { IndexItem } from './itemIndex';
 
@@ -11,8 +11,7 @@ const item = (id: number, over: Partial<IndexItem> = {}) => ({ id, ...over }) as
 
 describe('equipBoard', () => {
     it('exposes the pocket layout', () => {
-        expect(LEFT_POCKETS).toEqual([32, 33, 34, 35, 54]);
-        expect(RIGHT_POCKETS).toEqual([51, 62, 63, 64]);
+        expect(OTHER_POCKETS).toEqual([32, 33, 34, 35, 51, 54, 62, 63, 64]);
         expect(WEAPON_POCKETS).toEqual({ wl: [10, 11], wr: [14, 13] });
         expect(MAIN_AREAS).toHaveLength(9);
         expect(MAIN_AREAS.slice(0, 3).map(a => a.area)).toEqual(['accl', 'head', 'accr']);
@@ -28,11 +27,11 @@ describe('equipBoard', () => {
         expect(pockets(0)[1].empty).toBe(true);
         expect(pockets(0)[1].label).toBe('副手');
     });
-    it('orders left, main, right and marks empty cells', () => {
+    it('lists the 3x3 grid then the other slots, marking empty cells', () => {
         const cells = buildBoard([{ pocket: 8, item: item(1) }], 0, deps);
-        expect(cells).toHaveLength(5 + 9 + 4);
-        expect(cells.slice(0, 5).every(c => c.region === 'left')).toBe(true);
-        expect(cells.slice(14).every(c => c.region === 'right')).toBe(true);
+        expect(cells).toHaveLength(9 + 9);
+        expect(cells.slice(0, 9).map(c => c.area)).toEqual(MAIN_AREAS.map(a => a.area));
+        expect(cells.slice(9).map(c => c.pocket)).toEqual(OTHER_POCKETS);
         const head = cells.find(c => c.area === 'head')!;
         expect(head.empty).toBe(false);
         expect(head.entry!.item.id).toBe(1);

@@ -3,10 +3,9 @@ import { ref, watch } from 'vue';
 import { encodeGear, type GearInput } from '@/lib/gearCode';
 import DButton from '../../ui/DButton.vue';
 import DTextField from '../../ui/DTextField.vue';
-import { useToast } from '../../ui/useToast';
 
 const props = defineProps<{ input: Omit<GearInput, 'version' | 'now'> }>();
-const toast = useToast();
+const emit = defineEmits<{ copy: [text: string] }>();
 const code = ref('');
 
 let latest = 0;
@@ -27,15 +26,6 @@ watch([
     }
     if (mine === latest) code.value = next;
 }, { immediate: true });
-
-async function copy() {
-    try {
-        await navigator.clipboard.writeText(code.value);
-        toast.show('已複製');
-    } catch {
-        toast.show('複製失敗');
-    }
-}
 </script>
 
 <template>
@@ -50,7 +40,7 @@ async function copy() {
       :placeholder="input.profile ? '' : '換頻後會出現'"
       @focus="($event.target as HTMLInputElement).select()"
     />
-    <DButton data-gear-copy :disabled="!code" @click="copy">複製</DButton>
+    <DButton data-gear-copy :disabled="!code" @click="emit('copy', code)">複製</DButton>
   </div>
 </template>
 

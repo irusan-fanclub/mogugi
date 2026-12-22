@@ -5,7 +5,11 @@ import DTooltip from '../../ui/DTooltip.vue';
 import ItemTip from '../../ui/ItemTip.vue';
 
 // One worn-gear cell, selectable as a stat source; compact cells have no icon.
-const props = defineProps<{ cell: BoardCell; selected?: boolean; compact?: boolean }>();
+const props = defineProps<{
+    cell: BoardCell; selected?: boolean; compact?: boolean;
+    /** Gear was read, so an empty slot holds nothing. */
+    read?: boolean;
+}>();
 defineEmits<{ select: [] }>();
 
 // Most items have no icon upstream; drop a failed one instead of an empty frame.
@@ -40,7 +44,7 @@ watch(() => props.cell.entry?.item.id, () => { noIcon.value = false; });
           <span class="name" :title="cell.entry.name">{{ cell.entry.name }}</span>
           <span class="brief">{{ cell.entry.brief }}</span>
         </template>
-        <span v-else class="none">無</span>
+        <span v-else class="none">{{ read ? '無' : '—' }}</span>
       </button>
       <template v-if="cell.entry?.tip" #content>
         <ItemTip :tip="cell.entry.tip" :title="cell.entry.name" />
