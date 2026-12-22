@@ -15,6 +15,10 @@ export interface SourceRow { id: SourceId; slot: string; name: string | null; st
 /** `split` lists the stats both hands carry, which therefore have no total. */
 export interface SourceGroup { id: string; label: string; rows: SourceRow[]; total: Stats; split: GearStatKey[] }
 
+/** Sources whose bonus the character's base values already contain. */
+export const IN_BASE_IDS: SourceId[] = ['skill', 'arcana'];
+export const IN_BASE_LABEL = '已含在基礎素質';
+
 // Item stats without a column (critical) are not shown.
 const COLUMN_OF: Partial<Record<StatKey, GearStatKey>> = {
     strMod: 'str', dexMod: 'dex', intMod: 'int', willMod: 'will', luckMod: 'luck',

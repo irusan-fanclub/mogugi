@@ -6,7 +6,7 @@ export interface ArcanaSkill { id: string; name: string; rank: number }
 import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
-import type { SourceRow } from '@/lib/gearSources';
+import { IN_BASE_IDS, IN_BASE_LABEL, type SourceRow } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import type { Tip } from '@/lib/itemTooltip';
 import { skillRankLabel } from '@/lib/totemStats';
@@ -64,13 +64,15 @@ const totemStats = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key
       <ItemTip v-if="tip" :tip="tip" />
     </template>
 
-    <template v-else-if="kind === 'skill'">
-      <div v-if="!skills" class="dim">—</div>
-      <div v-else-if="!skills.length" class="dim">無</div>
-      <div v-for="s in skills" :key="s.id" class="line" data-skill>
-        <span>{{ s.name }}</span>
-        <span>{{ skillRankLabel(s.rank) }}</span>
-      </div>
+    <template v-else-if="IN_BASE_IDS.includes(row.id)">
+      <div class="dim" data-detail-note>{{ IN_BASE_LABEL }}</div>
+      <template v-if="kind === 'skill' && skills">
+        <div v-if="!skills.length" class="dim">無</div>
+        <div v-for="s in skills" :key="s.id" class="line" data-skill>
+          <span>{{ s.name }}</span>
+          <span>{{ skillRankLabel(s.rank) }}</span>
+        </div>
+      </template>
     </template>
 
     <div v-else class="dim">—</div>

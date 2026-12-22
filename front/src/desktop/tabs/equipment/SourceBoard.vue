@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { BoardCell } from '@/lib/equipBoard';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
-import type { SourceGroup, SourceId } from '@/lib/gearSources';
+import { IN_BASE_LABEL, type SourceGroup, type SourceId } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import DSegmented from '../../ui/DSegmented.vue';
 import EquipSlot from './EquipSlot.vue';
@@ -49,11 +49,12 @@ const totems = computed(() => groupRows('totem').map(r => ({
     effect: GEAR_COLUMNS.filter(c => r.stats[c.key]).map(c => `${c.label} ${fmtStat(r.stats[c.key], c.percent)}`).join('、'),
 })));
 const others = computed(() => {
-    const skill = !props.skills ? '—' : props.skills.length ? `${props.skills.length} 招` : '無';
+    const count = props.skills && (props.skills.length ? `${props.skills.length} 招` : '無');
+    const skill = count ? `${count}，${IN_BASE_LABEL}` : IN_BASE_LABEL;
     return [
         { id: 'skill', label: '技能加成', value: skill },
         { id: 'talent', label: '才能等級加成', value: '—' },
-        { id: 'arcana', label: '秘法等級加成', value: '—' },
+        { id: 'arcana', label: '秘法等級加成', value: IN_BASE_LABEL },
     ];
 });
 </script>

@@ -119,7 +119,8 @@ describe('unsortedStats', () => {
             attackMin: [10, 1, 2, 3], attackMax: [20, 4, 5, 6], balance: [30, 7, 8],
             base: { life: 1000, mana: 2000, stamina: 3000, defense: 50, protection: 6 },
         }),
-        lifeMax: 1100, lifeMaxMod: 25, manaMax: 2200, manaMaxMod: -5, staminaMax: 3000, staminaMaxMod: 0,
+        // As Go sends it: the max already contains the mod.
+        lifeMax: 1125, lifeMaxMod: 25, manaMax: 2195, manaMaxMod: -5, staminaMax: 3000, staminaMaxMod: 40,
         defenseMod: 8, protectionMod: -2, magicAttackMod: 70, magicDefenseMod: 9, magicProtectionMod: 3,
     });
 
@@ -131,6 +132,13 @@ describe('unsortedStats', () => {
             defense: 8, protection: -2,
             magicAttack: 70, magicDefense: 9, magicProtection: 3,
         });
+    });
+    it('counts the max mod once', () => {
+        const sent = panel({
+            parts: parts({ base: { life: 3395, mana: 0, stamina: 0, defense: 0, protection: 0 } }),
+            lifeMax: 6500, lifeMaxMod: 3105,
+        });
+        expect(unsortedStats(sent, sources()).life).toBe(3105);
     });
     it('subtracts what the readable sources give', () => {
         const u = unsortedStats(server, sources({ 8: { defense: 5 } }, ['ISBSTR:2:4;ISBLIFE:4:100;MDEF:f:2;']));

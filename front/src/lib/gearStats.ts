@@ -89,9 +89,10 @@ function serverTotals(panel: ownerPanel): Partial<Record<GearStatKey, number>> {
     return {
         str: sum(p.str), int: sum(p.int), dex: sum(p.dex), will: sum(p.will), luck: sum(p.luck),
         attackMin: sum(p.attackMin), attackMax: sum(p.attackMax), balance: sum(p.balance),
-        life: panel.lifeMax + panel.lifeMaxMod,
-        mana: panel.manaMax + panel.manaMaxMod,
-        stamina: panel.staminaMax + panel.staminaMaxMod,
+        // The max values already contain their mods.
+        life: panel.lifeMax,
+        mana: panel.manaMax,
+        stamina: panel.staminaMax,
         defense: p.base.defense + panel.defenseMod,
         protection: p.base.protection + panel.protectionMod,
         magicAttack: panel.magicAttackMod,

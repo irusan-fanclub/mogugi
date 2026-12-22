@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import type { SourceGroup, SourceRow } from '@/lib/gearSources';
+import { IN_BASE_IDS, IN_BASE_LABEL, type SourceGroup, type SourceRow } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import DButton from '../../ui/DButton.vue';
 
@@ -42,6 +42,7 @@ function toggleAll() {
                 <button type="button" class="toggle" :aria-expanded="open.has(g.id)" @click="toggle(g.id)">
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
+                <span v-if="IN_BASE_IDS.includes(g.id)" class="in-base">（{{ IN_BASE_LABEL }}）</span>
               </th>
               <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(g.total[c.key], c.percent) }}</td>
             </tr>
@@ -69,7 +70,7 @@ function toggleAll() {
         </tfoot>
       </table>
     </div>
-    <div class="note">細工、遺物等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
+    <div class="note">細工、遺物、才能等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
   </div>
 </template>
 
@@ -93,6 +94,8 @@ tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--
 thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
 .unsorted th, .unsorted td { color: var(--c-text-dim); }
+/* On its own line, so it does not widen the sticky first column. */
+.in-base { display: block; padding-left: var(--space-4); font-size: var(--fs-xs); color: var(--c-text-dim); }
 .toggle {
     display: inline-flex;
     align-items: center;

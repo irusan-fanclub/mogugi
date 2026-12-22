@@ -257,15 +257,33 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(7) });
             mountTab();
             await select('skill');
-            expect(source('skill').textContent).toContain('—');
+            expect(source('skill').textContent).not.toContain('—');
+            expect(source('skill').textContent).toContain('已含在基礎素質');
+            expect(detail()).toContain('已含在基礎素質');
+            expect(detail()).not.toContain('—');
             ownerProfile.value = profile({ multiClass: arcana(7), skillRanks: { 59120: 18, 59121: 0, 59040: 5 } });
             await nextTick();
             const rows = qa('[data-detail] [data-skill]')
                 .map(e => Array.from(e.children, c => c.textContent));
             expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
+            expect(source('skill').textContent).toContain('2 招，已含在基礎素質');
+            expect(detail()).toContain('已含在基礎素質');
             ownerProfile.value = profile({ multiClass: arcana(7), skillRanks: {} });
             await nextTick();
             expect(source('skill').textContent).toContain('無');
+        });
+        it('marks arcana level bonuses as part of the base, talent bonuses not', async () => {
+            mountTab();
+            await select('arcana');
+            expect(source('arcana').textContent).toContain('已含在基礎素質');
+            expect(source('arcana').textContent).not.toContain('—');
+            expect(q('[data-detail-note]').textContent).toBe('已含在基礎素質');
+            expect(detail()).not.toContain('—');
+            await select('talent');
+            expect(source('talent').textContent).toContain('—');
+            expect(source('talent').textContent).not.toContain('基礎素質');
+            expect(detail()).toContain('—');
+            expect(detail()).not.toContain('基礎素質');
         });
         it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
             ownerEquipment.value = [worn(10, 2)];
@@ -378,6 +396,14 @@ describe('EquipmentTab', () => {
             expect(names().slice(0, 2).join()).toContain('頭盔');
             expect(names().join()).not.toContain('長劍');
         });
+        it('labels the groups already in the base and keeps their cells empty', () => {
+            mountTab();
+            const labels = groupRows().map(r => r.querySelector('th')!.textContent!.trim());
+            expect(labels.slice(-3)).toEqual(['技能加成（已含在基礎素質）', '才能等級加成', '秘法等級加成（已含在基礎素質）']);
+            for (const r of groupRows().slice(-3)) {
+                expect(new Set(Array.from(r.querySelectorAll('td'), c => c.textContent))).toEqual(new Set(['—']));
+            }
+        });
         it('offers the item name only on rows that are items', async () => {
             ownerEquipment.value = [worn(10, 2)];
             ownerProfile.value = profile({ ogham: [{ kind: 1, level: 3, options: [], slot: 1 }] });
@@ -416,7 +442,7 @@ describe('EquipmentTab', () => {
             await expandAll();
             expect(qa('[data-table] tr').indexOf(q('[data-unsorted-row]'))).toBe(qa('[data-table] tr').length - 2);
             expect(document.body.textContent).toContain(
-                '細工、遺物等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。');
+                '細工、遺物、才能等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。');
         });
         it('shows a dash for no data and ends with the stat row', () => {
             ownerEquipment.value = [worn(8, 1)];
@@ -426,7 +452,7 @@ describe('EquipmentTab', () => {
             expect(cells(groupRows()[1])[defense]).toBe('7');
             expect(cells(groupRows()[0])[defense]).toBe('—');
             expect(cells(q('[data-table] tfoot tr'))[defense]).toBe('7');
-            expect(document.body.textContent).toContain('細工、遺物等尚未計入');
+            expect(document.body.textContent).toContain('細工、遺物、才能等尚未計入');
         });
     });
 
