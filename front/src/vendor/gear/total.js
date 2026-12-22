@@ -67,8 +67,8 @@ function arcanaRows(gear, data, sync) {
     const values = String(data.arcanaBonus(c.classId, level, raceOf(gear))?.stat_bonus ?? '').split('|').map(Number);
     rows.push({ label: level === null ? '等級未知' : `Lv.${level}`, name, inBase: true, stats: statsOf(STAT_BONUS.map((stat, i) => ({ stat, value: values[i] || 0 }))) });
     if (c.classId !== currentClassId) continue;
-    if (sync.attack || sync.alchemy) {
-      rows.push({ label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
+    if (sync.attack || sync.alchemy || (sync.missing && c.arcanaLevel)) {
+      rows.push({ unmapped: sync.missing ? 1 : 0, label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
     }
     const awake = data.awakeningLevel(c.awakeningExp);
     const b = data.awakeningBonus(c.classId, awake);
@@ -225,7 +225,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     ) }));
   const all = total([{ stats: sources }, { stats: groups.at(-1).sum }]);
   const totals = statTotals(gear, all, { condition });
-  const missing = (keys, known) => { if (known === null) for (const k of keys) totals[k].partial = '未含素質換算'; };
+  const missing = (keys, known) => { if (known === null) for (const k of keys) totals[k].partial = ['未含素質換算', totals[k].partial].filter(Boolean).join('、'); };
+  // A number the tables do not have is not 0: the totals it belongs to say so.
+  const lacks = [...[main, ...offHeld].map(at).flatMap((e) => (e && ergEffects(e.item, data)?.lacks) ?? []),
+    ...(sync.missing && current?.arcanaLevel ? (arcanaOf(classId).sync.kind === 'alchemy' ? ALCHEMY : ['attackMax']) : [])];
+  for (const k of lacks) totals[k].partial = '缺遊戲資料';
   missing(['attackMax', 'attackMin'], attack);
   missing(['balance'], balance);
   missing(ALCHEMY, alchemy);

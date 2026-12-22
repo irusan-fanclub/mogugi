@@ -93,6 +93,8 @@ export function buildGearData(tables) {
   }
   const syncRows = indexBy(rows('arcana_level'), (r) => key(r.class_id, r.arcana_level));
   const ergRows = indexBy(rows('erg_weapon_ability'), (r) => key(r.is_dark, r.erg_type_id, r.erg_level, r.weapon_set_id));
+  // The tables leave out a column that is empty in a row, so only a column no row has is really missing.
+  const ergColumns = new Set([...ergRows.values()].flatMap(Object.keys));
   const egoRows = indexBy(rows('ego_ability'), (r) => r.ego_ability_id);
 
   return {
@@ -126,6 +128,7 @@ export function buildGearData(tables) {
     arcanaBonus: (classId, level, race) => byRace(classBonus, race, classId, level),
     arcanaSync: (classId, level) => syncRows.get(key(classId, level)) ?? null,
     rank: (skillId, level, race) => byRace(ranks, race, skillId, level),
+    ergColumn: (name) => ergColumns.has(name),
     erg: ({ dark, type, level, weaponSet }) => ergRows.get(key(dark ? 1 : 0, type, level, weaponSet)) ?? null,
     ego(type, localId) {
       const r = egoRows.get(type * 10000 + localId);

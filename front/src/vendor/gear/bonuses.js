@@ -63,14 +63,17 @@ export function upgradeEffects(item, gear, { pocket = '', unmet } = {}) {
 const ERG_STATS = { 8: ['magicAttack'], 9: ['magicAttack'], 10: ALCHEMY };
 for (const set of [1, 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18]) ERG_STATS[set] = ['attackMin', 'attackMax'];
 
-/** Basic effect of the (not dark) erg of a weapon, or null: { level, effects, unmapped }. */
+/** Basic effect of the (not dark) erg of a weapon, or null: { level, effects, unmapped }.
+ * lacks: the stats it raises by a number the tables do not have; that line is in unmapped. */
 export function ergEffects(item, data) {
   const meta = parseMeta(item.metadata, ITEM_KEYS);
   const set = Number(meta.IMEWSI);
   const level = Number(meta.IMEEL);
   const value = data.erg({ dark: false, type: Number(meta.IMEET), level, weaponSet: set })?.base_var1;
-  if (!value) return null;
-  return ERG_STATS[set] ? { level, effects: same(ERG_STATS[set], value), unmapped: [] } : { level, effects: [], unmapped: [{ set, value }] };
+  if (!set || !level) return null;
+  const stats = ERG_STATS[set];
+  if (stats && Number.isFinite(value)) return { level, effects: same(stats, value), unmapped: [] };
+  return { level, effects: [], unmapped: value === 0 ? [] : [{ set, value }], ...(stats && { lacks: stats }) };
 }
 
 export function blessEffects(item) {

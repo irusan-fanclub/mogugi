@@ -41,10 +41,12 @@ export function masteryAttack(kind, weaponAttack) {
   return { attackMin: add(0), attackMax: add(1) };
 }
 
-/** What the arcana sync adds to the window. sync: of the arcana definition; row: arcana_level of the current class. → { attack, alchemy } */
+/** What the arcana sync adds to the window. sync: of the arcana definition; row: arcana_level of the current class. → { attack, alchemy, missing } */
 export function syncBonus(sync, kind, row) {
-  const value = (what) => (sync?.kind === what ? row?.[sync.column] ?? 0 : 0);
-  return { attack: value(kind), alchemy: value('alchemy') };
+  const found = row?.[sync?.column];
+  const value = (what) => (sync?.kind === what && Number.isFinite(found) ? found : 0);
+  // Without the number in the tables the sync counts nothing, and the source table says so.
+  return { attack: value(kind), alchemy: value('alchemy'), missing: Boolean(sync) && [kind, 'alchemy'].includes(sync.kind) && !Number.isFinite(found) };
 }
 
 export function balanceBonus(dex) {
