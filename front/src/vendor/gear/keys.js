@@ -1,0 +1,46 @@
+// The metadata keys the page reads. mogugi uses this file to leave everything else out of a code, so nothing that
+// could tell who someone is gets shared: a key added here must reach mogugi too, and older codes will lack it.
+// parseMeta() drops unlisted keys, so a key cannot be used without being listed.
+
+/** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
+export const SET_ROLLS = {
+  dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
+  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
+  // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
+  continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
+};
+
+/** metadata of items. EHLV, EHTY and MIESBG are only shown; the rest is used in calculations. */
+export const ITEM_KEYS = new RegExp(`^(?:${[
+  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI',
+  'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
+  'EHLV', 'EHTY', 'MIESBG',
+].join('|')})$`);
+
+/** metadata of totems */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG)|IMITAAD|IMITBD|IMITCD|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+
+/** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
+export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
+
+/** params of conditions, by condition id. Other conditions are only looked up by id. */
+export const CONDITION_KEYS = { 1175: /^\d+$/ };
+
+const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
+const NUMBERS = /^[\d,]*$/;
+
+/** The value a code may hold for a key, or null. A pet slot only says whether it is taken. */
+function allowed(key, value) {
+  if (key.startsWith('PHSLOT')) return value === '' ? '' : '1';
+  return (key === 'MIESUI' ? NUMBERS : NUMBER).test(value) ? value : null;
+}
+
+/** `KEY:type:value;…` with only the listed keys and values of the right form. */
+export function trimMeta(text, keys) {
+  if (typeof text !== 'string') return '';
+  return text.split(';').map((token) => {
+    const [key, type, ...rest] = token.split(':');
+    const value = rest.length && keys.test(key) ? allowed(key, rest.join(':')) : null;
+    return value === null ? '' : `${key}:${type}:${value};`;
+  }).join('');
+}

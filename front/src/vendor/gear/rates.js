@@ -1,4 +1,5 @@
 // Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg.
+import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
 import { echoList, metalwareList, oghamList, relicList } from './bonuses.js';
@@ -74,7 +75,7 @@ export function rateNames(classId) {
 
 /** Erg of the main weapon. Dark erg replaced the normal one in the only measured case, so the larger counts. */
 export function ergRate(item, weaponSet, data) {
-  const meta = parseMeta(item?.metadata);
+  const meta = parseMeta(item?.metadata, ITEM_KEYS);
   if (Number(meta.IMEWSI) !== weaponSet) return 0;
   const value = (dark, type, level) => data.erg({ dark, type: Number(type), level: Number(level), weaponSet })?.base_var1 ?? 0;
   return Math.max(value(false, meta.IMEET, meta.IMEEL), value(true, meta.IMDEET, meta.IMDEEL));

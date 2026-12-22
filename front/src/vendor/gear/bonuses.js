@@ -1,5 +1,6 @@
 // Sources that need the gamedata tables. Each returns rows to list, with `effects` for the stat columns.
 import { armourKind } from './armour-kind.js';
+import { CONDITION_KEYS, ITEM_KEYS, SET_ROLLS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM, sumEffects } from './sources.js';
@@ -55,14 +56,6 @@ export function blessEffects(item) {
   return { effects, unmapped };
 }
 
-// Rolled points of a set element; iruneko itemrecord-metadata.md.
-const ROLLED = {
-  dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
-  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
-  // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
-  continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
-};
-
 function setStats(name) {
   if (/^criticaldamageup(_sp)?$/i.test(name)) return same(['critDamage'], 7);
   if (/^magicattackplus_sp$/i.test(name)) return same(['magicAttack'], 15);
@@ -75,9 +68,9 @@ function setStats(name) {
 export function setList(items, data) {
   const sets = new Map();
   for (const item of items) {
-    const meta = parseMeta(item.metadata);
+    const meta = parseMeta(item.metadata, ITEM_KEYS);
     for (const r of data.itemSets.get(item.id) ?? []) {
-      const rolled = r.points_min === r.points_max ? r.points_min : Number(meta[`SI_${ROLLED[r.element_name.toLowerCase()]}`] ?? NaN);
+      const rolled = r.points_min === r.points_max ? r.points_min : Number(meta[`SI_${SET_ROLLS[r.element_name.toLowerCase()]}`] ?? NaN);
       const points = rolled + (Number(meta[`IMSIUV${r.set_element_id}`]) || 0);
       sets.set(r.set_element_id, (sets.get(r.set_element_id) ?? 0) + points);
     }
@@ -104,7 +97,7 @@ const STONE_STAT = ['str', 'int', 'dex', 'will', null]; // black gives life, man
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
 export function echoList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 62 && e.pocket <= 64).map(({ pocket, item }) => {
-    const meta = parseMeta(item.metadata);
+    const meta = parseMeta(item.metadata, ITEM_KEYS);
     const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
     const stat = STONE_STAT[colour];
@@ -137,12 +130,12 @@ export function oghamList(gear, data) {
 /** Relics with an arcana skill bonus; value is the percentage shown in game. enabled: enchants on it only work with such an option. */
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
-    const option = data.optionsets[parseMeta(item.metadata).IMROM];
+    const option = data.optionsets[parseMeta(item.metadata, ITEM_KEYS).IMROM];
     const value = list(item.relicEffects)[0]?.value ?? null;
     const m = /relic_of_murias\s*,\s*[\d.]+\s*,\s*(\d+)\s*,\s*(\d+)/.exec(option?.option_list ?? '');
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
-      enabled: Boolean(Number(parseMeta(item.metadata).IMROM)),
+      enabled: Boolean(Number(parseMeta(item.metadata, ITEM_KEYS).IMROM)),
       text: option ? String(option.description ?? '').replace('{0}', value ?? '?') : null,
       skillId: m ? Number(m[1]) : null, variable: m ? Number(m[2]) : null, value,
     };
@@ -242,7 +235,7 @@ const RARITY_STAT = { 4: 'life', 8: 'mana', 9: 'stamina' };
 export function rarityEffects(worn, base) {
   const percent = {};
   for (const { item } of worn) {
-    const meta = parseMeta(item.metadata);
+    const meta = parseMeta(item.metadata, ITEM_KEYS);
     const stat = RARITY_STAT[meta.IMRBT];
     if (stat && Number.isFinite(Number(meta.IMRBV))) percent[stat] = (percent[stat] ?? 0) + Number(meta.IMRBV);
   }
@@ -271,7 +264,7 @@ export function conditionList(gear, data) {
   const rows = [];
   const medal = at(EVENT_MEDAL);
   if (medal) {
-    const given = Object.entries(parseMeta(medal.params)).filter(([, v]) => Number(v)).map(([k, v]) => [Number(k), Number(v)]);
+    const given = Object.entries(parseMeta(medal.params, CONDITION_KEYS[EVENT_MEDAL])).filter(([, v]) => Number(v)).map(([k, v]) => [Number(k), Number(v)]);
     const effects = sumEffects(given.flatMap(([key, value]) => (MEDAL_STATS[key] ?? []).map((stat) => ({ stat, value }))));
     const unmapped = given.filter(([key]) => MEDAL_OTHERS.includes(key)).map(([key, value]) => `${key}:${value}`);
     if (Object.keys(effects).length || unmapped.length) rows.push({ label: '活動期間', name: name(EVENT_MEDAL), effects: Object.entries(effects).map(([stat, value]) => ({ stat, value })), unmapped });

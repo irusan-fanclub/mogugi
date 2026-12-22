@@ -1,4 +1,5 @@
 import { enchantCondition } from './conditions.js';
+import { ITEM_KEYS, TOTEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 
 export const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
@@ -49,7 +50,7 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
   if (WEAPON_POCKETS.includes(pocket)) for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
   add('defense', item.defense);
   add('protection', item.protection);
-  const meta = parseMeta(item.metadata);
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
   add('magicDefense', Number(meta.MDEF));
   add('magicProtection', Number(meta.MPROT));
 
@@ -77,7 +78,7 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.
-const TOTEM_META = {
+export const TOTEM_META = {
   MDEF: ['magicDefense'], ISBLIFE: ['life'], ISBMANA: ['mana'], ISBSTAM: ['stamina'],
   ISBSTR: ['str'], ISBDEX: ['dex'], ISBINT: ['int'], ISBWILL: ['will'], ISBLUCK: ['luck'],
   ISBMAGICDMG: ['magicAttack'], IMITAAD: ALCHEMY, IMITBD: ['extraDamage'], IMITCD: ['critDamage'],
@@ -100,7 +101,7 @@ export function totemList(gear, names) {
     const effects = [];
     const unmapped = [];
     for (const stat of ['attackMax', 'defense']) if (item[stat]) effects.push({ stat, value: item[stat] });
-    const meta = parseMeta(item.metadata);
+    const meta = parseMeta(item.metadata, TOTEM_KEYS);
     for (const [key, stats] of Object.entries(TOTEM_META)) {
       if (Number(meta[key])) effects.push(...effectsOf(stats, Number(meta[key])));
     }

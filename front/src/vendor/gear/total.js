@@ -1,4 +1,5 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
+import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
@@ -100,7 +101,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const offHeld = off.filter(at);
   const egos = egoList(gear, data).filter((e) => pockets.includes(e.pocket));
   // The game adds these while the gun has bullets; the code does not say whether it has.
-  const meta = parseMeta(at(main)?.item.metadata);
+  const meta = parseMeta(at(main)?.item.metadata, ITEM_KEYS);
   const bullets = [{ stat: 'attackMax', value: Number(meta.GBAMAX) }, { stat: 'attackMin', value: Number(meta.GBAMIN) }].filter((e) => e.value);
   const weapon = [
     itemRow('主手', at(main), gear, data, unmet),

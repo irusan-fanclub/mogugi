@@ -1,3 +1,4 @@
+import { FARM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { sumEffects } from './sources.js';
 
@@ -9,7 +10,7 @@ const ENHANCE = {
 function enhancement(text) {
   const effects = [];
   const unmapped = [];
-  for (const [key, raw] of Object.entries(parseMeta(text))) {
+  for (const [key, raw] of Object.entries(parseMeta(text, FARM_KEYS))) {
     const value = Number(raw);
     if (!/^E[A-Z]{2}$/.test(key) || key === 'ETL' || !value) continue;
     if (ENHANCE[key]) effects.push({ stat: ENHANCE[key], value });
@@ -29,7 +30,7 @@ export function modelKind({ local_name: name = '', description: text = '', is_en
 }
 
 /** For models the tables do not know. */
-const guessKind = (name, text) => (/特別模型$/.test(name ?? '') || parseMeta(text).ETL !== undefined || enhancement(text).effects.length ? 'special' : 'ordinary');
+const guessKind = (name, text) => (/特別模型$/.test(name ?? '') || parseMeta(text, FARM_KEYS).ETL !== undefined || enhancement(text).effects.length ? 'special' : 'ordinary');
 
 /** Of each kind only the highest value of a stat counts; the first one wins a tie. */
 function keepHighest(rows) {
@@ -52,7 +53,7 @@ function keepHighest(rows) {
 function petRows(placed, houses) {
   return placed.flatMap(({ facility, text }) => {
     const house = houses?.[facility];
-    const meta = parseMeta(text);
+    const meta = parseMeta(text, FARM_KEYS);
     return (house?.slots ?? []).map((slot, i) => {
       const resting = Boolean(meta[`PHSLOT${i + 1}`]);
       const given = resting ? slot.effects : [];
