@@ -78,6 +78,10 @@ const (
 	snapshotTypeElem   = 6
 )
 
+// statFromSnapshot is a reserved key, no real stat id: ParseStatSnapshot sets
+// it so a merged table remembers that it has been through a snapshot.
+const statFromSnapshot uint16 = math.MaxUint16
+
 // StatTable maps a stat id to its value.
 type StatTable map[uint16]float64
 
@@ -126,6 +130,7 @@ func ParseStatSnapshot(msg Message) StatTable {
 		return nil
 	}
 	st := make(StatTable, statSnapshotLastId)
+	st[statFromSnapshot] = 1
 	if msg[snapshotTypeElem].Type() == MessageElemTypeInt {
 		st[StatType] = float64(msg[snapshotTypeElem].Data().(uint32))
 	}
@@ -202,7 +207,7 @@ type Panel struct {
 	MagicDefenseMod    float64 `json:"magicDefenseMod"`
 	MagicProtectionMod float64 `json:"magicProtectionMod"`
 
-	// Parts is nil until a snapshot, Limits until a 0xAF56.
+	// Parts is nil until a snapshot, Limits until a 0xAF5A.
 	Parts  *PanelParts `json:"parts"`
 	Limits *StatLimits `json:"limits"`
 }
@@ -245,7 +250,7 @@ type WeaponAttackParts struct {
 	Knuckle       [2]float64 `json:"knuckle"`
 }
 
-// StatLimits is how much the arcana total level raises each cap (0xAF56).
+// StatLimits is how much the arcana total level raises each cap (0xAF5A).
 type StatLimits struct {
 	Life     float64 `json:"life"`
 	Mana     float64 `json:"mana"`
@@ -259,7 +264,7 @@ type StatLimits struct {
 	Balance  float64 `json:"balance"`
 }
 
-// ParseStatLimits reads a 0xAF56 body: Int 10, then ten Shorts.
+// ParseStatLimits reads a 0xAF5A body: Int 10, then ten Shorts.
 func ParseStatLimits(msg Message) (StatLimits, bool) {
 	const count = 10
 	if len(msg) <= count || msg[0].Type() != MessageElemTypeInt || msg[0].Data().(uint32) != count {
@@ -348,8 +353,8 @@ func (t StatTable) Panel(limits *StatLimits) Panel {
 
 		Limits: limits,
 	}
-	// Only a snapshot carries the level and the base values.
-	if p.Level != 0 {
+	// Without a snapshot the unsent stats would read as 0.
+	if _, ok := t[statFromSnapshot]; ok {
 		p.Parts = t.parts()
 	}
 

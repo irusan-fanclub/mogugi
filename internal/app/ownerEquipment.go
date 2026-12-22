@@ -205,14 +205,21 @@ func (t *eventPublisher) handleOwnerItemMove(p *packet.GamePacket) {
 	}
 }
 
-// handleStatLimits keeps the owner's 0xAF56 cap bonuses for the panel.
+// handleStatLimits keeps the owner's 0xAF5A cap bonuses for the panel.
 func (t *eventPublisher) handleStatLimits(p *packet.GamePacket) {
-	limits, ok := packet.ParseStatLimits(p.Msg)
 	t.Lock()
-	if !ok || p.Id != t.ownerId {
-		t.Unlock()
+	isOwner := p.Id == t.ownerId
+	t.Unlock()
+	if !isOwner {
 		return
 	}
+
+	limits, ok := packet.ParseStatLimits(p.Msg)
+	if !ok {
+		logger.Printf("%s: unrecognised stat limits body elems=%d", p.Op, len(p.Msg))
+		return
+	}
+	t.Lock()
 	t.statLimits = &limits
 	stats := t.ownerStatsIfChangedLocked(p.At.Unix())
 	t.Unlock()

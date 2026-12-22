@@ -79,7 +79,7 @@ type eventPublisher struct {
 	ownerItems       map[uint64]packet.InventoryItem // local character's items by ItemEID (0x5209 + equip changes); nil until a snapshot
 	lastOwnerPanel   *packet.Panel                   // last EventOwnerStats payload, for dedupe
 	lastOwnerStatsAt int64                           // unix-second of lastOwnerPanel's publish, for the current-value throttle
-	statLimits       *packet.StatLimits              // owner's 0xAF56 cap bonuses; nil until received
+	statLimits       *packet.StatLimits              // owner's 0xAF5A cap bonuses; nil until received
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot

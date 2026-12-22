@@ -215,7 +215,7 @@ func TestParseStatLimits(t *testing.T) {
 
 // Every id carries its own number, so a swapped slot shows.
 func TestPanelParts(t *testing.T) {
-	st := StatTable{StatLevel: 200}
+	st := StatTable{statFromSnapshot: 1}
 	for _, id := range []uint16{
 		30, 33, 36, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64,
 		66, 67, 68, 69, 93, 95, 97, 98, 109, 110, 118, 119, 120, 123, 124, 127, 128,
@@ -254,7 +254,7 @@ func TestPanelParts(t *testing.T) {
 
 // Short stats arrive unsigned on the wire: 65531 is -5.
 func TestPanelPartsSigned(t *testing.T) {
-	st := StatTable{StatLevel: 200}
+	st := StatTable{statFromSnapshot: 1}
 	for _, id := range []uint16{66, 69, 95, 98, 109, 120, 205} {
 		st[id] = 65531
 	}
@@ -273,10 +273,10 @@ func TestPanelPartsSigned(t *testing.T) {
 
 func TestPanelPartsAndLimitsPresence(t *testing.T) {
 	limits := &StatLimits{Str: 950}
-	if p := (StatTable{StatStr: 10}).Panel(limits); p.Parts != nil {
+	if p := (StatTable{StatLevel: 200, StatStr: 10}).Panel(limits); p.Parts != nil {
 		t.Errorf("parts without a snapshot = %+v, want nil", p.Parts)
 	}
-	dual := StatTable{StatLevel: 200, StatRightAttackMax: 499, StatLeftAttackMax: 436, 119: 14}
+	dual := StatTable{statFromSnapshot: 1, StatRightAttackMax: 499, StatLeftAttackMax: 436, 119: 14}
 	p := dual.Panel(limits)
 	if !p.DualWield || p.Parts == nil || p.Parts.WeaponAttack.Melee[0] != 14 {
 		t.Errorf("dual wield parts = %+v", p.Parts)
@@ -302,5 +302,29 @@ func TestPanelPartsAndLimitsPresence(t *testing.T) {
 		if strings.HasSuffix(key, "Total") || strings.HasPrefix(key, "gearAttack") {
 			t.Errorf("unexpected field %s", key)
 		}
+	}
+}
+
+// Deltas alone leave unsent stats unknown, even once a level-up names the level.
+func TestPanelPartsNeedASnapshot(t *testing.T) {
+	delta := ParseStatUpdate(statUpdateMsg(2,
+		NewMessageElemInt(40), NewMessageElemShort(200),
+		NewMessageElemInt(48), NewMessageElemFloat(7)))
+	only := StatTable{}
+	only.Merge(delta)
+	if p := only.Panel(nil); p.Parts != nil {
+		t.Fatalf("parts from deltas alone = %+v", p.Parts)
+	}
+
+	stats := make([]IMessageElem, 47-26+1)
+	for i := range stats {
+		stats[i] = NewMessageElemFloat(100)
+	}
+	st := StatTable{}
+	st.Merge(ParseStatSnapshot(snapshotMsg(stats...)))
+	st.Merge(delta)
+	p := st.Panel(nil)
+	if p.Parts == nil || p.Parts.Str[0] != 100 || p.Parts.Str[1] != 7 {
+		t.Fatalf("parts after snapshot and delta = %+v", p.Parts)
 	}
 }

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/hex"
 	"encoding/json"
 	"reflect"
@@ -617,6 +618,33 @@ func statLimitsPacket(id uint64, str uint16) *packet.GamePacket {
 		msg = append(msg, packet.NewMessageElemShort(v))
 	}
 	return &packet.GamePacket{At: time.Unix(1000, 0), Op: packet.OpcodeMultiClassTotalBonus, Id: id, Msg: msg}
+}
+
+func TestStatLimits_LogsUnrecognisedOwnerBody(t *testing.T) {
+	var buf bytes.Buffer
+	old := logger.Writer()
+	logger.SetOutput(&buf)
+	defer logger.SetOutput(old)
+
+	p := newTestPublisher()
+	p.ownerId = 42
+	bad := statLimitsPacket(7, 950)
+	bad.Msg = bad.Msg[:3]
+	p.handlePacket(bad)
+	if buf.Len() != 0 {
+		t.Fatalf("foreign body logged: %q", buf.String())
+	}
+	bad.Id = 42
+	p.handlePacket(bad)
+	if !strings.Contains(buf.String(), "unrecognised stat limits body elems=3") {
+		t.Fatalf("log=%q", buf.String())
+	}
+}
+
+func TestStatLimits_OpcodeOfClientV175(t *testing.T) {
+	if packet.OpcodeMultiClassTotalBonus != 0xAF5A {
+		t.Fatalf("opcode = 0x%X, want 0xAF5A", uint32(packet.OpcodeMultiClassTotalBonus))
+	}
 }
 
 func TestStatLimits_RepublishOwnerPanel(t *testing.T) {

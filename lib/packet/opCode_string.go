@@ -64,7 +64,7 @@ var OpCodeStringMap = map[uint32]string{
 	0xA926:    "OpcodeBGMPlay",
 	0xA9A0:    "OpcodeDynamicRegionList",
 	0xAA99:    "OpcodePrivateFarm",
-	0xAF56:    "OpcodeMultiClassTotalBonus",
+	0xAF5A:    "OpcodeMultiClassTotalBonus",
 	0xAFCC:    "OpcodeMissionStart",
 	0xAFF5:    "OpcodePartyLootStart",
 	0xAFF6:    "OpcodePartyLootOwn",
