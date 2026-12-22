@@ -23,7 +23,7 @@ async function inflateToText(base64url: string): Promise<string> {
 }
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
-    name: 'x', panel: null, profile: null, equipment: [], totems: null, farm: null, conditions: null,
+    name: 'x', panel: null, profile: null, equipment: [], totems: null, magicCircles: null, farm: null, conditions: null,
     version: 'v1', now: new Date(2026, 0, 1),
     ...over,
 });

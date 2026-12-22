@@ -258,6 +258,16 @@ export type eventOwnerEquipment = eventBase & {
     Items: ownerEquipmentItem[];
     /** Activated totems from any pocket; null when unread, missing from older recordings. */
     Totems?: ownerEquipmentItem[] | null;
+    /** Null when unread, missing from older recordings. */
+    MagicCircles?: ownerMagicCircles | null;
+}
+
+export type magicCircle = { ability: number; level: number }
+
+/** 4 sets of 3 cells as of the login at `at`: null = empty, ability 0 = not found in the inventory. */
+export type ownerMagicCircles = {
+    at: number;
+    sets: (magicCircle | null)[][];
 }
 
 /** packet.Panel: what the wire determines of the character window. */

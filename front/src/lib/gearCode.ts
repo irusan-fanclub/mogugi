@@ -1,5 +1,5 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
-import type { ownerCondition, ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
+import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
 import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
@@ -13,6 +13,7 @@ export interface GearInput {
     profile: ownerProfile | null;
     equipment: ownerEquipmentItem[];
     totems: ownerEquipmentItem[] | null;
+    magicCircles: ownerMagicCircles | null;
     farm: FarmRecord | null;
     conditions: ownerCondition[] | null;
     version: string;
@@ -35,6 +36,12 @@ function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
 function gearCondition({ id, params }: ownerCondition) {
     const keys = CONDITION_KEYS[id];
     return { id, params: keys ? trimMeta(params, keys) : '' };
+}
+
+/** The game does not send later changes of the sets, so they carry the time of the login. */
+function gearMagicCircles({ at, sets }: ownerMagicCircles) {
+    const cell = (c: magicCircle | null) => c && { ability: c.ability, level: c.level };
+    return { setsAt: localIso(new Date(at * 1000)), sets: sets.map(set => set.map(cell)) };
 }
 
 function localIso(d: Date): string {
@@ -62,6 +69,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
     if (i.profile && i.totems) gear.totems = i.totems.map(e => gearItem(e, TOTEM_KEYS));
+    if (i.profile && i.magicCircles) gear.magicCircles = gearMagicCircles(i.magicCircles);
     if (skillRanks) gear.skillRanks = packRanks(skillRanks);
     // Matched here, not in the backend, so that moved gear keeps its weapon.
     if (egoWeapons) {

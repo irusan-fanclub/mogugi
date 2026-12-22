@@ -29,7 +29,7 @@ const profile = (): ownerProfile => ({
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
     name: NAME, panel, profile: profile(),
-    equipment: [worn(10, 'MDEF:f:10;')], totems: [worn(70)],
+    equipment: [worn(10, 'MDEF:f:10;')], totems: [worn(70)], magicCircles: null,
     farm: { recorded: true, count: 1, at: 0, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] },
     conditions: null,
     version: 'v9.9.9', now: new Date(2026, 0, 2, 3, 4, 5),
@@ -49,6 +49,22 @@ describe('encodeGear', () => {
         expect(code.startsWith('mogugi-gear:1:')).toBe(true);
         expect(code.slice('mogugi-gear:1:'.length)).toMatch(/^[A-Za-z0-9_-]+$/);
         expect(JSON.parse(await decode(code))).toEqual(buildGear(input()));
+    });
+});
+
+describe('buildGear magic circles', () => {
+    const cell = { ability: 274, level: 10, eid: 'x' };
+    const at = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
+
+    it('writes the sets with their login time, only ability and level', () => {
+        const sets = [[cell, null, { ability: 0, level: 0 }], [null, null, null], [null, null, null], [null, null, null]];
+        const { magicCircles } = buildGear(input({ magicCircles: { at, sets } })) as any;
+        expect(magicCircles.setsAt).toMatch(/^2026-01-02T03:04:05[+-]/);
+        expect(magicCircles.sets).toEqual([[{ ability: 274, level: 10 }, null, { ability: 0, level: 0 }], ...sets.slice(1)]);
+        expect(Object.keys(magicCircles)).toEqual(['setsAt', 'sets']);
+    });
+    it('leaves the field out while unread', () => {
+        expect(buildGear(input())).not.toHaveProperty('magicCircles');
     });
 });
 

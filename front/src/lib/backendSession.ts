@@ -8,7 +8,7 @@ import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import { onChestOpened, onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
-    captureStatus, liveParty, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, timeRangeMin, tuairim,
+    captureStatus, liveParty, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems, timeRangeMin, tuairim,
 } from '@/store';
 
 export interface BackendSession {
@@ -71,6 +71,7 @@ export function createBackendSession(opts: {
     const clearOwnerData = () => {
         ownerEquipment.value = [];
         ownerTotems.value = null;
+        ownerMagicCircles.value = null;
         ownerStats.value = null;
         ownerProfile.value = null;
         ownerConditions.value = null;
@@ -130,7 +131,9 @@ export function createBackendSession(opts: {
             };
         },
         party: (members) => { liveParty.value = members; },
-        ownerEquipment: (items, totems) => { ownerEquipment.value = items; ownerTotems.value = totems; },
+        ownerEquipment: (items, totems, magicCircles) => {
+            ownerEquipment.value = items; ownerTotems.value = totems; ownerMagicCircles.value = magicCircles;
+        },
         ownerStats: (panel) => { ownerStats.value = panel; },
         ownerProfile: (profile) => { ownerProfile.value = profile; },
         ownerConditions: (conditions) => { ownerConditions.value = conditions; },

@@ -50,15 +50,22 @@ describe('dispatchEvents', () => {
         const items = [{ pocket: 14, eid: '1', item: {} }];
         const totems = [{ pocket: 115, eid: '2', item: {} }];
         dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: items, Totems: totems } as unknown as protocols.eventBase], s);
-        expect(s.ownerEquipment).toHaveBeenCalledWith(items, totems);
+        expect(s.ownerEquipment).toHaveBeenCalledWith(items, totems, null);
         expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('passes the magic circles to the equipment sink', () => {
+        const s = sink();
+        const MagicCircles = { at: 5, sets: [[{ ability: 274, level: 10 }, null, null]] };
+        dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], Totems: [], MagicCircles } as unknown as protocols.eventBase], s);
+        expect(s.ownerEquipment).toHaveBeenCalledWith([], [], MagicCircles);
     });
 
     it('keeps a missing or null totem list unread', () => {
         for (const extra of [{}, { Totems: null }]) {
             const s = sink();
             dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], ...extra } as unknown as protocols.eventBase], s);
-            expect(s.ownerEquipment).toHaveBeenCalledWith([], null);
+            expect(s.ownerEquipment).toHaveBeenCalledWith([], null, null);
         }
     });
 

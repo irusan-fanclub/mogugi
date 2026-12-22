@@ -16,7 +16,7 @@ const panelKey = () => props.input.panel
 let latest = 0;
 // Field by field: freezing the page must not re-stamp an unchanged code.
 watch([
-    () => props.input.equipment, () => props.input.totems, panelKey,
+    () => props.input.equipment, () => props.input.totems, () => JSON.stringify(props.input.magicCircles), panelKey,
     () => props.input.profile, () => props.input.farm, () => props.input.name,
     () => props.input.conditions,
 ], async () => {

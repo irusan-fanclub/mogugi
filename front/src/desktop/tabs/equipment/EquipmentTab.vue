@@ -2,7 +2,7 @@
 import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap, skillNameMap,
-    ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems,
 } from '@/store';
 import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -31,6 +31,7 @@ const toast = useToast();
 const live = computed(() => ({
     equipment: ownerEquipment.value,
     totems: ownerTotems.value,
+    magicCircles: ownerMagicCircles.value,
     panel: ownerStats.value,
     profile: ownerProfile.value,
     farm: ownerFarm.value,
@@ -39,7 +40,7 @@ const live = computed(() => ({
 // With auto-update off the page freezes on the last refresh.
 const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean => typeof v === 'boolean'));
 const frozen = shallowRef<typeof live.value>({
-    equipment: [], totems: null, panel: null, profile: null, farm: null, name: '',
+    equipment: [], totems: null, magicCircles: null, panel: null, profile: null, farm: null, name: '',
 });
 // Conditions change far more often, so they are kept apart from the rest: only the model and the code read them.
 const frozenConditions = shallowRef<typeof ownerConditions.value>(null);
