@@ -4,7 +4,11 @@ import type { SourceGroup, SourceRow } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import DButton from '../../ui/DButton.vue';
 
-const props = defineProps<{ groups: SourceGroup[]; stats: Record<GearStatKey, number | null> }>();
+const props = defineProps<{
+    groups: SourceGroup[];
+    stats: Record<GearStatKey, number | null>;
+    unsorted: Record<GearStatKey, number | null>;
+}>();
 defineEmits<{ rowMenu: [e: MouseEvent, row: SourceRow] }>();
 
 const open = ref(new Set<string>());
@@ -51,6 +55,11 @@ function toggleAll() {
               </tr>
             </template>
           </template>
+          <!-- Not a source: it is in no total. -->
+          <tr class="unsorted" data-unsorted-row>
+            <th>未歸類</th>
+            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(unsorted[c.key], c.percent) }}</td>
+          </tr>
         </tbody>
         <tfoot>
           <tr>
@@ -60,7 +69,7 @@ function toggleAll() {
         </tfoot>
       </table>
     </div>
-    <div class="note">細工、遺物等尚未計入。</div>
+    <div class="note">細工、遺物等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
   </div>
 </template>
 
@@ -83,6 +92,7 @@ thead th { position: sticky; top: 0; z-index: 2; color: var(--c-text-dim); }
 tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--c-surface-2); border-top: 1px solid var(--c-line); }
 thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
+.unsorted th, .unsorted td { color: var(--c-text-dim); }
 .toggle {
     display: inline-flex;
     align-items: center;

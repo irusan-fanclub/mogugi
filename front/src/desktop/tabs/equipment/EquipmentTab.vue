@@ -9,7 +9,7 @@ import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { asHolder, makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
 import { buildSources, type SourceId, type SourceRow } from '@/lib/gearSources';
-import { gearStats } from '@/lib/gearStats';
+import { gearStats, unsortedStats } from '@/lib/gearStats';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import DButton from '../../ui/DButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
@@ -82,6 +82,8 @@ const groups = computed(() => buildSources({
     entries: entries.value, set: weaponSet.value, totems: totems.value, runes: runes.value,
 }));
 const stats = computed(() => gearStats(data.value.panel, groups.value));
+const unsorted = computed(() => unsortedStats(data.value.panel, groups.value));
+const capsUnknown = computed(() => !!data.value.panel?.parts && !data.value.panel.limits);
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
 /** Null when the arcana or the ranks were not read. */
@@ -152,7 +154,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
       </section>
       <section class="block">
         <h3 data-block-title>素質資訊</h3>
-        <StatInfo :stats="stats" :class-id="classId" @copy="copy" />
+        <StatInfo :stats="stats" :class-id="classId" :caps-unknown="capsUnknown" @copy="copy" />
       </section>
       <section class="block">
         <h3 data-block-title>素質來源</h3>
@@ -184,7 +186,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
       </section>
     </div>
 
-    <SourceTable class="block" :groups="groups" :stats="stats" @row-menu="rowMenu" />
+    <SourceTable class="block" :groups="groups" :stats="stats" :unsorted="unsorted" @row-menu="rowMenu" />
   </div>
 </template>
 

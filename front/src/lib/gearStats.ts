@@ -50,16 +50,27 @@ function baseValues(p: panelParts): Partial<Record<GearStatKey, number>> {
     };
 }
 
+/** Base plus readable sources per column, before the caps. */
+function sumUp(panel: ownerPanel | null, groups: SourceGroup[]) {
+    const base = panel?.parts ? baseValues(panel.parts) : {};
+    return GEAR_COLUMNS.map(({ key }) => {
+        const added = groups.flatMap(g => g.total[key] ?? []);
+        return {
+            key,
+            value: added.reduce((sum, v) => sum + v, base[key] ?? 0),
+            // Two weapons carry it, so there is no single total.
+            split: groups.some(g => g.split.includes(key)),
+            unknown: (NEEDS_BASE.includes(key) && base[key] === undefined) || (!base[key] && !added.length),
+        };
+    });
+}
+
+const byColumn = (entries: [GearStatKey, number | null][]) =>
+    Object.fromEntries(entries) as Record<GearStatKey, number | null>;
+
 /** Base values plus the readable sources; the server's own sums are not used. */
 export function gearStats(panel: ownerPanel | null, groups: SourceGroup[]): Record<GearStatKey, number | null> {
-    const base = panel?.parts ? baseValues(panel.parts) : {};
-    const out = Object.fromEntries(GEAR_COLUMNS.map(({ key }) => {
-        const added = groups.flatMap(g => g.total[key] ?? []);
-        const unknown = groups.some(g => g.split.includes(key))
-            || (NEEDS_BASE.includes(key) && base[key] === undefined)
-            || (!base[key] && !added.length);
-        return [key, unknown ? null : added.reduce((sum, v) => sum + v, base[key] ?? 0)];
-    })) as Record<GearStatKey, number | null>;
+    const out = byColumn(sumUp(panel, groups).map(c => [c.key, c.split || c.unknown ? null : c.value]));
 
     const limits = panel?.limits;
     if (limits) {
@@ -68,6 +79,34 @@ export function gearStats(panel: ownerPanel | null, groups: SourceGroup[]): Reco
         cap('balance', 80 + limits.balance);
     }
     return out;
+}
+
+/** The game's own totals, for the columns it sends one. */
+function serverTotals(panel: ownerPanel): Partial<Record<GearStatKey, number>> {
+    const p = panel.parts;
+    if (!p) return {};
+    const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    return {
+        str: sum(p.str), int: sum(p.int), dex: sum(p.dex), will: sum(p.will), luck: sum(p.luck),
+        attackMin: sum(p.attackMin), attackMax: sum(p.attackMax), balance: sum(p.balance),
+        life: panel.lifeMax + panel.lifeMaxMod,
+        mana: panel.manaMax + panel.manaMaxMod,
+        stamina: panel.staminaMax + panel.staminaMaxMod,
+        defense: p.base.defense + panel.defenseMod,
+        protection: p.base.protection + panel.protectionMod,
+        magicAttack: panel.magicAttackMod,
+        magicDefense: panel.magicDefenseMod,
+        magicProtection: panel.magicProtectionMod,
+    };
+}
+
+/** What the server total holds beyond base and readable sources, before the caps. */
+export function unsortedStats(panel: ownerPanel | null, groups: SourceGroup[]): Record<GearStatKey, number | null> {
+    const server = panel ? serverTotals(panel) : {};
+    return byColumn(sumUp(panel, groups).map(c => {
+        const total = server[c.key];
+        return [c.key, total === undefined || c.split ? null : total - c.value];
+    }));
 }
 
 /** One decimal at most; a dash when unknown. */

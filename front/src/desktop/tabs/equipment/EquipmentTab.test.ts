@@ -319,6 +319,17 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(big()).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
         });
+        it('says the caps are unknown only when the character was read without them', async () => {
+            const note = () => q('[data-stat-note]').textContent!.trim();
+            const plain = '由基礎素質與讀得到的來源相加，部分來源未計入';
+            mountTab();
+            expect(note()).toBe(plain);
+            ownerStats.value = panel({ parts }); await nextTick();
+            expect(note()).toBe(`${plain}；上限未知`);
+            ownerStats.value = panel({ parts, limits: { str: 0, int: 0, dex: 0, will: 0, luck: 0, balance: 0 } });
+            await nextTick();
+            expect(note()).toBe(plain);
+        });
         it('copies "label value" from the context menu', async () => {
             const writeText = vi.fn().mockResolvedValue(undefined);
             stubClipboard(writeText);
@@ -377,6 +388,35 @@ describe('EquipmentTab', () => {
             expect(menu()).toEqual([]);
             row('長劍').dispatchEvent(ev()); await nextTick();
             expect(menu()).toEqual(['複製物品名']);
+        });
+        it('puts the unsorted remainder above the stat row without adding it', async () => {
+            const zero = { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 };
+            ownerStats.value = panel({
+                parts: {
+                    str: [100, 0, -7, 0, 0, 0], int: [0], dex: [0], will: [0], luck: [0],
+                    attackMin: [0], attackMax: [0], balance: [0], base: zero,
+                },
+                defenseMod: 7,
+            });
+            ownerEquipment.value = [worn(8, 1)];
+            mountTab();
+            const column = (label: string) => qa('[data-table] thead th').findIndex(c => c.textContent === label) - 1;
+            const cell = (row: Element, label: string) => row.querySelectorAll('td')[column(label)].textContent!.trim();
+            const row = q('[data-unsorted-row]');
+            expect(row.querySelector('th')!.textContent!.trim()).toBe('未歸類');
+            expect(row.querySelector('button')).toBeNull();
+            expect(cell(row, '力量')).toBe('-7');
+            expect(cell(row, '防禦')).toBe('0');
+            expect(cell(row, '暴擊傷害')).toBe('—');
+            const rows = qa('[data-table] tr');
+            expect(rows.indexOf(row)).toBe(rows.length - 2);
+            const total = q('[data-table] tfoot tr');
+            expect(cell(total, '力量')).toBe('100');
+            expect(cell(total, '防禦')).toBe('7');
+            await expandAll();
+            expect(qa('[data-table] tr').indexOf(q('[data-unsorted-row]'))).toBe(qa('[data-table] tr').length - 2);
+            expect(document.body.textContent).toContain(
+                '細工、遺物等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。');
         });
         it('shows a dash for no data and ends with the stat row', () => {
             ownerEquipment.value = [worn(8, 1)];

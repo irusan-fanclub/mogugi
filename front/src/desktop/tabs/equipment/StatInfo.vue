@@ -3,7 +3,12 @@ import { computed } from 'vue';
 import { bigStats, fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import { useContextMenu } from '../../ui/useContextMenu';
 
-const props = defineProps<{ stats: Record<GearStatKey, number | null>; classId: number }>();
+const props = defineProps<{
+    stats: Record<GearStatKey, number | null>;
+    classId: number;
+    /** The character was read without the cap increases, so nothing is capped. */
+    capsUnknown: boolean;
+}>();
 const emit = defineEmits<{ copy: [text: string] }>();
 const ctx = useContextMenu();
 
@@ -55,7 +60,9 @@ function menu(e: MouseEvent, s: Entry) {
         <dd data-value>{{ s.value }}</dd>
       </div>
     </dl>
-    <div class="note">由基礎素質與讀得到的來源相加，部分來源未計入</div>
+    <div class="note" data-stat-note>
+      由基礎素質與讀得到的來源相加，部分來源未計入{{ capsUnknown ? '；上限未知' : '' }}
+    </div>
   </div>
 </template>
 

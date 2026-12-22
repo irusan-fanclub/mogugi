@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GEAR_COLUMNS, bigStats, gearStats } from './gearStats';
+import { GEAR_COLUMNS, bigStats, gearStats, unsortedStats } from './gearStats';
 import { buildSources } from './gearSources';
 import type { IndexItem } from './itemIndex';
 import type { ownerPanel, panelParts, statLimits } from '@/protocols';
@@ -108,5 +108,53 @@ describe('bigStats', () => {
         expect(bigStats(8)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
         expect(bigStats(7)).toEqual(['attackMax', 'attackMin']);
         expect(bigStats(0)).toEqual(['attackMax', 'attackMin']);
+    });
+});
+
+describe('unsortedStats', () => {
+    const server = panel({
+        parts: parts({
+            str: [100, 1, 2, -3, 4, 5], int: [200, 10, 0, 0, 0, 0], dex: [300, 0, 20, 0, 0, 0],
+            will: [400, 0, 0, -30, 0, 0], luck: [500, 0, 0, 0, 40, 0],
+            attackMin: [10, 1, 2, 3], attackMax: [20, 4, 5, 6], balance: [30, 7, 8],
+            base: { life: 1000, mana: 2000, stamina: 3000, defense: 50, protection: 6 },
+        }),
+        lifeMax: 1100, lifeMaxMod: 25, manaMax: 2200, manaMaxMod: -5, staminaMax: 3000, staminaMaxMod: 0,
+        defenseMod: 8, protectionMod: -2, magicAttackMod: 70, magicDefenseMod: 9, magicProtectionMod: 3,
+    });
+
+    it('takes the base and the sources away from the server total', () => {
+        expect(unsortedStats(server, sources())).toMatchObject({
+            str: 9, int: 10, dex: 20, will: -30, luck: 40,
+            attackMin: 6, attackMax: 15, balance: 15,
+            life: 125, mana: 195, stamina: 0,
+            defense: 8, protection: -2,
+            magicAttack: 70, magicDefense: 9, magicProtection: 3,
+        });
+    });
+    it('subtracts what the readable sources give', () => {
+        const u = unsortedStats(server, sources({ 8: { defense: 5 } }, ['ISBSTR:2:4;ISBLIFE:4:100;MDEF:f:2;']));
+        expect(u).toMatchObject({ str: 5, life: 25, defense: 3, magicDefense: 7 });
+    });
+    it('has no value for columns the server gives no total of', () => {
+        const u = unsortedStats(server, sources({}, ['IMITBD:4:5;']));
+        for (const k of ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critDamage', 'extraDamage', 'armorPierce'] as const) {
+            expect(u[k]).toBeNull();
+        }
+    });
+    it('uses the values from before the caps', () => {
+        const over = panel({ parts: parts({ str: [3000, 100, 0, 0, 0, 0], balance: [90, 3, 0] }), limits });
+        expect(gearStats(over, sources())).toMatchObject({ str: 2450, balance: 84 });
+        expect(unsortedStats(over, sources())).toMatchObject({ str: 100, balance: 3 });
+    });
+    it('has no value where two weapons cannot be added', () => {
+        const u = unsortedStats(server, sources({ 10: { attackMax: 5, balance: 2 }, 14: { attackMax: 6 } }));
+        expect(u.attackMax).toBeNull();
+        expect(u.balance).toBe(13);
+    });
+    it('has nothing without the character values', () => {
+        for (const p of [null, panel({ parts: null })]) {
+            expect(Object.values(unsortedStats(p, sources()))).toEqual(GEAR_COLUMNS.map(() => null));
+        }
     });
 });
