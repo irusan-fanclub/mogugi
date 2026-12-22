@@ -117,6 +117,11 @@ const model = computed(() => {
 });
 // Worn items and totems go by the names the board shows.
 const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
+// The board and the detail show the single items where the table has only what they add up to.
+const sources = computed(() => {
+    const { lists } = model.value;
+    return [...lists, ...groups.value.filter(g => !lists.some(l => l.id === g.id))];
+});
 function named(row: GearRow): GearRow {
     let name: string | undefined;
     if (row.key.startsWith('totem:')) name = totems.value.find(t => row.key === `totem:${t.eid}`)?.name;
@@ -140,14 +145,14 @@ const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
 const selectable = (id: string) => id === 'farm' || id === 'circles'
     || (id === 'crit' && (model.value.crit?.cap.value ?? model.value.crit?.panel ?? null) !== null)
-    || (OTHER_SOURCES.includes(id as GroupId) && groups.value.some(g => g.id === id))
+    || (OTHER_SOURCES.includes(id as GroupId) && sources.value.some(g => g.id === id))
     || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
     ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
 // A source that disappeared must not take the selection back when it returns.
 watch(selected, id => { if (id !== picked.value) picked.value = null; });
 const selectedRow = computed(() => rows.value.find(r => r.key === selected.value));
-const selectedGroup = computed(() => groups.value.find(g => g.id === selected.value));
+const selectedGroup = computed(() => sources.value.find(g => g.id === selected.value));
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;
@@ -218,7 +223,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
         <SourceBoard
           v-model:set="weaponSet"
           :cells="cells"
-          :groups="groups"
+          :groups="sources"
           :selected="selected"
           :farm="data.farm"
           :circles="circles"

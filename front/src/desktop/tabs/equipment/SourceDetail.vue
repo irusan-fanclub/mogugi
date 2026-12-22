@@ -7,7 +7,7 @@ import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
-import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
+import { isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
 import { FOLDED_LISTS } from '@/vendor/gear/folds.js';
 import type { Tip } from '@/lib/itemTooltip';
@@ -54,7 +54,6 @@ function line(r: GearRow) {
         effect: effect(r),
         state: !!r.state,
         dim: isDimmed(props.group!.id, r),
-        inBase: r.inBase && !props.group!.inBase,
     };
 }
 /** The rows of the selected group, each with what it gives; the pet house slots come last, under a heading. */
@@ -77,7 +76,7 @@ const folded = computed(() => {
     <div class="title" data-detail-title>{{ title }}</div>
 
     <template v-if="kind === 'p'">
-      <div v-if="row?.finalNote" data-final-note>{{ row.finalNote }}</div>
+      <div v-if="row?.note" data-note>{{ row.note }}</div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
       <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>
@@ -103,12 +102,11 @@ const folded = computed(() => {
         <div>{{ farmLine.value }}</div>
         <div v-if="farmLine.hint" class="dim">{{ farmLine.hint }}</div>
       </template>
-      <div v-if="group!.inBase" class="dim" data-detail-note>{{ IN_BASE_LABEL }}</div>
       <component :is="folded ? FoldedList : 'div'" v-bind="folded">
         <template v-for="s in sections" :key="s.heading">
           <h4 v-if="s.heading">{{ s.heading }}</h4>
           <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
-            <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
+            <span>{{ r.name }}</span>
             <span :class="{ dim: r.state }">{{ r.effect }}</span>
           </div>
         </template>

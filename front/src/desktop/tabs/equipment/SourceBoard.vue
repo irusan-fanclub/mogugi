@@ -4,7 +4,7 @@ import type { ownerProfile } from '@/protocols';
 import type { BoardCell } from '@/lib/equipBoard';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
 import type { CircleInfo } from '@/lib/magicCircles';
-import { IN_BASE_LABEL, OTHER_SOURCES, type GearGroup } from '@/lib/gearModel';
+import { OTHER_SOURCES, type GearGroup } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
 import type { GroupId } from '@/vendor/gear/total.js';
 import DSegmented from '../../ui/DSegmented.vue';
@@ -59,8 +59,7 @@ const farm = computed(() => farmText(props.farm));
 const totems = computed(() => group('totem').rows.map(r => (
     { id: r.key, name: r.name ?? r.label, effect: statLines(r.stats).join('、') })));
 // At most three stats of the group.
-function summary({ inBase, sum }: GearGroup): string {
-    if (inBase) return IN_BASE_LABEL;
+function summary({ sum }: GearGroup): string {
     const lines = statLines(sum);
     return lines.slice(0, 3).join('、') + (lines.length > 3 ? '…' : '') || '—';
 }

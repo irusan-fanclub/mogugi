@@ -1,10 +1,12 @@
 // Sources that need the gamedata tables. Each returns rows to list, with `effects` for the stat columns.
+import { RELICS } from './relics.js';
 import { armourKind } from './armour-kind.js';
+import { characterBase } from './base.js';
 import { CONDITION_KEYS, ITEM_KEYS, SET_ROLLS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM, readLines, sumEffects } from './sources.js';
-import { raceOf } from './info.js';
+import { ewecaPart, raceOf } from './info.js';
 import { bowKind, weaponKind } from './weapon-kind.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -167,18 +169,43 @@ export function oghamCombo(gear, data) {
     && [c.frame1_id, c.frame3_id, c.frame5_id].every((id, i) => id === runes[i].kind) && c.rarity_point === points) ?? null;
 }
 
-/** Relics with an arcana skill bonus; value is the percentage shown in game. enabled: enchants on it only work with such an option. */
+/** Option of a relic: relic_of_murias, share per level, skill, variable, unit of the shown number. */
+function relicOption(data, id) {
+  const option = data.optionsets[id];
+  const m = /relic_of_murias\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)/.exec(option?.option_list ?? '');
+  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
+}
+
+/** The code has the shown number only. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
+function relicLevel(value, step) {
+  const level = value / step;
+  const whole = Math.round(level);
+  return value !== null && step && Math.abs(level - whole) < 1e-6 && whole >= 1 && whole <= 10 ? whole : null;
+}
+
+/** Relics with an arcana skill bonus; value is the number shown in game. enabled: enchants on it only work with such an option. */
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
-    const option = data.optionsets[parseMeta(item.metadata, ITEM_KEYS).IMROM];
+    const optionId = Number(parseMeta(item.metadata, ITEM_KEYS).IMROM) || null;
+    const { option, skillId, variable, step } = relicOption(data, optionId);
     const value = list(item.relicEffects)[0]?.value ?? null;
-    const m = /relic_of_murias\s*,\s*[\d.]+\s*,\s*(\d+)\s*,\s*(\d+)/.exec(option?.option_list ?? '');
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
-      enabled: Boolean(Number(parseMeta(item.metadata, ITEM_KEYS).IMROM)),
+      enabled: optionId !== null, optionId,
       text: option ? String(option.description ?? '').replace('{0}', value ?? '?') : null,
-      skillId: m ? Number(m[1]) : null, variable: m ? Number(m[2]) : null, value,
+      skillId, variable, value, level: relicLevel(value, step),
     };
+  });
+}
+
+/** The three relics of the current arcana: { name, level }; 0 when not worn, null when it cannot be told. */
+export function arcanaRelics(gear, data) {
+  const id = gear.profile?.multiClass?.currentClassId;
+  const worn = relicList(gear, data);
+  return (Object.hasOwn(RELICS, id) ? RELICS[id] : []).map((optionId) => {
+    const { skillId } = relicOption(data, optionId);
+    const mine = worn.find((r) => r.optionId === optionId);
+    return { name: data.skills[skillId]?.local_name ?? `#${optionId}`, level: mine ? mine.level : Array.isArray(gear.items) ? 0 : null };
   });
 }
 
@@ -202,10 +229,8 @@ function egoEffects(ability, level, base) {
 }
 
 /** Abilities of each ego weapon in the code. */
-export function egoList(gear, data) {
-  const parts = gear.panel?.parts ?? {};
-  const base = { ...parts.base };
-  for (const k of ['str', 'int', 'dex', 'will', 'luck']) base[k] = parts[k]?.[0];
+export function egoList(gear, data, baseMode) {
+  const base = characterBase(gear, data, baseMode);
   return list(gear.egoWeapons).map(({ pocket, type, options }) => {
     const rows = String(options ?? '').split(',').filter(Boolean).map((pair) => {
       const [id, level] = pair.split(':').map(Number);
@@ -252,16 +277,16 @@ const PASSIVE = [
 ];
 
 /** Heavy armour takes a share of the dexterity from base, talents and eweca. Inferred from one giant, exact there. */
-function dexterityLost(text, gear, data) {
+function dexterityLost(text, gear, data, baseMode) {
   const share = Number(/敏捷\s*([\d.]+)\s*%\s*減少/.exec(text)?.[1]);
-  const parts = gear.panel?.parts?.dex;
-  if (!share || !Number.isFinite(parts?.[0])) return [];
+  const base = characterBase(gear, data, baseMode).dex;
+  if (!share || !Number.isFinite(base)) return [];
   const talents = talentList(gear, data).flatMap((t) => t.effects).filter((e) => e.stat === 'dex').reduce((sum, e) => sum + e.value, 0);
-  return [{ stat: 'dex', value: -round((parts[0] + talents + (parts[4] ?? 0)) * share / 100) }];
+  return [{ stat: 'dex', value: -round((base + talents + (ewecaPart(gear).dex ?? 0)) * share / 100) }];
 }
 
 /** weaponId: the weapon in the main hand. */
-export function passiveList(gear, data, weaponId) {
+export function passiveList(gear, data, weaponId, baseMode) {
   const body = (Array.isArray(gear.items) ? gear.items : []).find((i) => i?.pocket === 5);
   const worn = armourKind(body?.item?.id);
   const held = bowKind(weaponId) ?? weaponKind(weaponId);
@@ -270,7 +295,7 @@ export function passiveList(gear, data, weaponId) {
     if (!level || (armour && armour !== worn) || (weapon && weapon !== held)) return [];
     const text = data.rank(id, level, raceOf(gear))?.effect_description ?? '';
     const effects = Object.entries(gives).map(([stat, pattern]) => ({ stat, value: Number(pattern.exec(text)?.[1]) })).filter((e) => e.value);
-    if (armour) effects.push(...dexterityLost(text, gear, data));
+    if (armour) effects.push(...dexterityLost(text, gear, data, baseMode));
     return effects.length ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects }] : [];
   });
 }

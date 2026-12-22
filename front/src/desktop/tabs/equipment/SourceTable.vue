@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import { arcanaOf } from '@/vendor/gear/arcana/index.js';
 import { tableColumns } from '@/vendor/gear/columns.js';
-import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
+import { isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import DButton from '../../ui/DButton.vue';
@@ -59,7 +59,6 @@ function toggleAll() {
                 <button type="button" class="toggle" :aria-expanded="open.has(g.id)" @click="toggle(g.id)">
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
-                <span v-if="g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                 </div>
               </th>
               <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
@@ -74,7 +73,6 @@ function toggleAll() {
                     <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
                     <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
-                    <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                   </div>
                 </th>
                 <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
@@ -118,11 +116,6 @@ tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--
 thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
 .unsorted th, .unsorted td, .dim th, .dim td { color: var(--c-text-dim); }
-/* On its own line, so it does not widen the sticky first column. */
-.in-base {
-    display: block; max-width: 180px; padding-left: var(--space-4);
-    white-space: normal; font-size: var(--fs-xs); color: var(--c-text-dim);
-}
 .extra { margin-left: var(--space-2); font-size: var(--fs-xs); color: var(--c-text-dim); }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 .toggle {

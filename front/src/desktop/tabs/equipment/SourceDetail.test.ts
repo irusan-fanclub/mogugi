@@ -6,9 +6,9 @@ import type { GearGroup, GearRow } from '@/lib/gearModel';
 import { resetSettingsForTest, saveSetting } from '@/lib/settingsStorage';
 
 const row = (over: Partial<GearRow>): GearRow => (
-    { key: 'farm:0', label: '農場', name: '示範模型', inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+    { key: 'farm:0', label: '農場', name: '示範模型', stats: {}, unmapped: 0, covered: false, pet: false, ...over });
 const mountDetail = (rows: GearRow[]) => {
-    const group: GearGroup = { id: 'farm', label: '農場物品', inBase: false, rows, sum: {} };
+    const group: GearGroup = { id: 'farm', label: '農場物品', rows, sum: {} };
     return mount(SourceDetail, { props: { group, tip: null, farm: null, skills: null, runes: null, worn: true } });
 };
 const detail = (rows: GearRow[]) => mountDetail(rows).findAll('[data-source-row]');

@@ -170,7 +170,7 @@ describe('gearModel', () => {
     it('uses weapon set I for 0 and II for 1', () => {
         const equipment = [worn(10, 1), worn(11, 2)];
         const main = (set: 0 | 1) => group(gearModel(input({ equipment }), emptyData(), set), 'weapon').rows[0]!;
-        expect(main(0)).toMatchObject({ key: 'p:10', pocket: 10, itemId: 1, name: null, inBase: false, unmapped: 0 });
+        expect(main(0)).toMatchObject({ key: 'p:10', pocket: 10, itemId: 1, name: null, unmapped: 0 });
         expect(main(1)).toMatchObject({ key: 'p:11', pocket: 11, itemId: 2 });
     });
 
@@ -194,7 +194,7 @@ describe('gearModel', () => {
     it('marks a farm row that a better model overrides', () => {
         const row = (over: { covered?: boolean }) => ({ label: '農場', name: '示範模型', stats: {}, ...over });
         const rows = adaptRows({
-            id: 'farm', name: '農場物品', sum: {}, inBase: false,
+            id: 'farm', name: '農場物品', sum: {},
             rows: [row({}), row({ covered: true })],
         }, new Map(), [], []);
         expect(rows.map(r => r.covered)).toEqual([false, true]);
@@ -207,13 +207,28 @@ describe('gearModel', () => {
         expect(group(model, 'totem').rows.map(r => r.key)).toEqual(['totem:t2']);
     });
 
-    it('marks a group inBase only when it has rows and all of them are', () => {
-        const profile = { skillRanks: { 100: 1 } } as unknown as ownerProfile;
+    it('takes the base apart, up to what the server sends, and lists the skills beside the groups', () => {
+        const profile = { trainingTalent: 17, skillRanks: { 100: 1 } } as unknown as ownerProfile;
         const data = buildGearData({ skill_rank: [{ skill_id: 100, skill_level: 1, race: 'base', bonus_str: 3 }] });
-        const model = gearModel(input({ profile }), { data }, 0);
-        expect(group(model, 'skill').inBase).toBe(true);
-        expect(group(model, 'farm')).toMatchObject({ rows: [], inBase: false });
-        expect(group(model, 'armour').inBase).toBe(false);
+        const panel = { level: 11, exploLevel: 3, parts: { str: [100, 0, 0, 0, 0] } } as unknown as ownerPanel;
+        const model = gearModel(input({ profile, panel }), { data }, 0);
+        const base = model.groups[0]!;
+        expect([base.id, base.label, base.sum]).toEqual(['base', '基礎值', { str: 100 }]);
+        // Start 55; ten and two levels of 0.75 and 0.25 for 雙槍手; the rest is not explained.
+        expect(base.rows.map(r => [r.name, r.stats.str])).toEqual([
+            ['初始值', 55], ['等級 11', 10], ['探險等級 3', 2], ['技能加成', 3], ['秘法等級加成', undefined], ['未知差值', 30],
+        ]);
+        expect(model.totals.str.value).toBe(100);
+        expect(model.groups.some(g => g.id === 'skill')).toBe(false);
+        expect(model.lists.map(g => [g.id, g.label, g.sum])).toEqual([['skill', '技能加成', { str: 3 }], ['arcana', '秘法等級加成', {}]]);
+    });
+
+    it('notes the level of a relic beside it, or that it cannot be told', () => {
+        const data = buildGearData({ optionset: [{ optionset_id: 73027, local_name: '示範', description: '', option_list: 'relic_of_murias, 1.5, 59120, 1, 100' }] });
+        const relic = (pocket: number, value: number) =>
+            ({ pocket, eid: `e${pocket}`, item: { id: 9, metadata: 'IMROM:4:73027;', relicEffects: [{ code: 1, value }] } }) as unknown as ownerEquipmentItem;
+        const rows = group(gearModel(input({ equipment: [relic(32, 1350), relic(33, 1351)] }), { data }, 0), 'relic').rows;
+        expect(rows.map(r => r.note)).toEqual(['等級 9', '等級不明', undefined, undefined]);
     });
 
     it('adds the blessing stage and the event condition of the gear code', () => {
@@ -254,7 +269,7 @@ describe('gearModel', () => {
             })) as never,
         }), { data: buildGearData({}) }, set);
         const note = (m: ReturnType<typeof at>, pocket: number) =>
-            m.groups.flatMap(g => g.rows).find(r => r.key === `p:${pocket}`)?.finalNote;
+            m.groups.flatMap(g => g.rows).find(r => r.key === `p:${pocket}`)?.note;
 
         it('lists each by itself and all together, and none as extra damage', () => {
             const model = at('2026-12-24T06:59:59+08:00');
@@ -424,7 +439,7 @@ describe('gearModel', () => {
 
 describe('farm rows', () => {
     const row = (over: Partial<GearRow>): GearRow => (
-        { key: 'farm:0', label: '農場', name: null, inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+        { key: 'farm:0', label: '農場', name: null, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
 
     it('keeps a house slot bright when its pet gives an effect without a stat column', () => {
         expect(isDimmed('farm', row({ pet: true, unmapped: 1 }))).toBe(false);
@@ -457,7 +472,7 @@ describe('farm rows', () => {
 
     it('marks the pet house slots by the key of the module', () => {
         const slot = (key?: string) => ({ label: '農場', name: null, stats: {}, key });
-        const rows = adaptRows({ id: 'farm', name: '農場物品', inBase: false, sum: {},
+        const rows = adaptRows({ id: 'farm', name: '農場物品', sum: {},
             rows: [slot('item:1'), slot('pet:602:1')] }, new Map(), [], []);
         expect(rows.map(r => r.pet)).toEqual([false, true]);
     });

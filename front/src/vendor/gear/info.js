@@ -27,12 +27,14 @@ export const STATS = [
   { key: 'magicProtection', label: '魔保', unit: '' },
 ];
 
-// The game window totals are not used: a stat is the character base plus every source we can read.
-// Each of these arrays in panel.parts starts with the base; the rest are server sums, kept for checking.
+// The game window totals are not used: a stat is the sum of every source we can read.
+// The base of attributes and pools is a group of the source table (base.js), so it is not added here.
+// For the rest the arrays in panel.parts start with the base; what follows are server sums, kept for checking.
 const ATTRIBUTES = ['str', 'int', 'dex', 'will', 'luck'];
 const ATTACK = ['attackMax', 'attackMin'];
 const BASE_FIRST = [...ATTACK, 'balance', ...ATTRIBUTES];
-const BASE_FIELD = ['life', 'mana', 'stamina', 'defense', 'protection'];
+const POOLS = ['life', 'mana', 'stamina'];
+const BASE_FIELD = [...POOLS, 'defense', 'protection'];
 
 const NO_BASE = ['critRate', 'magicAttack', 'magicDefense', 'magicProtection'];
 // Compared with the whole panel.parts array.
@@ -94,14 +96,15 @@ export function serverTotals(gear) {
 }
 
 function baseOf(parts, key) {
-  if (BASE_FIRST.includes(key)) return num(parts?.[key]?.[0]);
-  return BASE_FIELD.includes(key) ? num(parts?.base?.[key]) : null;
+  const base = BASE_FIRST.includes(key) ? num(parts?.[key]?.[0]) : BASE_FIELD.includes(key) ? num(parts?.base?.[key]) : null;
+  // Only whether it is there counts: without the server's block the code has no eweca either.
+  return base !== null && [...ATTRIBUTES, ...POOLS].includes(key) ? 0 : base;
 }
 
 /**
  * Eweca is read from the code here, not passed in sources: the cap treats it differently.
  * sources: { [stat]: sum over all sources } except `condition`, which holds echo stone innate values.
- * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown.
+ * Per stat `{ value, base }`, or `{ value, sourcesOnly }` where the game sends no base; value null = unknown. base is 0 for attributes and pools.
  * capUnknown marks an uncapped value that may be over a cap the code does not tell.
  */
 export function statTotals(gear, sources = {}, { condition = {} } = {}) {

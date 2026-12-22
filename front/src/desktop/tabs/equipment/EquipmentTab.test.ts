@@ -368,7 +368,7 @@ describe('EquipmentTab', () => {
             expect(detail()).toContain('等級 3');
             expect(detail()).toContain('2 個選項');
         });
-        it('skills: the rows already in the base, and the ranks of the current arcana', async () => {
+        it('skills: what each gives, and the ranks of the current arcana', async () => {
             openLists('skill');
             useDb({ skill_rank: [{ skill_id: 59120, race: 'base', skill_level: 1, bonus_str: 3 }] });
             skillNameMap.value = { 59120: '示範射擊', 59040: '別的秘法技' };
@@ -381,8 +381,7 @@ describe('EquipmentTab', () => {
             await nextTick();
             const rows = qa('[data-detail] [data-skill]').map(e => Array.from(e.children, c => c.textContent));
             expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
-            expect(source('skill').textContent).toContain('已含在基礎素質');
-            expect(q('[data-detail-note]').textContent).toBe('已含在基礎素質');
+            expect(source('skill').textContent).toContain('力量 3');
             expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringContaining('力量 3')]);
         });
         it('title detail lists each title with its stats, leaving out what formats as 0', async () => {
@@ -423,7 +422,7 @@ describe('EquipmentTab', () => {
             expect(detail()).toContain('元素騎士');
             expect(detail()).toContain('Lv.10');
             expect(detail()).toContain('力量 11');
-            expect(source('arcana').textContent).toContain('已含在基礎素質');
+            expect(source('arcana').textContent).toContain('力量 11');
         });
         it('lists the other bonuses under the names of the module', async () => {
             await mountTab();
@@ -708,7 +707,7 @@ describe('EquipmentTab', () => {
         });
         it('expands one group with its own button', async () => {
             await mountTab();
-            const button = groupRows()[0].querySelector('button')!;
+            const button = groupRows()[1].querySelector('button')!; // 武器
             expect(button.getAttribute('aria-expanded')).toBe('false');
             button.click(); await nextTick();
             expect(button.getAttribute('aria-expanded')).toBe('true');
@@ -723,7 +722,7 @@ describe('EquipmentTab', () => {
             expect(names().slice(0, 2).join()).toContain('頭盔');
             expect(names().join()).not.toContain('長劍');
         });
-        it('labels a group that is all in the base, else the rows that are, and adds the notes', async () => {
+        it('opens the base into what it is made of, and keeps the arcana levels out of the arcana row', async () => {
             useDb({
                 skill_rank: [{ skill_id: 100, race: 'base', skill_level: 1, bonus_str: 3 }],
                 arcana_class_level: [{ level: 9, exp: 100 }, { level: 10, exp: 0 }],
@@ -732,18 +731,21 @@ describe('EquipmentTab', () => {
                 arcana_awakening_bonus: [{ class_id: 1, awakening_level: 1, attack_min: 6 }],
             });
             ownerProfile.value = profile({
-                skillRanks: { 100: 1 },
+                skillRanks: { 100: 1 }, trainingTalent: 17,
                 multiClass: { currentClassId: 1, classes: [{ classId: 1, exp: 6000, arcanaLevel: 1, awakeningExp: 5 }] },
             });
+            ownerStats.value = panel({ level: 100, exploLevel: 5, parts: { str: [500] } });
             await mountTab();
             const head = (label: string) => groupRows().find(r => r.textContent!.includes(label))!.querySelector('th')!.textContent!;
-            expect(head('技能加成')).toContain('（已含在基礎素質）');
-            expect(head('秘法等級加成')).not.toContain('已含在基礎素質');
-            expect(head('艾維卡').trim()).toBe('艾維卡');
+            expect(head('基礎值').trim()).toBe('基礎值');
+            expect(head('秘法同步・覺醒').trim()).toBe('秘法同步・覺醒');
+            expect(groupRows().some(r => r.textContent!.includes('技能加成'))).toBe(false);
             await expandAll();
-            const inBase = (text: string) => itemRows().find(r => r.textContent!.includes(text))!.textContent!.includes('已含在基礎素質');
-            expect(inBase('Lv.10')).toBe(true);
-            expect(inBase('覺醒')).toBe(false);
+            for (const text of ['初始值', '等級 100', '探險等級 5', '技能加成', '秘法等級加成', '未知差值', '覺醒']) {
+                expect(names().join('|')).toContain(text);
+            }
+            expect(names().join('|')).not.toContain('Lv.10');
+            expect(document.body.textContent).not.toContain('已含在基礎素質');
         });
         it('dims a farm row that gives nothing', async () => {
             useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });
@@ -823,8 +825,8 @@ describe('EquipmentTab', () => {
             await mountTab();
             const cells = (row: Element) => Array.from(row.querySelectorAll('td')).map(c => c.textContent!.trim());
             const defense = qa('[data-table] thead th').findIndex(c => c.textContent === '防禦') - 1;
-            expect(cells(groupRows()[1])[defense]).toBe('7');
-            expect(cells(groupRows()[0])[defense]).toBe('—');
+            expect(cells(groupRows()[2])[defense]).toBe('7');
+            expect(cells(groupRows()[1])[defense]).toBe('—');
             expect(cells(q('[data-table] tfoot tr'))[defense]).toBe('—');
         });
     });

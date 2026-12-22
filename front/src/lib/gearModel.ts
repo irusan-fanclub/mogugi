@@ -5,12 +5,11 @@ import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from 
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
-import { artisanEffects, upgradeEffects } from '@/vendor/gear/bonuses.js';
+import { artisanEffects, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
 
-export const IN_BASE_LABEL = '已含在基礎素質';
 /** The groups the source board lists under 其他加成. */
 export const OTHER_SOURCES: GroupId[] = [
     'title', 'skill', 'passive', 'condition', 'blessing', 'talent', 'arcana', 'mastery', 'eweca',
@@ -30,8 +29,6 @@ export interface GearRow {
     pocket?: number;
     slot?: number;
     itemId?: number;
-    /** Already counted in the character base, so not added. */
-    inBase: boolean;
     stats: Stats;
     /** Lines that have no stat column. */
     unmapped: number;
@@ -41,8 +38,8 @@ export interface GearRow {
     pet: boolean;
     /** What it gives besides stats, like a multiplier of the finished damage. */
     extra?: string;
-    /** On a worn item: its multiplier of the finished damage, or that its time is over. */
-    finalNote?: string;
+    /** On a worn item: its multiplier of the finished damage or that its time is over, or the level of a relic. */
+    note?: string;
     /** Why a farm row gives nothing, in short. */
     state?: string;
     /** The game data lacks its numbers, so it is not counted. */
@@ -67,14 +64,14 @@ export const isDimmed = (group: GroupId, row: GearRow) =>
 export interface GearGroup {
     id: GroupId;
     label: string;
-    /** It has rows and all of them are in the base. */
-    inBase: boolean;
     rows: GearRow[];
     sum: Stats;
 }
 
 export interface GearModel {
     groups: GearGroup[];
+    /** The single items behind a row of the base; the groups count them already. */
+    lists: GearGroup[];
     totals: Record<GearStatKey, GearTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
@@ -140,7 +137,7 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         }
         const row: GearRow = {
             key, label: reword(r.label), name: r.name ? reword(r.name) : null,
-            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
+            stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
             pet: !!r.key?.startsWith('pet:'),
         };
         if (pocket !== undefined) row.pocket = pocket;
@@ -184,10 +181,10 @@ function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
 /** main: the pocket of the main hand, the only one whose artisan bonus counts. */
 function addFinalNote(row: GearRow, gear: Gear, main: number) {
     const item = gear.items?.find(e => e.pocket === row.pocket)?.item;
-    if (item?.id === DAGDA.id) row.finalNote = `所有攻擊　最終傷害 ${times(DAGDA.percent)}`;
+    if (item?.id === DAGDA.id) row.note = `所有攻擊　最終傷害 ${times(DAGDA.percent)}`;
     const artisan = row.pocket === main ? artisanDamage(item, gear.capturedAt) : null;
     if (!artisan) return;
-    row.finalNote = `${ARTISAN}　` + (artisan.active
+    row.note = `${ARTISAN}　` + (artisan.active
         ? `最終傷害 ${times(artisan.percent)}（到 ${artisan.until}）` : `已過期（${artisan.until.slice(0, 10)}）`);
 }
 
@@ -233,8 +230,13 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
                 addFinalNote(row, gear, WEAPON_POCKETS.wl[set]);
             }
         });
-        return { id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum };
+        return { id: g.id, label: g.name, rows, sum: g.sum };
     });
+    for (const { pocket, value, level } of relicList(gear, tables.data)) {
+        const row = groups.find(g => g.id === 'relic')?.rows.find(r => r.key === `p:${pocket}`);
+        if (row && value !== null) row.note = level === null ? '等級不明' : `等級 ${level}`;
+    }
+    const lists = table.lists.map(g => ({ id: g.id, label: g.name, rows: adaptRows(g, new Map(), [], []), sum: g.sum }));
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
         if (partial) total.partial = reword(partial);
@@ -242,18 +244,20 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         return [key, total];
     })) as GearModel['totals'];
     const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
-    return { groups, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
+    return { groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, totals, unclassified }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
+    const blank = (g: GearGroup): GearGroup => ({
+        ...g, sum: {},
+        rows: g.rows.map(({ inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+    });
     return {
-        groups: groups.map(g => ({
-            ...g, sum: {},
-            rows: g.rows.map(({ inactive: _inactive, extra: _extra, finalNote: _finalNote, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
-        })),
+        groups: groups.map(blank),
+        lists: lists.map(blank),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),
         finalDamage: [],
