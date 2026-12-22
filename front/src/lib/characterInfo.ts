@@ -118,7 +118,7 @@ export function buildCharacterInfo(input: CharacterInfoInput): InfoRow[] | null 
         plain('當前秘法', multi && (multi.currentClassId ? (ARCANA_NAMES[multi.currentClassId] ?? `#${multi.currentClassId}`) : '無')),
         capped('當前秘法等級', current ? arcanaLevelOf(current.exp) : null, MAX_ARCANA_LEVEL),
         capped('秘法同步等級', current ? current.arcanaLevel : null, MAX_SYNC_LEVEL),
-        plain('秘法覺醒等級', awakening === undefined ? null : String(awakeningLevelOf(awakening))),
+        capped('秘法覺醒等級', awakening === undefined ? null : awakeningLevelOf(awakening), AWAKENING_LEVEL_EXP.length + 1),
         capped('秘法綜合等級', race && arcanaTotal !== null ? arcanaTotal : null, race ? ARCANA_COUNT[race] * MAX_ARCANA_LEVEL : 0),
         plain('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : talentName(talent.grandmasterTalentId))),
         masteryRow(race, talent),

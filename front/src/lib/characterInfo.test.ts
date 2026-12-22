@@ -115,8 +115,9 @@ describe('buildCharacterInfo', () => {
         const awake = (awakeningExp?: number) => input({ profile: profile({ multiClass: {
             currentClassId: 10, classes: [{ classId: 10, exp: 0, arcanaLevel: 0, awakeningExp }],
         } }) });
-        expect(row(awake(170800), '秘法覺醒等級')).toEqual({ label: '秘法覺醒等級', value: '22', state: 'plain' });
-        expect(row(awake(0), '秘法覺醒等級').value).toBe('1');
+        expect(row(awake(170800), '秘法覺醒等級')).toEqual({ label: '秘法覺醒等級', value: '22/30', state: 'short' });
+        expect(row(awake(0), '秘法覺醒等級').value).toBe('1/30');
+        expect(row(awake(319390), '秘法覺醒等級')).toMatchObject({ value: '30/30', state: 'ok' });
         expect(row(awake(), '秘法覺醒等級').value).toBe('—');
     });
     it('marks short values orange and keeps the cap in the text', () => {
