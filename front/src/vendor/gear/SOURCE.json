@@ -1,6 +1,6 @@
 {
     "repo": "moguforge",
-    "commit": "e7bd0c38000480e34f1be8dcb49a41f96feff025",
+    "commit": "01d9cf8a42704996ae9f4ec77ec369befc569dfd",
     "files": {
         "total.js": "af2bec29604566f65f58455a4ebb6691d0a0b17efc1aa57a6ac45e6dfefd0b97",
         "info.js": "80ef0f6b76ddae56136f75fc9dc92ce79acd8d2a6907c7714759bfd7af403042",
@@ -10,7 +10,7 @@
         "effects.js": "c293ee5ea293e8663b22ebf0bd51f935b5ac516f9d924c3cfaa43245db2e1025",
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
         "rates.js": "ebe655aa81eefd091dec753a7e87547f5b8bad65dc260b99f16cf167ca778692",
-        "data.js": "05185cdc25a135c8cc25b25c3ed245b8d04957a7b965ee5a4f58908e420a5c97",
+        "data.js": "6561804c36c1b23ff79897f1300239481c56f0bc93f5bb917cb4b474be325292",
         "normalize.js": "f8f2b3aa5b93bcfae39b03291937e15a17b113d8059c998a4ca17e2c9870c166",
         "attack.js": "a7a3bc2eafa4f7f0d550dad5f43fb34ceb6de42b9ce08c21b5dfd4441c3ffca4",
         "weapon-kind.js": "6bc4268073a66655c5e8ac2f5599a4350f2e802b7974ec37501471dd0203511a",
@@ -35,7 +35,7 @@
         "arcana/blast-lancer.js": "19d7fe8b974b97cd7e43881e24251348c5302bf98d0dd3532c2cb296402dd3f3",
         "arcana/variable-gunner.js": "470eedebb0e74481fa982fb5e7da0a003f76c5865748bd41c6219d4f9479a2ce",
         "arcana/forbidden-alchemist.js": "7ff51d5bd9b7f81768c8799642b7b517749ab45468cb46f7a2902cc8d56821c5",
-        "arcana/melodic-puppeteer.js": "896949094266199a7282dd4709ade82d1dcdf3ef82dcd542c5627e8416fa01f5",
+        "arcana/melodic-puppeteer.js": "182544549a939623f4e54e577d70bb5da9e4f3e3f15921d299008dd8f0f2aab2",
         "fixture/code.txt": "5b46e143889e3bdbb7fa5d5994875e8b32c53959338aff9c8e33cb091c55fbd5",
         "fixture/code-packed.txt": "9f84cc3cbf928e80b06680551094aaf05749dc85d99db5d32ae1db9ddfa01c1d",
         "fixture/tables.json": "b882d04dbc4adc59915856ed1a879a55cf315c1d81d2d6148e9897e277ba887f",

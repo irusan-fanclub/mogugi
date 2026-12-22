@@ -1,7 +1,7 @@
 // Not checked with damage: the later hits of act 7, act 9.
 // 壯麗終曲: each of three puppets deals the first hit of act 7 (its text), so all that raises that rate counts three times. The echo puppet deals the last hit, which
 // alone has the arcana sync (var13) and the relic; both are of the attack of the puppet, so the rates add up. The user confirms all of this; no damage was measured.
-// 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet; 間奏斬擊 is a share of act 4.
+// 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet (measured, iruneko puppet-damage.md; the user confirms 弦音編織); 間奏斬擊 is a share of act 4.
 export default {
   id: 9,
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
