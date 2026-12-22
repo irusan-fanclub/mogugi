@@ -97,6 +97,24 @@ describe('EquipmentTab', () => {
             await vi.waitFor(() => expect(toasts()).toEqual(['已複製']));
             expect(writeText).toHaveBeenCalledWith(code().value);
         });
+        it('does not re-encode when only current life, mana or stamina changed', async () => {
+            const stats = (over: Record<string, unknown> = {}) => panel({ life: 1, mana: 1, stamina: 1, str: 5, ...over });
+            ownerProfile.value = profile();
+            ownerStats.value = stats();
+            mountTab();
+            await hasCode();
+            const calls = () => vi.mocked(encodeGear).mock.calls.length;
+            const before = calls();
+            for (const over of [{ life: 2 }, { mana: 2 }, { stamina: 2 }]) {
+                ownerStats.value = stats(over); await nextTick();
+            }
+            expect(calls()).toBe(before);
+            ownerStats.value = stats({ life: 3, str: 6 }); await nextTick();
+            expect(calls()).toBe(before + 1);
+            expect(vi.mocked(encodeGear).mock.lastCall![0].panel).toMatchObject({ life: 3, str: 6 });
+            ownerStats.value = null; await nextTick();
+            expect(calls()).toBe(before + 2);
+        });
         it('says so when copying fails', async () => {
             stubClipboard(vi.fn().mockRejectedValue(new Error('no')));
             ownerProfile.value = profile();
@@ -304,6 +322,15 @@ describe('EquipmentTab', () => {
             expect(q('[data-totems]').textContent).toContain('—');
             expect(q('[data-totems]').textContent).not.toContain('無');
         });
+        it('totems an old recording did not carry are a dash, and left out of the code', async () => {
+            ownerProfile.value = profile();
+            ownerTotems.value = null;
+            mountTab();
+            expect(q('[data-totems]').textContent).toContain('—');
+            expect(q('[data-totems]').textContent).not.toContain('無');
+            expect(q('[data-totems]').textContent).not.toContain('（0）');
+            await hasCode();
+        });
         it('renders item names as text, never as HTML', () => {
             itemNameMap.value = { 1: '<b data-evil>甲</b>' };
             ownerEquipment.value = [worn(10, 1)];
@@ -420,9 +447,8 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({
                 parts: {
                     str: [100, 0, -7, 0, 0, 0], int: [0], dex: [0], will: [0], luck: [0],
-                    attackMin: [0], attackMax: [0], balance: [0], base: zero,
+                    attackMin: [0], attackMax: [0], balance: [0], base: zero, defense: [0, 0, 7],
                 },
-                defenseMod: 7,
             });
             ownerEquipment.value = [worn(8, 1)];
             mountTab();

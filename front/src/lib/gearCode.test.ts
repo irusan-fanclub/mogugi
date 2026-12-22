@@ -104,6 +104,7 @@ describe('buildGear', () => {
     it('omits totems until a snapshot arrives', () => {
         expect(buildGear(input({ profile: null }))).not.toHaveProperty('totems');
         expect(buildGear(input({ totems: [] })).totems).toEqual([]);
+        expect(buildGear(input({ totems: null }))).not.toHaveProperty('totems');
     });
 
     it('leaves out what is not read yet', () => {

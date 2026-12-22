@@ -54,11 +54,11 @@ describe('dispatchEvents', () => {
         expect(s.battle).not.toHaveBeenCalled();
     });
 
-    it('treats a missing or null totem list as empty', () => {
+    it('keeps a missing or null totem list unread', () => {
         for (const extra of [{}, { Totems: null }]) {
             const s = sink();
             dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], ...extra } as unknown as protocols.eventBase], s);
-            expect(s.ownerEquipment).toHaveBeenCalledWith([], []);
+            expect(s.ownerEquipment).toHaveBeenCalledWith([], null);
         }
     });
 

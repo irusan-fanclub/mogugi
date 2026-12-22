@@ -10,7 +10,7 @@ export interface GearInput {
     panel: ownerPanel | null;
     profile: ownerProfile | null;
     equipment: ownerEquipmentItem[];
-    totems: ownerEquipmentItem[];
+    totems: ownerEquipmentItem[] | null;
     farm: FarmRecord | null;
     version: string;
     now: Date;
@@ -55,7 +55,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
     if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: f.metadata }));
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
-    if (i.profile) gear.totems = i.totems.map(gearItem);
+    if (i.profile && i.totems) gear.totems = i.totems.map(gearItem);
     if (skillRanks) gear.skillRanks = skillRanks;
     // Matched here, not in the backend, so that moved gear keeps its weapon.
     if (egoWeapons) {

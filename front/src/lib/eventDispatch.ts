@@ -6,7 +6,7 @@ export interface EventSink {
     messageBox(text: string): void;
     ownerName(name: string): void;
     captureStatus(e: p.eventCaptureStatus): void;
-    ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[]): void;
+    ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[] | null): void;
     ownerStats(panel: p.eventOwnerStats['Panel']): void;
     ownerProfile(profile: p.ownerProfile): void;
     ownerFarm(farm: FarmRecord): void;
@@ -70,7 +70,7 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 break;
             case p.eventIdOwnerEquipment: {
                 const e = event as p.eventOwnerEquipment;
-                sink.ownerEquipment(e.Items, e.Totems ?? []);
+                sink.ownerEquipment(e.Items, e.Totems ?? null);
                 continue;
             }
             case p.eventIdOwnerStats:

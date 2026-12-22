@@ -86,6 +86,8 @@ function serverTotals(panel: ownerPanel): Partial<Record<GearStatKey, number>> {
     const p = panel.parts;
     if (!p) return {};
     const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
+    // Older recordings lack these, and one half alone is not a total.
+    const optional = (values?: number[]) => values && sum(values);
     return {
         str: sum(p.str), int: sum(p.int), dex: sum(p.dex), will: sum(p.will), luck: sum(p.luck),
         attackMin: sum(p.attackMin), attackMax: sum(p.attackMax), balance: sum(p.balance),
@@ -93,11 +95,11 @@ function serverTotals(panel: ownerPanel): Partial<Record<GearStatKey, number>> {
         life: panel.lifeMax,
         mana: panel.manaMax,
         stamina: panel.staminaMax,
-        defense: p.base.defense + panel.defenseMod,
-        protection: p.base.protection + panel.protectionMod,
         magicAttack: panel.magicAttackMod,
-        magicDefense: panel.magicDefenseMod,
-        magicProtection: panel.magicProtectionMod,
+        defense: optional(p.defense),
+        protection: optional(p.protection),
+        magicDefense: optional(p.magicDefense),
+        magicProtection: optional(p.magicProtection),
     };
 }
 

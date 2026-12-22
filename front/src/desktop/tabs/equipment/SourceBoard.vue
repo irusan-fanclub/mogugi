@@ -15,7 +15,7 @@ const props = defineProps<{
     farm: FarmRecord | null;
     skills: ArcanaSkill[] | null;
     runes: { slot: number; level: number }[] | null;
-    /** A snapshot arrived, so an empty totem list means none. */
+    /** The snapshot and its totems were read, so an empty list means none. */
     read: boolean;
     /** A snapshot or equipment arrived, so an empty slot holds nothing. */
     worn: boolean;

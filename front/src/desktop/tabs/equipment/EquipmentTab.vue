@@ -36,7 +36,7 @@ const live = computed(() => ({
 // With auto-update off the page freezes on the last refresh.
 const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean => typeof v === 'boolean'));
 const frozen = shallowRef<typeof live.value>({
-    equipment: [], totems: [], panel: null, profile: null, farm: null, name: '',
+    equipment: [], totems: null, panel: null, profile: null, farm: null, name: '',
 });
 function refresh() {
     frozen.value = live.value;
@@ -68,7 +68,7 @@ const deps = computed(() => makeTooltipDeps({
     itemDescMap: itemDescMap.value,
 }));
 const entries = computed(() => entryByPocket(data.value.equipment, deps.value));
-const totems = computed(() => data.value.totems.map(({ eid, item }) => {
+const totems = computed(() => (data.value.totems ?? []).map(({ eid, item }) => {
     const holder = asHolder(item);
     return { eid, item, name: displayName(holder, deps.value), tip: buildTip(holder, deps.value) };
 }));
@@ -166,7 +166,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
           :farm="data.farm"
           :skills="skills"
           :runes="runes"
-          :read="!!data.profile"
+          :read="!!data.profile && !!data.totems"
           :worn="worn"
           @select="picked = $event"
           @slot-menu="slotMenu"

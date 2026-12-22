@@ -11,7 +11,10 @@ vi.mock('@/lib/socketClient', () => ({
 }));
 
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
-import { appEvent, actorManager, dcManager, ownerTotems, setTimeRange, timeRangeMin } from '@/store';
+import {
+    appEvent, actorManager, dcManager, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    setTimeRange, timeRangeMin, tuairim,
+} from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
 import { chatEpoch, clearGameMessages, liveGameMessages } from '@/lib/chatStore';
 import { liveRewards, resetRewards } from '@/lib/rewardsStore';
@@ -78,7 +81,44 @@ describe('createBackendSession', () => {
         sockets[0].onEvent([{ EventId: 23, At: 1, Id: '7', Items: [], Totems: [totem] }]);
         expect(ownerTotems.value).toEqual([totem]);
         sockets[0].onEvent([{ EventId: -2, At: 2, Id: '0', Reason: 'channel_switch' }]);
-        expect(ownerTotems.value).toEqual([]);
+        expect(ownerTotems.value).toBeNull();
+    });
+
+    describe('owner change', () => {
+        const owner = (Name: string) => ({ EventId: 14, At: 1, Id: '7', Name });
+        const item = { pocket: 8, eid: '1', item: {} };
+        const state = (level: number) => [
+            { EventId: 23, At: 1, Id: '7', Items: [item], Totems: [item] },
+            { EventId: 24, At: 1, Id: '7', Panel: { level } },
+            { EventId: 30, At: 1, Id: '7', Profile: { titles: null } },
+            { EventId: -8, At: 1, Id: '7', Recorded: true, Count: 0, RecordedAt: level, Items: [] },
+            { EventId: 31, At: 1, Id: '7', Value: level, Max: 100 },
+        ];
+        const held = () => [
+            ownerEquipment.value.length, ownerTotems.value?.length ?? null, ownerStats.value?.level ?? null,
+            !!ownerProfile.value, ownerFarm.value?.at ?? null, tuairim.value?.value ?? null,
+        ];
+        const start = () => {
+            createBackendSession({ url: 'u', history: false });
+            sockets[0].onEvent([owner('A'), ...state(1)]);
+            return (events: any[]) => sockets[0].onEvent(events);
+        };
+
+        it('drops everything of the previous character', () => {
+            const send = start();
+            send([owner('B')]);
+            expect(held()).toEqual([0, null, null, false, null, null]);
+        });
+        it('takes the data that follows the name', () => {
+            const send = start();
+            send([owner('B'), ...state(2)]);
+            expect(held()).toEqual([1, 1, 2, true, 2, 2]);
+        });
+        it('keeps everything when the same name is sent again', () => {
+            const send = start();
+            send([owner('A')]);
+            expect(held()).toEqual([1, 1, 1, true, 1, 1]);
+        });
     });
 
     it('maps sessionReset reasons to notice text', () => {

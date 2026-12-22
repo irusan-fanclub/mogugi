@@ -67,6 +67,16 @@ export function createBackendSession(opts: {
     const inDungeon = ref(false);
     let noticeId = 0;
 
+    // Everything known about one character; the backend sends it after the name.
+    const clearOwnerData = () => {
+        ownerEquipment.value = [];
+        ownerTotems.value = null;
+        ownerStats.value = null;
+        ownerProfile.value = null;
+        ownerFarm.value = null;
+        tuairim.value = null;
+    };
+
     // True while a saved battle record is on screen; live eviction must not touch it.
     let recordLoaded = false;
 
@@ -107,7 +117,7 @@ export function createBackendSession(opts: {
     socket.onEvent = (events) => dispatchEvents(events, {
         messageBox: (text) => { messageBox.value = (messageBox.value ?? '') + `${text}\n`; },
         ownerName: (name) => {
-            if (name !== ownerName.value) tuairim.value = null; // another character's gauge
+            if (name !== ownerName.value) clearOwnerData();
             ownerName.value = name; ownerCharacterName.value = name;
         },
         captureStatus: (e) => {
@@ -126,12 +136,7 @@ export function createBackendSession(opts: {
         tuairim: (r) => { tuairim.value = r; },
         sessionReset: (reason) => {
             notice.value = { id: ++noticeId, text: noticeText(reason) };
-            ownerEquipment.value = [];
-            ownerTotems.value = [];
-            ownerStats.value = null;
-            ownerProfile.value = null;
-            ownerFarm.value = null;
-            tuairim.value = null;
+            clearOwnerData();
         },
         configChanged: () => { /* callers read config on demand */ },
         sourceChanged: (state) => {

@@ -10,6 +10,7 @@ const parts = (over: Partial<panelParts> = {}): panelParts => ({
     attackMin: [0, 999, 999, 999], attackMax: [0, 999, 999, 999], balance: [0, 999, 999],
     str: six(1886), int: six(2425), dex: six(2009), will: six(1314), luck: six(798),
     base: { life: 3622, mana: 3526, stamina: 3454, defense: 0, protection: 0 },
+    defense: [0, 0, 0], protection: [0, 0, 0], magicDefense: [0, 0], magicProtection: [0, 0],
     weaponAttack: {
         melee: [999, 999], range: [999, 999], dualGun: [999, 999], shuriken: [999, 999],
         combatTalent: [999, 999], archeryTalent: [999, 999], chainBlade: [999, 999], knuckle: [999, 999],
@@ -118,10 +119,12 @@ describe('unsortedStats', () => {
             will: [400, 0, 0, -30, 0, 0], luck: [500, 0, 0, 0, 40, 0],
             attackMin: [10, 1, 2, 3], attackMax: [20, 4, 5, 6], balance: [30, 7, 8],
             base: { life: 1000, mana: 2000, stamina: 3000, defense: 50, protection: 6 },
+            defense: [50, 8, 23], protection: [6, -2, 4], magicDefense: [9, 23], magicProtection: [3, 11],
         }),
         // As Go sends it: the max already contains the mod.
         lifeMax: 1125, lifeMaxMod: 25, manaMax: 2195, manaMaxMod: -5, staminaMax: 3000, staminaMaxMod: 40,
-        defenseMod: 8, protectionMod: -2, magicAttackMod: 70, magicDefenseMod: 9, magicProtectionMod: 3,
+        // Decoys: each is only one half of its server total.
+        defenseMod: 999, protectionMod: 999, magicDefenseMod: 999, magicProtectionMod: 999, magicAttackMod: 70,
     });
 
     it('takes the base and the sources away from the server total', () => {
@@ -129,8 +132,8 @@ describe('unsortedStats', () => {
             str: 9, int: 10, dex: 20, will: -30, luck: 40,
             attackMin: 6, attackMax: 15, balance: 15,
             life: 125, mana: 195, stamina: 0,
-            defense: 8, protection: -2,
-            magicAttack: 70, magicDefense: 9, magicProtection: 3,
+            defense: 31, protection: 2,
+            magicAttack: 70, magicDefense: 32, magicProtection: 14,
         });
     });
     it('counts the max mod once', () => {
@@ -142,7 +145,15 @@ describe('unsortedStats', () => {
     });
     it('subtracts what the readable sources give', () => {
         const u = unsortedStats(server, sources({ 8: { defense: 5 } }, ['ISBSTR:2:4;ISBLIFE:4:100;MDEF:f:2;']));
-        expect(u).toMatchObject({ str: 5, life: 25, defense: 3, magicDefense: 7 });
+        expect(u).toMatchObject({ str: 5, life: 25, defense: 26, magicDefense: 30 });
+    });
+    it('has no defense totals from a recording without both halves', () => {
+        const old = panel({ parts: parts({
+            defense: undefined, protection: undefined, magicDefense: undefined, magicProtection: undefined,
+        }) });
+        const u = unsortedStats(old, sources({ 8: { defense: 5 } }));
+        for (const k of ['defense', 'protection', 'magicDefense', 'magicProtection'] as const) expect(u[k], k).toBeNull();
+        expect(u.str).toBe(4995);
     });
     it('has no value for columns the server gives no total of', () => {
         const u = unsortedStats(server, sources({}, ['IMITBD:4:5;']));

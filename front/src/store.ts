@@ -67,7 +67,8 @@ export const captureStatus = ref<CaptureStatus | null>(null);
 // Equipment-analysis tab: the local character's worn set and stat panel, fed over the
 // socket (App.vue). Empty/null until the first 0x5209 snapshot.
 export const ownerEquipment = ref<ownerEquipmentItem[]>([]);
-export const ownerTotems = ref<ownerEquipmentItem[]>([]);
+/** Null until read; empty means read and none. */
+export const ownerTotems = ref<ownerEquipmentItem[] | null>(null);
 export const ownerStats = ref<ownerPanel | null>(null);
 export const ownerProfile = ref<OwnerProfile | null>(null);
 /** Whether the local character's farm is on record; null until the first snapshot. */

@@ -8,10 +8,15 @@ const props = defineProps<{ input: Omit<GearInput, 'version' | 'now'> }>();
 const emit = defineEmits<{ copy: [text: string] }>();
 const code = ref('');
 
+// Current life, mana and stamina move all through combat, and a new code drops
+// the user's text selection, so they do not count as a change.
+const panelKey = () => props.input.panel
+    && JSON.stringify({ ...props.input.panel, life: 0, mana: 0, stamina: 0 });
+
 let latest = 0;
 // Field by field: freezing the page must not re-stamp an unchanged code.
 watch([
-    () => props.input.equipment, () => props.input.totems, () => props.input.panel,
+    () => props.input.equipment, () => props.input.totems, panelKey,
     () => props.input.profile, () => props.input.farm, () => props.input.name,
 ], async () => {
     const mine = ++latest;

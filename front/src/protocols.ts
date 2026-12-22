@@ -255,7 +255,7 @@ export type ownerEquipmentItem = { pocket: number; eid: string; item: IndexItem 
 export type eventOwnerEquipment = eventBase & {
     EventId: 23;
     Items: ownerEquipmentItem[];
-    /** Activated totems from any pocket; missing from older recordings. */
+    /** Activated totems from any pocket; null when unread, missing from older recordings. */
     Totems?: ownerEquipmentItem[] | null;
 }
 
@@ -287,6 +287,10 @@ export type panelParts = {
     balance: number[];
     /** [*Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*] */
     str: number[]; int: number[]; dex: number[]; will: number[]; luck: number[];
+    /** [*Base, *Mod, *BaseMod]; these four are missing from older recordings. */
+    defense?: number[]; protection?: number[];
+    /** [*Mod, *BaseMod] */
+    magicDefense?: number[]; magicProtection?: number[];
     base: { life: number; mana: number; stamina: number; defense: number; protection: number };
     /** [min, max] per weapon type. */
     weaponAttack: {
@@ -313,7 +317,7 @@ export type ownerProfile = {
     talent: { grandmasterTalentId: number; ownedTitleIds: number[] } | null;
     multiClass: {
         currentClassId: number;
-        /** awakeningExp is 0 before client v175 and missing from older recordings. */
+        /** awakeningExp is missing before client v175 and from older recordings. */
         classes: { classId: number; exp: number; arcanaLevel: number; awakeningExp?: number }[];
     } | null;
     /** Runes equipped on the current arcana; missing from older recordings. */
