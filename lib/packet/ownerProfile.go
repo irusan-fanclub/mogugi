@@ -3,12 +3,24 @@ package packet
 import "fmt"
 
 // OwnerProfile is the slice of the 0x5209 owner snapshot that describes the
-// character's titles, grandmaster talent and arcana. A section is nil when
-// the walker could not reach or read it.
+// character's titles, grandmaster talent, arcana, ogham runes and skill ranks.
+// A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
 	Talent     *OwnerTalent     `json:"talent"`
 	MultiClass *OwnerMultiClass `json:"multiClass"`
+	// Ogham holds the runes equipped on the current arcana.
+	Ogham []OwnerRune `json:"ogham"`
+	// SkillRanks maps skill id to the raw rank byte.
+	SkillRanks map[uint16]uint8 `json:"skillRanks"`
+}
+
+// OwnerRune is one equipped ogham rune; zero options are dropped.
+type OwnerRune struct {
+	Kind    uint16   `json:"kind"`
+	Level   uint16   `json:"level"`
+	Options []uint32 `json:"options"`
+	Slot    uint16   `json:"slot"`
 }
 
 // OwnerTitles is CTitleMgr's equipped pair (A group, the effect source).
@@ -61,7 +73,7 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
 	w.each(int(w.u16()), func() { w.skip("h") }) // CKeyword
-	w.skillMgr()
+	p.SkillRanks = w.skillMgr()
 	w.skip("bS")                 // CBannerMgr
 	w.skip("bibibbbqqibbiiiibb") // CPVPMgr
 	w.conditionMgr()
@@ -100,10 +112,15 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.skip("f") // CMagigraphComponent
 	w.each(int(w.u32()), func() { w.skip("if") })
 	p.MultiClass = w.multiClass()
+	afterArcana := w.i
 	if p.MultiClass == nil && p.Talent != nil {
 		// A component between them (e.g. an ego weapon jump-table branch not
 		// yet mapped) broke the walk; the arcana block is still findable.
-		p.MultiClass = scanMultiClass(msg, afterTalent)
+		p.MultiClass, afterArcana = scanMultiClass(msg, afterTalent)
+	}
+	if p.MultiClass != nil {
+		// Its own walker: a failure here must not fail the earlier sections.
+		p.Ogham = (&profileWalker{msg: msg, i: afterArcana}).ogham(p.MultiClass.CurrentClassId)
 	}
 	return p, w.err
 }
@@ -309,10 +326,23 @@ func (w *profileWalker) itemRecord() {
 	w.skip("q") // owner
 }
 
-func (w *profileWalker) skillMgr() {
-	w.each(int(w.u16()), func() { w.bin() })
+// skillMgr returns nil ranks, without failing the walk, on a short record.
+func (w *profileWalker) skillMgr() map[uint16]uint8 {
+	ranks := map[uint16]uint8{}
+	short := false
+	w.each(int(w.u16()), func() {
+		if b := w.bin(); len(b) >= 5 {
+			ranks[le.Uint16(b)] = b[4]
+		} else {
+			short = true
+		}
+	})
+	if w.err != nil || short {
+		ranks = nil
+	}
 	w.each(int(w.u32()), func() { w.skip("if") })
 	w.skip("bi")
+	return ranks
 }
 
 func (w *profileWalker) conditionMgr() {
@@ -391,10 +421,49 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 	return &mc
 }
 
+// ogham walks from the end of the arcana block to the rune list and returns
+// the runes equipped on classId, or nil if the layout does not match.
+func (w *profileWalker) ogham(classId uint16) []OwnerRune {
+	if w.u8() != 0 {
+		w.skip("qhiiiii")
+	}
+	w.each(int(w.u16()), func() {
+		w.each(int(w.u16()), func() {
+			w.skip("h")
+			w.each(int(w.u16()), func() { w.skip("h") })
+		})
+	})
+	w.skip("bb")
+	w.each(int(w.u16()), func() { w.skip("hbb") })
+	w.skip("iqii")
+	runes := []OwnerRune{}
+	// Clients without ogham send a Byte where this Short count is.
+	w.each(int(w.u16()), func() {
+		w.skip("h") // owned id
+		r := OwnerRune{Kind: w.u16(), Level: w.u16(), Options: []uint32{}}
+		for range 3 {
+			if o := w.u32(); o != 0 {
+				r.Options = append(r.Options, o)
+			}
+		}
+		w.skip("hb")
+		r.Slot = w.u16() // 0 = not equipped
+		if w.u16() == classId && r.Slot != 0 {
+			runes = append(runes, r)
+		}
+	})
+	w.skip("i")
+	if w.err != nil {
+		return nil
+	}
+	return runes
+}
+
 // scanMultiClass looks for the CMultiClassComponent signature from index
 // from: Short, Int count, count x (Short, Int, Short, Int since v175) with
-// ascending class ids, then four (S,S,S,S,b,h) groups.
-func scanMultiClass(msg Message, from int) *OwnerMultiClass {
+// ascending class ids, then four (S,S,S,S,b,h) groups. It also returns the
+// index just past the block.
+func scanMultiClass(msg Message, from int) (*OwnerMultiClass, int) {
 	for i := from; i < len(msg); i++ {
 		w := &profileWalker{msg: msg, i: i}
 		mc := w.multiClass()
@@ -409,8 +478,8 @@ func scanMultiClass(msg Message, from int) *OwnerMultiClass {
 			}
 		}
 		if ok {
-			return mc
+			return mc, w.i
 		}
 	}
-	return nil
+	return nil, 0
 }

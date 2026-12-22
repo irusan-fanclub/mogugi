@@ -287,9 +287,13 @@ export type ownerProfile = {
         /** awakeningExp is 0 before client v175 and missing from older recordings. */
         classes: { classId: number; exp: number; arcanaLevel: number; awakeningExp?: number }[];
     } | null;
+    /** Runes equipped on the current arcana; missing from older recordings. */
+    ogham?: { kind: number; level: number; options: number[]; slot: number }[] | null;
+    /** Skill id to raw rank; missing from older recordings. */
+    skillRanks?: Record<string, number> | null;
 }
 
-/** The local character's titles, grandmaster talent and arcana; replaces, never patches. */
+/** The local character's titles, grandmaster talent, arcana, ogham runes and skill ranks; replaces, never patches. */
 export type eventOwnerProfile = eventBase & {
     EventId: 30;
     Profile: ownerProfile;

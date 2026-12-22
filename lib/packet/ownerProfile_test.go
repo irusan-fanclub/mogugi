@@ -1,6 +1,11 @@
 package packet
 
-import "testing"
+import (
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+)
 
 // Fixtures are iruneko tw166 0x5209 captures, truncated after CMultiClassComponent.
 
@@ -170,5 +175,172 @@ func testEgoTag(t *testing.T, value uint16, payload IMessageElem) {
 	}
 	if p.MultiClass == nil || p.MultiClass.CurrentClassId != 10 {
 		t.Errorf("multiClass = %+v, want current 10", p.MultiClass)
+	}
+}
+
+// skillList returns the index of the first skill record in a fixture and the
+// record count sent in front of it.
+func skillList(t *testing.T, msg Message) (int, int) {
+	t.Helper()
+	for i, e := range msg {
+		if b, ok := e.Data().([]byte); ok && len(b) == 76 {
+			n, ok := msg[i-1].Data().(uint16)
+			if !ok {
+				t.Fatalf("no skill count in front of element %d", i)
+			}
+			return i, int(n)
+		}
+	}
+	t.Fatal("skill list not found in fixture")
+	return 0, 0
+}
+
+func TestParseOwnerProfile_SkillRanks(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	at, n := skillList(t, msg)
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if len(p.SkillRanks) != n {
+		t.Fatalf("got %d skill ranks, want %d", len(p.SkillRanks), n)
+	}
+	for _, e := range msg[at : at+n] {
+		b := e.Data().([]byte)
+		id := uint16(b[0]) | uint16(b[1])<<8
+		if got, ok := p.SkillRanks[id]; !ok || got != b[4] {
+			t.Errorf("skill %d rank = %d (present %v), want %d", id, got, ok, b[4])
+		}
+	}
+}
+
+func TestParseOwnerProfile_ShortSkillRecord(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	at, _ := skillList(t, msg)
+	broken := append(Message(nil), msg...)
+	broken[at+1] = NewMessageElemBin([]byte{1, 0, 0, 0})
+
+	p, err := ParseOwnerProfile(broken)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if p.SkillRanks != nil {
+		t.Errorf("skill ranks = %d entries, want nil", len(p.SkillRanks))
+	}
+	if p.Titles == nil || p.Talent == nil || p.MultiClass == nil {
+		t.Errorf("other sections lost: %+v", p)
+	}
+}
+
+type runeRec struct {
+	kind, level   uint16
+	options       [3]uint32
+	slot, classId uint16
+}
+
+// oghamTail builds what follows the arcana block up to the ogham rune list,
+// with every variable-length part populated so a wrong shape desyncs.
+func oghamTail(runes ...runeRec) Message {
+	b, h := NewMessageElemByte, NewMessageElemShort
+	i, q := NewMessageElemInt, NewMessageElemLong
+	m := Message{
+		b(1), q(1), h(2), i(3), i(4), i(5), i(6), i(7),
+		h(2), h(2), h(1), h(2), h(8), h(9), h(3), h(0), h(1), h(4), h(1), h(5),
+		b(0), b(0),
+		h(2), h(1), b(2), b(3), h(4), b(5), b(6),
+		i(1), q(2), i(3), i(4),
+		h(uint16(len(runes))),
+	}
+	for k, r := range runes {
+		m = append(m, h(uint16(k+1)), h(r.kind), h(r.level),
+			i(r.options[0]), i(r.options[1]), i(r.options[2]),
+			h(0), b(0), h(r.slot), h(r.classId))
+	}
+	return append(m, i(0))
+}
+
+// withOgham is the giant fixture (current class 10) in the v175 layout with
+// tail appended.
+func withOgham(t *testing.T, tail Message) Message {
+	t.Helper()
+	old, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	return append(asV175(t, old, nil), tail...)
+}
+
+var oghamSample = []runeRec{
+	{kind: 12, level: 3, options: [3]uint32{10, 1659, 0}, slot: 2, classId: 10},
+	{kind: 13, level: 1, options: [3]uint32{11, 0, 0}, slot: 0, classId: 10},
+	{kind: 14, level: 2, options: [3]uint32{12, 0, 0}, slot: 1, classId: 11},
+}
+
+var oghamWant = []OwnerRune{{Kind: 12, Level: 3, Options: []uint32{10, 1659}, Slot: 2}}
+
+func TestParseOwnerProfile_Ogham(t *testing.T) {
+	p, err := ParseOwnerProfile(withOgham(t, oghamTail(oghamSample...)))
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if !reflect.DeepEqual(p.Ogham, oghamWant) {
+		t.Errorf("ogham = %+v, want %+v", p.Ogham, oghamWant)
+	}
+}
+
+// The walker must report "nothing equipped" as [] and "not read" as null.
+func TestParseOwnerProfile_OghamEmptyAndUnread(t *testing.T) {
+	full := oghamTail(oghamSample...)
+	oldFormat := oghamTail()
+	at := len(oldFormat) - 2 // the rune count
+	oldFormat[at] = NewMessageElemByte(0)
+
+	for _, c := range []struct {
+		name string
+		tail Message
+		json string
+	}{
+		{"no runes", oghamTail(), `"ogham":[]`},
+		{"none equipped", oghamTail(oghamSample[1]), `"ogham":[]`},
+		{"old format", oldFormat, `"ogham":null`},
+		{"cut mid record", full[:len(full)-5], `"ogham":null`},
+		{"absent", nil, `"ogham":null`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, err := ParseOwnerProfile(withOgham(t, c.tail))
+			if err != nil {
+				t.Fatalf("ParseOwnerProfile: %v", err)
+			}
+			if p.Titles == nil || p.Talent == nil || p.MultiClass == nil || p.SkillRanks == nil {
+				t.Fatalf("earlier sections lost: %+v", p)
+			}
+			out, err := json.Marshal(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(out), c.json) {
+				t.Errorf("want %s in %s", c.json, out)
+			}
+		})
+	}
+}
+
+func TestParseOwnerProfile_OghamAfterScannedArcana(t *testing.T) {
+	msg := withOgham(t, oghamTail(oghamSample...))
+	tag := -1
+	for i := len(msg) - len(oghamTail(oghamSample...)) - 54; i > 0; i-- {
+		if v, ok := msg[i].Data().(uint16); ok && v == 0xFFFF {
+			tag = i
+			break
+		}
+	}
+	if tag < 0 {
+		t.Fatal("ego tag not found in fixture")
+	}
+	msg[tag] = NewMessageElemShort(7)
+
+	p, err := ParseOwnerProfile(msg)
+	if err == nil {
+		t.Error("want the walker error to be reported")
+	}
+	if !reflect.DeepEqual(p.Ogham, oghamWant) {
+		t.Errorf("ogham = %+v, want %+v", p.Ogham, oghamWant)
 	}
 }
