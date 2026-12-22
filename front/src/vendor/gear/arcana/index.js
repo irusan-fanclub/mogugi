@@ -10,7 +10,7 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * What an arcana has of its own, a file for each named after class_name of the arcana table. The definitions are plain data and import nothing.
  * headline: the stats shown large. others: stats of no use to the arcana, folded away at the end; leave out the ones in doubt.
  * rates: skill rates, or null. code: the ability shared by reforges, echo stones and ogham; circle: field of the
- *   magic circle bonus; sets: { set_element_id: % } of the sets that raise the final damage; fromClient: the way the parts combine was read in the game client (tw v175), for the others adding up is an assumption.
+ *   magic circle bonus; borrows: the talent skill whose damage an arcana skill also deals (see borrow() in rates.js); sets: { set_element_id: % } of the sets that raise the final damage; fromClient: the way the parts combine was read in the game client (tw v175), for the others adding up is an assumption.
  * circles: { [circle field]: the skill variable a magic circle raises }, or null.
  * sync: what the client adds for the arcana sync: { kind: weapon kind or 'alchemy', column of arcana_level }, or null.
  * derived: names of the numbers in derived.js that belong to the arcana.

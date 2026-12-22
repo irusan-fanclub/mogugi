@@ -12,6 +12,7 @@ const BASE = {
   54306: { hit: ['var2', 'var3'] },
   54305: { hit: ['var2', 'var1'] },
   59121: { hit: ['var3', 100] }, 59122: { hit: ['var3', 100] }, 59123: { hit: ['var3', 100] },
+  53001: { hit: ['var4', 1] },
   54102: { hit: ['var1', 1] }, 54103: { hit: ['var1', 1] }, 54104: { hit: ['var1', 1] },
   54101: { hit1: ['var1', 1], hit2: ['var4', 1], hit3: ['var5', 1] },
   54105: { first: ['var1', 1], rest: ['var5', 1] },
@@ -131,7 +132,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
   const allSets = setList(worn.map((e) => e.item), data);
   const active = allSets.filter((s) => s.active);
   const unread = unreadLines(gear, data, weaponSet);
-  return defs.map((d) => {
+  const rows = defs.map((d) => {
     const known = ranks[d.skill] ?? gear.skillRanks?.[d.skill];
     let rank = known;
     if (rank === undefined) for (rank = TOP_RANK; rank > 0 && !data.rank(d.skill, rank, 'base'); rank--);
@@ -153,6 +154,23 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
       ogham, circle, relic, erg, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg) * (1 + weapon / 100) * (1 + sets / 100)),
     };
   });
+  return rows.map((r, i) => ({ ...r, ...borrow(r, defs[i].borrows, rows) }));
+}
+
+/**
+ * An arcana skill also deals the damage of a talent skill: { from: row keys, name, how: 'add' or 'share', assumed: why it is not certain }.
+ * Both parts are of the same attack (owner or puppet), so the rates add up; 'share' takes the rate of the row as a percentage of the other.
+ * borrowed.total and combined are null while a number is unknown.
+ */
+function borrow(row, borrows, rows) {
+  if (!borrows) return { borrowed: null, combined: null };
+  const { from, how = 'add', assumed = null } = borrows;
+  const used = from.map((key) => rows.find((r) => r.key === key));
+  const total = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total, 0));
+  return {
+    borrowed: { name: borrows.name ?? used[0].name, how, assumed, total, rows: used, missing: [...new Set(used.flatMap((r) => r.missing))] },
+    combined: total === null || row.total === null ? null : round(how === 'share' ? total * row.total / 100 : total + row.total),
+  };
 }
 
 /** What the total of a row is made of, as text; null without a base rate. */
