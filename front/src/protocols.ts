@@ -46,6 +46,7 @@ export const eventIdHistoryEvicted = -5;
 export const eventIdBattleBoundary = -6;
 export const eventIdZone = -7;
 export const eventIdOwnerFarm = -8;
+export const eventIdOwnerConditions = -9;
 
 export type eventBase = {
     EventId: eventId;
@@ -328,6 +329,17 @@ export type ownerProfile = {
     skillRanks?: Record<string, number> | null;
     /** eid matches ownerEquipmentItem.eid; missing from older recordings. */
     egoWeapons?: { eid: string; type: number; options: string }[] | null;
+    /** Stage 1..4 of 布蘿妮的祝福, 0 for none; missing from older recordings. */
+    blessing?: number | null;
+}
+
+/** One active condition of the local character; params are KEY:TYPE:VALUE; entries. */
+export type ownerCondition = { id: number; params: string };
+
+/** The local character's unexpired conditions, by id; replaces. Null when unread. */
+export type eventOwnerConditions = eventBase & {
+    EventId: -9;
+    conditions: ownerCondition[] | null;
 }
 
 /** The local character's titles, grandmaster talent, arcana, ogham runes, skill ranks and ego weapons; replaces, never patches. */

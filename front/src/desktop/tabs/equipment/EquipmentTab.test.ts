@@ -7,9 +7,10 @@ import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import {
-    db, itemNameMap, ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, skillNameMap,
 } from '@/store';
 import { encodeGear } from '@/lib/gearCode';
+import { gearModel } from '@/lib/gearModel';
 import { resetSettingsForTest, settingsStorage } from '@/lib/settingsStorage';
 import { TABLES } from '@/vendor/gear/data.js';
 import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
@@ -18,7 +19,7 @@ import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
 const gear = vi.hoisted(() => ({ source: null as unknown }));
 vi.mock('@/lib/gearModel', async importOriginal => {
     const real = await importOriginal<typeof import('@/lib/gearModel')>();
-    return { ...real, loadGearTables: () => real.loadGearTables(gear.source as never) };
+    return { ...real, gearModel: vi.fn(real.gearModel), loadGearTables: () => real.loadGearTables(gear.source as never) };
 });
 vi.mock('@/lib/gearCode', async importOriginal => {
     const real = await importOriginal<typeof import('@/lib/gearCode')>();
@@ -65,7 +66,7 @@ beforeEach(() => {
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
     ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
-    ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {};
+    ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {}; ownerConditions.value = null;
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
@@ -161,6 +162,19 @@ describe('EquipmentTab', () => {
             await new Promise(r => setTimeout(r));
             expect(code().value).toBe('mogugi-gear:1:new');
         });
+        it('follows the conditions in the model and the code together, and nothing else', async () => {
+            ownerProfile.value = profile();
+            ownerEquipment.value = [worn(32, 4)];
+            await mountTab();
+            await hasCode();
+            const descriptions = vi.mocked(db.value.getItemDescriptions).mock.calls.length;
+            const conditions = [{ id: 7, params: '' }];
+            ownerConditions.value = conditions;
+            await nextTick();
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual(conditions);
+            await vi.waitFor(() => expect(vi.mocked(encodeGear).mock.lastCall![0].conditions).toEqual(conditions));
+            expect(vi.mocked(db.value.getItemDescriptions).mock.calls.length).toBe(descriptions);
+        });
         it('is cleared and cannot be copied when encoding fails', async () => {
             vi.spyOn(console, 'warn').mockImplementation(() => {});
             ownerProfile.value = profile();
@@ -179,6 +193,7 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({ level: 100 });
             ownerEquipment.value = [worn(8, 1)];
             ownerCharacterName.value = '甲';
+            ownerConditions.value = [{ id: 1, params: '' }];
             await mountTab();
             await hasCode();
             q('[role="switch"]').click(); await nextTick();
@@ -193,6 +208,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(3) });
             ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
             ownerCharacterName.value = '乙';
+            ownerConditions.value = [{ id: 2, params: '' }];
             await new Promise(r => setTimeout(r));
             expect(slot(8).textContent).toContain('頭盔');
             expect(document.querySelector('[data-source="totem:t1"]')).toBeNull();
@@ -202,8 +218,12 @@ describe('EquipmentTab', () => {
             expect(q('[data-character-info]').textContent).not.toContain('縛魂者');
             expect(vi.mocked(encodeGear).mock.calls.length).toBe(calls);
             expect(code().value).toBe(frozen);
+            await weaponSet(1);
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual([{ id: 1, params: '' }]);
+            await weaponSet(0);
 
             q('[data-refresh]').click(); await nextTick();
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual([{ id: 2, params: '' }]);
             expect(slot(8).textContent).toContain('長劍');
             expect(source('totem:t1').textContent).toContain('圖騰甲');
             expect(q('[data-character-info]').textContent).toContain('乙');

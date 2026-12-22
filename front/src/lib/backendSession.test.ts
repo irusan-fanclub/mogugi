@@ -12,7 +12,7 @@ vi.mock('@/lib/socketClient', () => ({
 
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
 import {
-    appEvent, actorManager, dcManager, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    appEvent, actorManager, dcManager, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
     setTimeRange, timeRangeMin, tuairim,
 } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
@@ -93,10 +93,12 @@ describe('createBackendSession', () => {
             { EventId: 30, At: 1, Id: '7', Profile: { titles: null } },
             { EventId: -8, At: 1, Id: '7', Recorded: true, Count: 0, RecordedAt: level, Items: [] },
             { EventId: 31, At: 1, Id: '7', Value: level, Max: 100 },
+            { EventId: -9, At: 1, Id: '7', conditions: [{ id: level, params: '' }] },
         ];
         const held = () => [
             ownerEquipment.value.length, ownerTotems.value?.length ?? null, ownerStats.value?.level ?? null,
             !!ownerProfile.value, ownerFarm.value?.at ?? null, tuairim.value?.value ?? null,
+            ownerConditions.value?.[0]?.id ?? null,
         ];
         const start = () => {
             createBackendSession({ url: 'u', history: false });
@@ -107,17 +109,17 @@ describe('createBackendSession', () => {
         it('drops everything of the previous character', () => {
             const send = start();
             send([owner('B')]);
-            expect(held()).toEqual([0, null, null, false, null, null]);
+            expect(held()).toEqual([0, null, null, false, null, null, null]);
         });
         it('takes the data that follows the name', () => {
             const send = start();
             send([owner('B'), ...state(2)]);
-            expect(held()).toEqual([1, 1, 2, true, 2, 2]);
+            expect(held()).toEqual([1, 1, 2, true, 2, 2, 2]);
         });
         it('keeps everything when the same name is sent again', () => {
             const send = start();
             send([owner('A')]);
-            expect(held()).toEqual([1, 1, 1, true, 1, 1]);
+            expect(held()).toEqual([1, 1, 1, true, 1, 1, 1]);
         });
     });
 

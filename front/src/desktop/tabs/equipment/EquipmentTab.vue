@@ -2,7 +2,7 @@
 import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap, skillNameMap,
-    ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
 } from '@/store';
 import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -39,10 +39,15 @@ const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean 
 const frozen = shallowRef<typeof live.value>({
     equipment: [], totems: null, panel: null, profile: null, farm: null, name: '',
 });
+// Conditions change far more often, so they are kept apart from the rest: only the model and the code read them.
+const frozenConditions = shallowRef<typeof ownerConditions.value>(null);
 function refresh() {
     frozen.value = live.value;
+    frozenConditions.value = ownerConditions.value;
 }
 const data = computed(() => autoFetch.value ? live.value : frozen.value);
+const conditions = computed(() => autoFetch.value ? ownerConditions.value : frozenConditions.value);
+const gearInput = computed(() => ({ ...data.value, conditions: conditions.value }));
 watch(autoFetch, (on, wasOn) => {
     if (wasOn && !on) refresh();
     saveSetting('equipmentAutoFetch', on);
@@ -98,7 +103,7 @@ const runes = computed(() => data.value.profile?.ogham ?? null);
 const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
 // The calculator does not use the time, so it is no dependency.
 const model = computed(() => {
-    const input = { ...data.value, version: __APP_VERSION__, now: new Date() };
+    const input = { ...gearInput.value, version: __APP_VERSION__, now: new Date() };
     const out = gearModel(input, tables.value ?? NO_TABLES, weaponSet.value);
     return tables.value ? out : blankModel(out);
 });
@@ -174,7 +179,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
     </div>
 
-    <GearCodeBar :input="data" @copy="copy" />
+    <GearCodeBar :input="gearInput" @copy="copy" />
 
     <div class="cols">
       <section class="block">

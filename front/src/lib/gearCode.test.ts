@@ -28,6 +28,7 @@ const input = (over: Partial<GearInput> = {}): GearInput => ({
     name: NAME, panel, profile: profile(),
     equipment: [worn(10, 'EHTOPT1:2:10;')], totems: [worn(70)],
     farm: { recorded: true, count: 1, at: 0, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] },
+    conditions: null,
     version: 'v9.9.9', now: new Date(2026, 0, 2, 3, 4, 5),
     ...over,
 });
@@ -167,6 +168,37 @@ describe('buildGear', () => {
         const before = structuredClone(i);
         buildGear(i);
         expect(i).toEqual(before);
+    });
+
+    it('puts the blessing stage at the top level, never in the profile', () => {
+        for (const blessing of [0, 4]) {
+            const gear = buildGear(input({ profile: { ...profile(), blessing } }));
+            expect(gear.blessing).toBe(blessing);
+            expect(gear.profile).not.toHaveProperty('blessing');
+            expect(gear.v).toBe(1);
+        }
+    });
+
+    it('omits an unread blessing stage', () => {
+        for (const blessing of [null, undefined]) {
+            const gear = buildGear(input({ profile: { ...profile(), blessing } }));
+            expect(gear).not.toHaveProperty('blessing');
+            expect(gear.profile).not.toHaveProperty('blessing');
+        }
+        expect(buildGear(input({ profile: null }))).not.toHaveProperty('blessing');
+    });
+
+    it('carries the conditions, empty when read and none', () => {
+        const conditions = [{ id: 7, params: 'ATK:4:12;RATE:f:1.5;' }, { id: 9, params: '' }];
+        expect(buildGear(input({ conditions })).conditions).toEqual(conditions);
+        expect(buildGear(input({ conditions: [] })).conditions).toEqual([]);
+        expect(buildGear(input({ conditions: null }))).not.toHaveProperty('conditions');
+    });
+
+    it('strips the condition params that can name a player or an entity', () => {
+        const params = 'NAME:s:甲;ATK:4:12;OWNER:8:4503;SBT:8:5201;broken;K::1;:4:1;URL:b:a:b;LAST:4:1';
+        const gear = buildGear(input({ conditions: [{ id: 7, params }] }));
+        expect(gear.conditions).toEqual([{ id: 7, params: 'ATK:4:12;SBT:8:5201;URL:b:a:b;' }]);
     });
 
     it('stamps local time with a numeric offset', () => {

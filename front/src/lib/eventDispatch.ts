@@ -9,6 +9,7 @@ export interface EventSink {
     ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[] | null): void;
     ownerStats(panel: p.eventOwnerStats['Panel']): void;
     ownerProfile(profile: p.ownerProfile): void;
+    ownerConditions(conditions: p.ownerCondition[] | null): void;
     ownerFarm(farm: FarmRecord): void;
     tuairim(r: TuairimReading): void;
     sessionReset(reason: string): void;
@@ -78,6 +79,9 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 continue;
             case p.eventIdOwnerProfile:
                 sink.ownerProfile((event as p.eventOwnerProfile).Profile);
+                continue;
+            case p.eventIdOwnerConditions:
+                sink.ownerConditions((event as p.eventOwnerConditions).conditions);
                 continue;
             case p.eventIdOwnerFarm: {
                 const e = event as p.eventOwnerFarm;

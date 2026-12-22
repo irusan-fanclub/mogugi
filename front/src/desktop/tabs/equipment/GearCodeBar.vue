@@ -18,6 +18,7 @@ let latest = 0;
 watch([
     () => props.input.equipment, () => props.input.totems, panelKey,
     () => props.input.profile, () => props.input.farm, () => props.input.name,
+    () => props.input.conditions,
 ], async () => {
     const mine = ++latest;
     let next = '';

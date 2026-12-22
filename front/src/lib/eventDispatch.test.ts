@@ -5,7 +5,7 @@ import * as protocols from '@/protocols';
 function sink() {
     return {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
-        ownerStats: vi.fn(), ownerProfile: vi.fn(), ownerFarm: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
+        ownerStats: vi.fn(), ownerProfile: vi.fn(), ownerFarm: vi.fn(), ownerConditions: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
         chestOpened: vi.fn(), partyChest: vi.fn(), party: vi.fn(),
     } satisfies EventSink;
@@ -73,6 +73,14 @@ describe('dispatchEvents', () => {
         const s = sink();
         dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: false, Count: 0, RecordedAt: 0, Items: null } as unknown as protocols.eventBase], s);
         expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: false, count: 0, at: 0, items: [] });
+    });
+
+    it('routes the conditions, and an unread list as null', () => {
+        const s = sink();
+        const event = (conditions: unknown) => ({ EventId: protocols.eventIdOwnerConditions, At: 1, Id: '7', conditions } as protocols.eventBase);
+        dispatchEvents([event([{ id: 7, params: '' }]), event(null)], s);
+        expect(s.ownerConditions.mock.calls).toEqual([[[{ id: 7, params: '' }]], [null]]);
+        expect(s.battle).not.toHaveBeenCalled();
     });
 
     it('routes the 信念值 gauge to its sink only', () => {

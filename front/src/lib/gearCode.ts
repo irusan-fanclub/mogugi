@@ -1,5 +1,5 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
-import type { ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
+import type { ownerCondition, ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
 import { deflateToBase64Url } from './deflateText';
 
@@ -12,6 +12,7 @@ export interface GearInput {
     equipment: ownerEquipmentItem[];
     totems: ownerEquipmentItem[] | null;
     farm: FarmRecord | null;
+    conditions: ownerCondition[] | null;
     version: string;
     now: Date;
 }
@@ -23,6 +24,12 @@ const NAME_KEYS = new Set(['OWNER', 'LSOW', 'MKNAME', 'IMDN', 'AUTHOR']);
 
 const stripNames = (metadata: string) =>
     metadata.split(';').filter(entry => !NAME_KEYS.has(entry.split(':', 1)[0]!)).join(';');
+
+/** Keeps the KEY:TYPE:VALUE; entries, except strings (names) and ids (type 8) other than SBT. */
+const stripParams = (params: string) => params.split(';').slice(0, -1).filter(entry => {
+    const [, key, type] = /^([^:]+):([^:]+):/.exec(entry) ?? [];
+    return !!key && type !== 's' && (type !== '8' || key === 'SBT');
+}).map(entry => `${entry};`).join('');
 
 function gearItem({ pocket, item }: ownerEquipmentItem) {
     const out: Record<string, unknown> = { ...item };
@@ -42,7 +49,7 @@ function localIso(d: Date): string {
 
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
-    const { ogham, skillRanks, egoWeapons, ...profile } = i.profile ?? {};
+    const { ogham, skillRanks, egoWeapons, blessing, ...profile } = i.profile ?? {};
     const gear: Record<string, unknown> = {
         v: 1,
         capturedAt: localIso(i.now),
@@ -63,6 +70,8 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ pocket, type, options })));
     }
+    if (blessing != null) gear.blessing = blessing;
+    if (i.conditions) gear.conditions = i.conditions.map(({ id, params }) => ({ id, params: stripParams(params) }));
     return gear;
 }
 
