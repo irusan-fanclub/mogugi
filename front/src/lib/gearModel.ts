@@ -1,5 +1,6 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
+import { critOf, critParts, type Crit } from '@/vendor/gear/crit.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
@@ -75,6 +76,8 @@ export interface GearModel {
     totals: Record<GearStatKey, GearTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
+    /** The critical rate with its cap; null while the tables are loading. */
+    crit: Crit | null;
 }
 
 export interface GearTables {
@@ -222,7 +225,8 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         if (capUnknown) total.capUnknown = true;
         return [key, total];
     })) as GearModel['totals'];
-    return { groups, totals, unclassified: table.unclassified };
+    const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
+    return { groups, totals, unclassified: table.unclassified, crit };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
@@ -236,5 +240,6 @@ export function blankModel({ groups, totals, unclassified }: GearModel): GearMod
         })),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),
+        crit: null,
     };
 }

@@ -572,6 +572,33 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critRate']);
         });
+        it('tells the cap beside the critical rate, and what it is made of in the detail', async () => {
+            const limits = { str: 0, critical: 14 };
+            const parts = { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] };
+            const farm = (facilityId: number) => ({ recorded: true, count: 1, at: 1, items: [{ facilityId, metadata: '' }] }) as never;
+            ownerProfile.value = profile({ talent: { ownedTitleIds: [] } });
+            await mountTab();
+            expect(document.querySelector('[data-crit]')).toBeNull();
+            ownerStats.value = panel({ parts, limits }); await nextTick();
+            expect(q('[data-crit]').textContent).toBe('上限至少 47%');
+            q('[data-crit]').click(); await nextTick();
+            expect(title()).toBe('暴擊率');
+            expect(q('[data-crit]').getAttribute('aria-pressed')).toBe('true');
+            expect(q('[data-crit-missing]').textContent).toBe('沒讀到農場，上限可能更高');
+            ownerFarm.value = farm(1); await nextTick();
+            expect(q('[data-crit]').textContent).toBe('上限 47%');
+            expect(document.querySelector('[data-crit-missing]')).toBeNull();
+            expect(qa('[data-crit-part]').map(e => e.textContent)).toEqual(['基礎33%', '才能等級獎勵—', '秘法等級獎勵14%', '結界模型—']);
+            expect(document.querySelector('[data-crit-final]')).toBeNull();
+            ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
+            expect(q('[data-crit]').textContent).toBe('上限未知');
+            expect(q('[data-crit-cap]').textContent).toBe('上限未知');
+            expect(q('[data-crit-missing]').textContent).toBe('沒讀到秘法等級獎勵、農場，無法計算上限');
+            // Without a rate and a cap there is nothing to show, so the detail goes back to the weapon.
+            ownerStats.value = null; await nextTick();
+            expect(document.querySelector('[data-crit]')).toBeNull();
+            expect(title()).not.toBe('暴擊率');
+        });
         it('folds the stats of no use to the arcana, and remembers when they are opened', async () => {
             const keys = () => qa('.group [data-stat]').map(e => e.dataset.stat);
             await mountTab();

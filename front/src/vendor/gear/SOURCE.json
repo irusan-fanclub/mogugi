@@ -1,6 +1,6 @@
 {
     "repo": "moguforge",
-    "commit": "b90e3768892f240ffca6778b45a7e93e9a6a21ec",
+    "commit": "953aae121874260da7d6311b7df733c5324adf03",
     "files": {
         "total.js": "8ed06f2ce7a4038c91508d6aeb4035285b64548c06330b1a859748f6dc020d4e",
         "info.js": "458a463623cedce54b34048d344f238c48340b518fe5108d56c02312d3dcf3a8",
@@ -22,6 +22,7 @@
         "columns.js": "387ea253cfaa1aae0a8964019ef4e6b19e3a93387943ba78ec87c4400e0f9ae5",
         "circles.js": "9c280204f5104f9e201df496944c64a13055c62da4893d428e276b0e4937f6a4",
         "detail.js": "117f1d18cb1d2d292daf200c2a5224c11d31105e05e6959a0e77a334e35e2956",
+        "crit.js": "4f690f29983094a341efb21401158c7abd53a8dde04a3b7221afaa8a3765e3f1",
         "arcana/index.js": "14955ef3bfb131b96697a710f73c5b15ecec023df9172503b2d6306a7a3d9573",
         "arcana/bishop.js": "8ed5d3155ba4a285df6370a295b0ad10eda72b480079ed2b2daf33f3ec8290e6",
         "arcana/dark-mage.js": "3cec4434e271fe29a645ddf20543864c9ef6d4db40970b7358ac9ab5e75d8d6b",

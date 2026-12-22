@@ -10,6 +10,9 @@ import { useContextMenu } from '../../ui/useContextMenu';
 const props = defineProps<{
     totals: GearModel['totals'];
     classId: number;
+    crit: GearModel['crit'];
+    /** The detail shows the cap of the critical rate. */
+    critSelected: boolean;
     /** The game data is still being read. */
     loading: boolean;
     version: string | null;
@@ -20,7 +23,7 @@ const props = defineProps<{
     /** Effect conditions that cannot be told and are counted as met. */
     assumed: number;
 }>();
-const emit = defineEmits<{ copy: [text: string] }>();
+const emit = defineEmits<{ copy: [text: string]; selectCrit: [] }>();
 const ctx = useContextMenu();
 
 interface Entry { key: string; label: string; value: string; partial?: string }
@@ -28,6 +31,14 @@ const entry = (key: GearStatKey): Entry => {
     const c = GEAR_COLUMNS.find(col => col.key === key)!;
     return { key, label: c.label, value: fmtStat(key, props.totals[key].value), partial: props.totals[key].partial };
 };
+
+/** Beside the critical rate; empty when neither is known. That the ego weapon goes over the cap is not confirmed. */
+const critCap = computed(() => {
+    if (!props.crit) return '';
+    const { panel, cap, final } = props.crit;
+    if (cap.value === null) return panel === null ? '' : '上限未知';
+    return `上限${cap.missing.length ? '至少' : ''} ${cap.value}%${final ? `＋精靈武器 ${final}%（推定）` : ''}`;
+});
 
 /** The four alchemy stats share a line. */
 function lines(keys: GearStatKey[]): Entry[] {
@@ -66,7 +77,18 @@ function menu(e: MouseEvent, s: Entry) {
     <dl v-for="(g, i) in groups" :key="i" class="group">
       <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
         <dt class="lab">{{ s.label }}</dt>
-        <dd><span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span></dd>
+        <dd>
+          <button
+            v-if="s.key === 'critRate' && critCap"
+            type="button"
+            class="cap"
+            data-crit
+            :aria-pressed="critSelected"
+            title="在明細列出上限的組成"
+            @click="emit('selectCrit')"
+          >{{ critCap }}</button>
+          <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
+        </dd>
       </div>
     </dl>
     <template v-if="others.length">
@@ -104,6 +126,12 @@ dd { margin: 0; font-family: var(--font-num); text-align: right; }
 .fold + .group { margin-top: 0; border-top: 0; }
 .lab { color: var(--c-text-dim); }
 .note { margin-top: var(--space-3); font-size: var(--fs-sm); color: var(--c-text-dim); }
+.cap {
+    margin-right: var(--space-2); padding: 0; border: 0; background: transparent;
+    color: var(--c-text-dim); font-family: var(--font-ui); font-size: var(--fs-xs); text-decoration: underline dotted; cursor: pointer;
+}
+.cap:hover, .cap[aria-pressed="true"] { color: var(--c-accent); }
+.cap:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 .partial { font-size: var(--fs-xs); color: var(--c-text-dim); }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 </style>
