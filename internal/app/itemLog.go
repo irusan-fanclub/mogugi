@@ -135,6 +135,10 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 // which had the effective range in the upper 16 bits.
 func storedProtection(v int64) int32 { return int32(int16(v)) }
 
+// storedSignedByte reads balance and critical, which older builds stored
+// unsigned: -5 as 251. The wire field is a signed byte, so this is exact.
+func storedSignedByte(v int64) int32 { return int32(int8(v)) }
+
 func indexMetalware(list []packet.MetalwareEntry) []IndexMetalware {
 	var out []IndexMetalware
 	for _, m := range list {
@@ -563,8 +567,8 @@ func readOneEntityCSV(path string) (IndexEntity, error) {
 			crit, _ := strconv.ParseInt(row[22], 10, 32)
 			item.InjuryMin = uint32(imin)
 			item.InjuryMax = uint32(imax)
-			item.Balance = int32(bal)
-			item.Critical = int32(crit)
+			item.Balance = storedSignedByte(bal)
+			item.Critical = storedSignedByte(crit)
 		}
 		if len(row) >= 24 {
 			bid, _ := strconv.ParseUint(row[23], 10, 32)

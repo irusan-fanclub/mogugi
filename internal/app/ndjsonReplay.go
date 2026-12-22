@@ -74,15 +74,15 @@ func decodeNdjsonEvent(line []byte) (event.IEvent, error) {
 		return nil, err
 	}
 	if eq, ok := e.(*event.EventOwnerEquipment); ok {
-		fixRecordedProtection(eq.Items)
-		fixRecordedProtection(eq.Totems)
+		fixRecordedStats(eq.Items)
+		fixRecordedStats(eq.Totems)
 	}
 	return e, nil
 }
 
-// fixRecordedProtection repairs items recorded by builds that kept the
-// effective range in the upper half of protection.
-func fixRecordedProtection(list []event.EquipmentItem) {
+// fixRecordedStats repairs items recorded by older builds (see
+// storedProtection and storedSignedByte).
+func fixRecordedStats(list []event.EquipmentItem) {
 	for _, it := range list {
 		item, ok := it.Item.(map[string]any)
 		if !ok {
@@ -90,6 +90,11 @@ func fixRecordedProtection(list []event.EquipmentItem) {
 		}
 		if v, ok := item["protection"].(float64); ok {
 			item["protection"] = storedProtection(int64(v))
+		}
+		for _, key := range []string{"balance", "critical"} {
+			if v, ok := item[key].(float64); ok {
+				item[key] = storedSignedByte(int64(v))
+			}
 		}
 	}
 }

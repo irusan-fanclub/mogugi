@@ -246,7 +246,7 @@ func (s *itemStore) ReadIndex() ([]IndexEntity, error) {
 			Defense: uint32(def.Int64), Protection: storedProtection(prot.Int64),
 			AttackMin: uint32(aMin.Int64), AttackMax: uint32(aMax.Int64),
 			InjuryMin: uint32(iMin.Int64), InjuryMax: uint32(iMax.Int64),
-			Balance: int32(bal.Int64), Critical: int32(crit.Int64),
+			Balance: storedSignedByte(bal.Int64), Critical: storedSignedByte(crit.Int64),
 			BagItemID: uint32(bagId.Int64), Pocket: uint32(pocket.Int64),
 			BagPocket: uint32(bagPocket.Int64),
 			BagName:   bagName.String, Colors: decodeColors(colors.String),

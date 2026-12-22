@@ -164,10 +164,9 @@ func parseAwakeningBin(b []byte) (Awakening, bool) {
 	return Awakening{Code: e.Code, Level: uint32(le.Uint16(b[14:])), Skill: e.Skill, Var: e.Var}, true
 }
 
-// parseEffectBin parses a kind=0/1/10/11 40-byte record (equipment effect
-// line actual value): param code u16@12, value i16@14, condition function
-// u8@32 and parameters u16@36, u16@38. Returns kind for caller routing
-// (0=prefix, 1=suffix, 10=bless, 11=relic).
+// parseEffectBin parses a 40-byte effect line: param code u16@12, value i16@14,
+// condition function u8@32, its parameters u16@36 and @38. Returns kind for
+// caller routing (0=prefix, 1=suffix, 10=bless, 11=relic).
 func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 	if len(b) < 40 {
 		return 0, EnchantEffect{}, false

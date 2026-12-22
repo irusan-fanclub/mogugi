@@ -2,9 +2,8 @@ package packet
 
 import "fmt"
 
-// OwnerProfile is the slice of the 0x5209 owner snapshot with titles, talent,
-// arcana, ogham runes, skill ranks, ego weapons, blessing stage, conditions and
-// supported race.
+// OwnerProfile is the 0x5209 owner snapshot's titles, talent, arcana, ogham, skill
+// ranks, ego weapons, blessing stage, conditions and supported race.
 // A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`

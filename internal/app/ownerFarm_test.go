@@ -82,6 +82,28 @@ func TestOwnerFarm_IgnoresOthersFarmBadShapeAndReplay(t *testing.T) {
 	}
 }
 
+// A replayed recording must not get today's record; live gets it back with the
+// next snapshot.
+func TestOwnerFarm_NotSentWhileReplaying(t *testing.T) {
+	withTestItemDB(t)
+	withFarmDataDir(t)
+	if err := saveFarmRecord(giantOwnerId, farmRecord{At: 1000, Items: []packet.FarmItem{{FacilityId: 57}}}); err != nil {
+		t.Fatal(err)
+	}
+	p := newTestPublisher()
+	p.SetReadOnly(true)
+	p.handleChannelCharacterInfo(giantSnapshotPacket(t))
+	if e := lastFarmEvent(p); e != nil || p.ownerFarm != nil {
+		t.Fatalf("replay farm = %+v, cached %+v, want none", e, p.ownerFarm)
+	}
+
+	p.SetReadOnly(false)
+	p.handleChannelCharacterInfo(giantSnapshotPacket(t))
+	if e := lastFarmEvent(p); e == nil || !e.Recorded || e.Count != 1 || p.ownerFarm != e {
+		t.Errorf("live farm = %+v, want the saved record", e)
+	}
+}
+
 // Entering the farm before any snapshot still records it under the receiver.
 func TestOwnerFarm_RecordedBeforeSnapshotAndPerCharacter(t *testing.T) {
 	withTestItemDB(t)

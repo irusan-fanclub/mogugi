@@ -368,8 +368,8 @@ func TestNdjsonOnlyUnknownEventsReturnsLiveWithErr(t *testing.T) {
 func TestDecodeNdjsonOwnerEquipmentProtection(t *testing.T) {
 	line := `{"EventId":23,"At":1,"Id":"7",` +
 		`"Items":[{"pocket":8,"eid":"1","item":{"id":1,"protection":52428800,"defense":7}},` +
-		`{"pocket":9,"eid":"2","item":{"id":2,"protection":-3}},{"pocket":5,"eid":"3","item":{"id":3}}],` +
-		`"Totems":[{"pocket":2,"eid":"4","item":{"id":4,"protection":144179203}}]}`
+		`{"pocket":9,"eid":"2","item":{"id":2,"protection":-3,"balance":251,"critical":254}},{"pocket":5,"eid":"3","item":{"id":3}}],` +
+		`"Totems":[{"pocket":2,"eid":"4","item":{"id":4,"protection":144179203,"balance":-5,"critical":30}}]}`
 	e, err := decodeNdjsonEvent([]byte(line))
 	if err != nil {
 		t.Fatal(err)
@@ -378,7 +378,7 @@ func TestDecodeNdjsonOwnerEquipmentProtection(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := strings.NewReplacer("52428800", "0", "144179203", "3").Replace(line)
+	want := strings.NewReplacer("52428800", "0", "144179203", "3", "251", "-5", "254", "-2").Replace(line)
 	var a, b any
 	if err := json.Unmarshal(got, &a); err != nil {
 		t.Fatal(err)

@@ -110,14 +110,15 @@ func TestWriteAndReadItemIndex_MetalwareAndStats(t *testing.T) {
 	}
 }
 
-// signedStatItems covers negative stats and protection stored by older
-// builds, whose upper half is the effective range.
+// signedStatItems covers negative stats and values stored by older builds:
+// protection with the effective range on top, unsigned balance and critical.
 func signedStatItems() []packet.InventoryItem {
 	return []packet.InventoryItem{
 		{ItemID: 1, Qty: 1, Container: "bag", PosX: 0, Protection: -3, Balance: -5, Critical: -2},
 		{ItemID: 2, Qty: 1, Container: "bag", PosX: 1, Protection: 800 << 16},
 		{ItemID: 3, Qty: 1, Container: "bag", PosX: 2, Protection: 800<<16 | 34},
 		{ItemID: 4, Qty: 1, Container: "bag", PosX: 3, Protection: 800<<16 | 0xfffd},
+		{ItemID: 5, Qty: 1, Container: "bag", PosX: 4, Balance: 251, Critical: 254},
 	}
 }
 
@@ -127,7 +128,7 @@ func checkSignedStats(t *testing.T, items []IndexItem) {
 	for _, it := range items {
 		got[it.ID] = [3]int32{it.Protection, it.Balance, it.Critical}
 	}
-	want := map[uint32][3]int32{1: {-3, -5, -2}, 2: {0, 0, 0}, 3: {34, 0, 0}, 4: {-3, 0, 0}}
+	want := map[uint32][3]int32{1: {-3, -5, -2}, 2: {0, 0, 0}, 3: {34, 0, 0}, 4: {-3, 0, 0}, 5: {0, -5, -2}}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("protection/balance/critical = %v, want %v", got, want)
 	}
