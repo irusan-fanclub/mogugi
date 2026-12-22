@@ -754,7 +754,7 @@ describe('EquipmentTab', () => {
             expect(cell(total, '防禦')).toBe('16');
             await expandAll();
             expect(qa('[data-table] tr').indexOf(q('[data-unsorted-row]'))).toBe(qa('[data-table] tr').length - 2);
-            expect(document.body.textContent).toContain('未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。');
+            expect(document.body.textContent).toContain('未歸類＝遊戲合計減去讀得到的來源，只供對照：0 是相符，— 是沒有資料可比。遊戲合計以目前拿著的武器為準。');
             expect(document.body.textContent).not.toContain('尚未計入');
         });
         it('shows a dash for no data and ends with the stat row', async () => {

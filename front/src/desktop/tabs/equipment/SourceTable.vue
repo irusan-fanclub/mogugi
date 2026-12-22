@@ -96,7 +96,7 @@ function toggleAll() {
         </tfoot>
       </table>
     </div>
-    <div class="note">未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
+    <div class="note">未歸類＝遊戲合計減去讀得到的來源，只供對照：0 是相符，— 是沒有資料可比。遊戲合計以目前拿著的武器為準。</div>
   </div>
 </template>
 
