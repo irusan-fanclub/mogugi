@@ -24,7 +24,7 @@ const profile = (): ownerProfile => ({
 });
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
-    name: NAME, hideName: false, panel, profile: profile(),
+    name: NAME, panel, profile: profile(),
     equipment: [worn(10, 'EHTOPT1:2:10;')], totems: [worn(70)],
     farm: { recorded: true, count: 1, at: 0, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] },
     version: 'v9.9.9', now: new Date(2026, 0, 2, 3, 4, 5),
@@ -64,8 +64,7 @@ describe('buildGear', () => {
         expect(JSON.stringify(gear)).not.toContain('eid');
     });
 
-    it('omits the name when hidden or empty', () => {
-        expect(buildGear(input({ hideName: true }))).not.toHaveProperty('name');
+    it('omits an empty name', () => {
         expect(buildGear(input({ name: '' }))).not.toHaveProperty('name');
     });
 
@@ -106,28 +105,15 @@ describe('buildGear', () => {
         for (const key of ['skillBonuses', 'egoWeapons', 'conditions']) expect(gear).not.toHaveProperty(key);
     });
 
-    it('removes the name from item and totem metadata when hidden', () => {
-        const meta = `LSOW:s:${NAME};EHTOPT1:2:10;OWNER:s:${NAME};`;
-        const other = `OWNER:s:別人;MADE:s:${NAME};NOTE:s:a:b;`;
-        const gear = buildGear(input({
-            hideName: true,
-            equipment: [worn(10, meta), worn(11, other)], totems: [worn(70, meta)],
-        }));
-        const metadata = (list: unknown) => (list as { item: { metadata: string } }[]).map(e => e.item.metadata);
-        expect(metadata(gear.items)).toEqual(['EHTOPT1:2:10;', 'NOTE:s:a:b;']);
-        expect(metadata(gear.totems)).toEqual(['EHTOPT1:2:10;']);
-        expect(JSON.stringify(gear)).not.toContain(NAME);
-    });
-
-    it('leaves metadata untouched when the name is shown', () => {
-        const meta = `LSOW:s:${NAME};OWNER:s:${NAME};`;
-        const gear = buildGear(input({ equipment: [worn(10, meta)] }));
+    it('passes item and totem metadata through unchanged', () => {
+        const meta = 'LSOW:s:甲;EHTOPT1:2:10;OWNER:s:甲;';
+        const gear = buildGear(input({ name: '甲', equipment: [worn(10, meta)], totems: [worn(70, meta)] }));
         expect(gear.items).toMatchObject([{ item: { metadata: meta } }]);
+        expect(gear.totems).toMatchObject([{ item: { metadata: meta } }]);
     });
 
     it('does not mutate its inputs', () => {
-        const meta = `OWNER:s:${NAME};`;
-        const i = input({ hideName: true, equipment: [worn(10, meta)], totems: [worn(70, meta)] });
+        const i = input();
         const before = structuredClone(i);
         buildGear(i);
         expect(i).toEqual(before);

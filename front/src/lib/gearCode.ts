@@ -7,7 +7,6 @@ export const GEAR_PREFIX = 'mogugi-gear:1:';
 
 export interface GearInput {
     name: string;
-    hideName: boolean;
     panel: ownerPanel | null;
     profile: ownerProfile | null;
     equipment: ownerEquipmentItem[];
@@ -18,20 +17,10 @@ export interface GearInput {
 }
 
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
-const NAME_KEYS = ['LSOW', 'OWNER'];
 
-// Metadata is `KEY:type:value;` repeated; surviving entries stay byte for byte.
-function withoutName(metadata: string, name: string): string {
-    return metadata.split(';').filter(entry => {
-        const [key, , ...value] = entry.split(':');
-        return !NAME_KEYS.includes(key) && !(name && value.join(':') === name);
-    }).join(';');
-}
-
-function gearItem({ pocket, item }: ownerEquipmentItem, i: GearInput) {
+function gearItem({ pocket, item }: ownerEquipmentItem) {
     const out: Record<string, unknown> = { ...item };
     for (const field of UNUSED_ITEM_FIELDS) delete out[field];
-    if (i.hideName && item.metadata !== undefined) out.metadata = withoutName(item.metadata, i.name);
     return { pocket, item: out };
 }
 
@@ -52,14 +41,14 @@ export function buildGear(i: GearInput): Record<string, unknown> {
         capturedAt: localIso(i.now),
         mogugi: i.version,
     };
-    if (i.name && !i.hideName) gear.name = i.name;
+    if (i.name) gear.name = i.name;
     gear.panel = i.panel;
     gear.profile = i.profile && profile;
-    gear.items = i.equipment.map(e => gearItem(e, i));
+    gear.items = i.equipment.map(gearItem);
     if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: f.metadata }));
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
-    if (i.profile) gear.totems = i.totems.map(e => gearItem(e, i));
+    if (i.profile) gear.totems = i.totems.map(gearItem);
     if (skillRanks) gear.skillRanks = skillRanks;
     return gear;
 }
