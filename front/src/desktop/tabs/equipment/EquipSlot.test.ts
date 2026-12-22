@@ -23,4 +23,15 @@ describe('EquipSlot', () => {
         await w.setProps({ cell: cell(2, 'b') });
         expect(w.get('img.ico').attributes('src')).toBe('/icons/item/2.png');
     });
+
+    it('is a button that reports its selection', async () => {
+        const w = mount(EquipSlot, { props: { cell: cell(1, 'a'), selected: false } });
+        const button = w.get('button');
+        expect(button.attributes('aria-pressed')).toBe('false');
+        expect(button.attributes('data-source')).toBe('p:3');
+        await button.trigger('click');
+        expect(w.emitted('select')).toHaveLength(1);
+        await w.setProps({ selected: true });
+        expect(button.attributes('aria-pressed')).toBe('true');
+    });
 });

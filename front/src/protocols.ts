@@ -275,7 +275,7 @@ export type ownerPanel = {
     magicDefenseMod: number; magicProtectionMod: number;
     /** Null before a snapshot; both are missing from older recordings. */
     parts?: panelParts | null;
-    /** Null until the 0xAF56 arrives. */
+    /** Null until the 0xAF5A arrives. */
     limits?: statLimits | null;
 }
 

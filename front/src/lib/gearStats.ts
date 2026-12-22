@@ -70,6 +70,12 @@ export function gearStats(panel: ownerPanel | null, groups: SourceGroup[]): Reco
     return out;
 }
 
+/** One decimal at most; a dash when unknown. */
+export function fmtStat(v: number | null | undefined, percent?: boolean): string {
+    if (v === null || v === undefined) return '—';
+    return `${Math.round(v * 10) / 10}${percent ? '%' : ''}`;
+}
+
 /** The attack stats shown large for the current arcana (0 = none). */
 export function bigStats(classId: number): GearStatKey[] {
     if (classId === 2 || classId === 3) return ['magicAttack'];

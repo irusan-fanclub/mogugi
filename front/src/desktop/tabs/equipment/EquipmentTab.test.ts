@@ -5,19 +5,25 @@ import { mount, VueWrapper } from '@vue/test-utils';
 import EquipmentTab from './EquipmentTab.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
-import { db, itemNameMap, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats } from '@/store';
-import { loadManual, saveManual, defaultManual } from '@/lib/musicAnalysis';
+import { useToast } from '../../ui/useToast';
+import {
+    db, itemNameMap, ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+} from '@/store';
+import { encodeGear } from '@/lib/gearCode';
 import { resetSettingsForTest, settingsStorage } from '@/lib/settingsStorage';
 
+vi.mock('@/lib/gearCode', async importOriginal => {
+    const real = await importOriginal<typeof import('@/lib/gearCode')>();
+    return { ...real, encodeGear: vi.fn(real.encodeGear) };
+});
+const realEncode = (await vi.importActual<typeof import('@/lib/gearCode')>('@/lib/gearCode')).encodeGear;
+
 const worn = (pocket: number, id: number, over: Record<string, unknown> = {}) =>
-    ({ pocket, eid: pocket, item: { id, defense: 7, protection: 3, ...over } }) as never;
-const panel = (over: Record<string, unknown> = {}) => ({
-    level: 10, combatPower: 1, abilityPoints: 0, life: 1, lifeMax: 2, mana: 1, manaMax: 2, stamina: 1, staminaMax: 2,
-    str: 5, strMod: 3, dex: 0, dexMod: 0, int: 0, intMod: 0, will: 0, willMod: 0, luck: 0, luckMod: 0,
-    attackMin: 0, attackMax: 0, offAttackMin: 0, offAttackMax: 0, injuryMin: 0, injuryMax: 0, critical: 0, balance: 0,
-    defenseMod: 0, protectionMod: 0, magicAttackMod: 0, magicDefenseMod: 0, magicProtectionMod: 0, dualWield: false,
-    ...over,
-}) as never;
+    ({ pocket, eid: `e${pocket}`, item: { id, defense: 7, protection: 3, ...over } }) as never;
+const totem = (eid: string, id: number, metadata: string) => ({ pocket: 2, eid, item: { id, metadata } }) as never;
+const panel = (over: Record<string, unknown> = {}) => ({ level: 200, cumulatedLevel: 100, charType: 8002, ...over }) as never;
+const profile = (over: Record<string, unknown> = {}) => ({ titles: null, talent: null, multiClass: null, ...over }) as never;
+const arcana = (currentClassId: number) => ({ currentClassId, classes: [{ classId: currentClassId, exp: 0, arcanaLevel: 1 }] });
 
 let w: VueWrapper | null = null;
 function mountTab() {
@@ -25,139 +31,359 @@ function mountTab() {
 }
 beforeEach(() => {
     resetSettingsForTest();
-    saveManual(defaultManual());
+    vi.mocked(encodeGear).mockReset().mockImplementation(realEncode);
     vi.spyOn(db.value, 'getItemDescriptions').mockResolvedValue({});
-    itemNameMap.value = { 1: '頭盔 1', 2: '長劍 2', 3: '短劍 3' };
+    itemNameMap.value = { 1: '頭盔 1', 2: '長劍 2', 3: '短劍 3', 4: '遺物甲', 5: '圖騰甲' };
+    useToast().items.length = 0;
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerEquipment.value = []; ownerStats.value = null; ownerProfile.value = null; ownerCharacterName.value = '';
+    ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
+    ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {};
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
 const qa = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 const slot = (pocket: number) => q(`[data-pocket="${pocket}"]`);
+const source = (id: string) => q(`[data-source="${id}"]`);
+const select = async (id: string) => { source(id).click(); await nextTick(); };
+const title = () => q('[data-detail-title]').textContent!.trim();
+const detail = () => q('[data-detail]').textContent!;
 const menu = () => qa('[role="menuitem"]').map(e => e.textContent!.trim());
-async function selectView(index: number) {
-    q('[data-view] [role="combobox"]').click(); await nextTick();
-    qa('[role="option"]')[index].click(); await nextTick();
-}
+const toasts = () => useToast().items.map(t => t.text);
+const code = () => q('[data-gear-code] input') as HTMLInputElement;
+const copyButton = () => q('[data-gear-copy]') as HTMLButtonElement;
+const hasCode = () => vi.waitFor(() => expect(code().value).toMatch(/^mogugi-gear:1:./));
+const weaponSet = async (i: 0 | 1) => { qa('[data-set-switch] [role="radio"]')[i].click(); await nextTick(); };
 const ev = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+const stubClipboard = (writeText: unknown) => vi.stubGlobal('navigator', { clipboard: { writeText } });
 
 describe('EquipmentTab', () => {
-    it('shows the empty hint and "無" cells without a snapshot', () => {
+    it('has the five blocks and none of the analysis views', () => {
         mountTab();
-        expect(document.body.textContent).toContain('尚未收到角色快照');
-        expect(slot(8).textContent).toContain('無');
-        expect(document.body.textContent).toContain('尚未收到角色數值');
-    });
-    it('shows a 開發中 notice in the top bar', () => {
-        mountTab();
-        expect(document.querySelector('.toolbar [data-wip]')!.textContent).toBe('開發中');
+        expect(qa('[data-block-title]').map(e => e.textContent!.trim())).toEqual(
+            ['基本資訊', '素質資訊', '素質來源', '明細', '素質來源總表']);
+        for (const gone of ['分析', '音樂分析', '逐件貢獻']) expect(document.body.textContent).not.toContain(gone);
+        expect(q('.toolbar [data-wip]').textContent).toBe('開發中');
     });
 
-    it('renders worn items with a brief line', () => {
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        expect(slot(8).textContent).toContain('頭盔');
-        expect(slot(8).textContent).toContain('防禦 7 保護 3');
-        expect(document.body.textContent).not.toContain('尚未收到角色快照');
+    describe('gear code', () => {
+        it('is disabled until a character snapshot arrives', async () => {
+            ownerEquipment.value = [worn(8, 1)];
+            mountTab();
+            expect(copyButton().disabled).toBe(true);
+            expect(code().disabled).toBe(true);
+            expect(code().placeholder).toBe('換頻後會出現');
+            expect(encodeGear).not.toHaveBeenCalled();
+            ownerProfile.value = profile();
+            await hasCode();
+            expect(code().readOnly).toBe(true);
+            expect(copyButton().disabled).toBe(false);
+        });
+        it('encodes what the page shows, and copies the same string', async () => {
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            stubClipboard(writeText);
+            ownerProfile.value = profile();
+            ownerEquipment.value = [worn(8, 1)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            ownerCharacterName.value = '示範甲';
+            ownerFarm.value = { recorded: true, count: 0, at: 0, items: [] };
+            mountTab();
+            await hasCode();
+            expect(vi.mocked(encodeGear).mock.lastCall![0]).toMatchObject({
+                name: '示範甲', equipment: ownerEquipment.value, totems: ownerTotems.value, farm: ownerFarm.value,
+            });
+            copyButton().click();
+            await vi.waitFor(() => expect(toasts()).toEqual(['已複製']));
+            expect(writeText).toHaveBeenCalledWith(code().value);
+        });
+        it('says so when copying fails', async () => {
+            stubClipboard(vi.fn().mockRejectedValue(new Error('no')));
+            ownerProfile.value = profile();
+            mountTab();
+            await hasCode();
+            copyButton().click();
+            await vi.waitFor(() => expect(toasts()).toEqual(['複製失敗']));
+        });
+        it('keeps the newer code when an earlier encode finishes later', async () => {
+            const done: ((s: string) => void)[] = [];
+            vi.mocked(encodeGear).mockImplementation(() => new Promise(r => done.push(r)));
+            ownerProfile.value = profile();
+            mountTab();
+            ownerEquipment.value = [worn(8, 1)]; await nextTick();
+            ownerEquipment.value = [worn(8, 2)]; await nextTick();
+            expect(done).toHaveLength(3);
+            done[2]('mogugi-gear:1:new'); done[1]('mogugi-gear:1:old'); done[0]('mogugi-gear:1:first');
+            await new Promise(r => setTimeout(r));
+            expect(code().value).toBe('mogugi-gear:1:new');
+        });
+        it('is cleared and cannot be copied when encoding fails', async () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            ownerProfile.value = profile();
+            mountTab();
+            await hasCode();
+            vi.mocked(encodeGear).mockRejectedValueOnce(new Error('no'));
+            ownerEquipment.value = [worn(8, 1)];
+            await vi.waitFor(() => expect(code().value).toBe(''));
+            expect(copyButton().disabled).toBe(true);
+        });
     });
-    it('freezes when auto-update is off; refresh pulls the current store; key kept', async () => {
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        q('[role="switch"]').click(); await nextTick();
-        expect(settingsStorage.getItem('equipmentAutoFetch')).toBe('false');
-        ownerEquipment.value = [worn(8, 2)]; await nextTick();
-        expect(slot(8).textContent).toContain('頭盔');
-        expect(q('[data-refresh]').hasAttribute('disabled')).toBe(false);
-        q('[data-refresh]').click(); await nextTick();
-        expect(slot(8).textContent).toContain('長劍');
+
+    describe('auto-update off', () => {
+        it('freezes equipment, totems, stats, profile, farm, name and the code until refresh', async () => {
+            ownerProfile.value = profile({ skillRanks: {} });
+            ownerStats.value = panel({ level: 100 });
+            ownerEquipment.value = [worn(8, 1)];
+            ownerCharacterName.value = '甲';
+            mountTab();
+            await hasCode();
+            q('[role="switch"]').click(); await nextTick();
+            expect(settingsStorage.getItem('equipmentAutoFetch')).toBe('false');
+            await new Promise(r => setTimeout(r));
+            const frozen = code().value;
+            const calls = vi.mocked(encodeGear).mock.calls.length;
+
+            ownerEquipment.value = [worn(8, 2)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            ownerStats.value = panel({ level: 101 });
+            ownerProfile.value = profile({ multiClass: arcana(3) });
+            ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
+            ownerCharacterName.value = '乙';
+            await new Promise(r => setTimeout(r));
+            expect(slot(8).textContent).toContain('頭盔');
+            expect(document.querySelector('[data-source="totem:t1"]')).toBeNull();
+            expect(q('[data-character-info]').textContent).toContain('甲');
+            expect(q('[data-character-info]').textContent).toContain('100/200');
+            expect(source('farm').textContent).not.toContain('未記錄');
+            expect(q('[data-character-info]').textContent).not.toContain('縛魂者');
+            expect(vi.mocked(encodeGear).mock.calls.length).toBe(calls);
+            expect(code().value).toBe(frozen);
+
+            q('[data-refresh]').click(); await nextTick();
+            expect(slot(8).textContent).toContain('長劍');
+            expect(source('totem:t1').textContent).toContain('圖騰甲');
+            expect(q('[data-character-info]').textContent).toContain('乙');
+            expect(source('farm').textContent).toContain('未記錄');
+            await vi.waitFor(() => expect(code().value).not.toBe(frozen));
+        });
+        it('starts frozen on an empty snapshot when stored off', () => {
+            settingsStorage.setItem('equipmentAutoFetch', 'false');
+            ownerEquipment.value = [worn(8, 1)];
+            mountTab();
+            expect(slot(8).textContent).toContain('無');
+        });
     });
-    it('starts frozen on an empty snapshot when auto-update is stored off', () => {
-        settingsStorage.setItem('equipmentAutoFetch', 'false');
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        expect(slot(8).textContent).toContain('無');
+
+    describe('sources and detail', () => {
+        it('shows the main hand by default and the clicked slot after', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(32, 4)];
+            mountTab();
+            expect(title()).toBe('長劍');
+            expect(source('p:10').getAttribute('aria-pressed')).toBe('true');
+            await select('p:32');
+            expect(title()).toBe('遺物甲');
+            expect(source('p:32').getAttribute('aria-pressed')).toBe('true');
+            expect(source('p:10').getAttribute('aria-pressed')).toBe('false');
+            expect(source('p:32').tagName).toBe('BUTTON');
+            await select('p:8');
+            expect(title()).toBe('頭部');
+            expect(detail()).toContain('無');
+        });
+        it('puts accessories either side of the head on the top row', () => {
+            mountTab();
+            expect(qa('.main [data-pocket]').slice(0, 3).map(e => e.dataset.pocket)).toEqual(['16', '8', '17']);
+        });
+        it('switches both hands with one I/II control, not remembered', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(11, 3), worn(13, 1), worn(14, 4)];
+            mountTab();
+            await select('p:14');
+            await weaponSet(1);
+            expect(document.querySelector('[data-pocket="10"]')).toBeNull();
+            expect(slot(11).textContent).toContain('短劍');
+            expect(slot(13).textContent).toContain('頭盔');
+            expect(title()).toBe('短劍');
+            await weaponSet(0);
+            expect(title()).toBe('長劍');
+            await weaponSet(1);
+            w!.unmount(); document.body.innerHTML = '';
+            mountTab();
+            expect(document.querySelector('[data-pocket="10"]')).not.toBeNull();
+        });
+        it('farm: not recorded, with how to record it', async () => {
+            ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
+            mountTab();
+            await select('farm');
+            for (const text of ['未記錄', '進一次自己的農場就會記錄']) {
+                expect(source('farm').textContent).toContain(text);
+                expect(detail()).toContain(text);
+            }
+        });
+        it('farm: unread is a dash; recorded lists facility and enhancement text', async () => {
+            mountTab();
+            await select('farm');
+            expect(source('farm').textContent).toContain('—');
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 1217, metadata: 'EST:1:5;' }] };
+            await nextTick();
+            expect(detail()).toContain('1217');
+            expect(detail()).toContain('EST:1:5;');
+        });
+        it('ogham: five slots, unread is a dash and empty is 無', async () => {
+            ownerProfile.value = profile();
+            mountTab();
+            const slots = () => [1, 2, 3, 4, 5].map(n => source(`ogham:${n}`).textContent!);
+            for (const t of slots()) { expect(t).toContain('—'); expect(t).not.toContain('無'); }
+            ownerProfile.value = profile({ ogham: [{ kind: 1, level: 3, options: [10, 23], slot: 2 }] });
+            await nextTick();
+            expect(slots()[1]).toContain('貝斯');
+            expect(slots()[1]).toContain('等級 3');
+            expect(slots()[0]).toContain('無');
+            await select('ogham:2');
+            expect(title()).toBe('貝斯');
+            expect(detail()).toContain('等級 3');
+            expect(detail()).toContain('2 個選項');
+        });
+        it('skills: ranks of the current arcana only', async () => {
+            skillNameMap.value = { 59120: '示範射擊', 59040: '別的秘法技' };
+            ownerProfile.value = profile({ multiClass: arcana(7) });
+            mountTab();
+            await select('skill');
+            expect(source('skill').textContent).toContain('—');
+            ownerProfile.value = profile({ multiClass: arcana(7), skillRanks: { 59120: 18, 59121: 0, 59040: 5 } });
+            await nextTick();
+            const rows = qa('[data-detail] [data-skill]')
+                .map(e => Array.from(e.children, c => c.textContent));
+            expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
+            ownerProfile.value = profile({ multiClass: arcana(7), skillRanks: {} });
+            await nextTick();
+            expect(source('skill').textContent).toContain('無');
+        });
+        it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 1, '')];
+            ownerProfile.value = profile();
+            mountTab();
+            expect(q('[data-totems]').textContent).toContain('圖騰（1）');
+            await select('totem:t1');
+            expect(title()).toBe('圖騰甲');
+            expect(detail()).toContain('力量 4');
+            ownerTotems.value = []; await nextTick();
+            expect(title()).toBe('長劍');
+            expect(q('[data-totems]').textContent).toContain('圖騰（0）');
+            expect(q('[data-totems]').textContent).toContain('無');
+        });
+        it('totems are a dash before the snapshot', () => {
+            mountTab();
+            expect(q('[data-totems]').textContent).toContain('—');
+            expect(q('[data-totems]').textContent).not.toContain('無');
+        });
+        it('renders item names as text, never as HTML', () => {
+            itemNameMap.value = { 1: '<b data-evil>甲</b>' };
+            ownerEquipment.value = [worn(10, 1)];
+            mountTab();
+            expect(document.querySelector('[data-evil]')).toBeNull();
+            expect(title()).toBe('<b data-evil>甲</b>');
+        });
     });
-    it('puts accessories either side of the head on the top row', () => {
-        mountTab();
-        const areas = qa('.main > [data-pocket]').slice(0, 3).map(e => e.dataset.pocket);
-        expect(areas).toEqual(['16', '8', '17']);
-    });
-    it('character info: waiting text, then rows coloured by cap', async () => {
-        mountTab();
-        expect(q('[data-character-info]').textContent).toContain('換頻後會出現');
-        ownerCharacterName.value = '地獄哞菇';
-        ownerStats.value = panel({ level: 200, cumulatedLevel: 100, charType: 8002 });
-        ownerProfile.value = {
-            titles: { titleId: 10700, optionTitleId: 9180 },
-            talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
-            multiClass: null,
+
+    describe('stats', () => {
+        const value = (key: string) => q(`[data-stat="${key}"] [data-value]`).textContent!.trim();
+        const big = () => qa('[data-big] [data-stat]').map(e => e.dataset.stat);
+        const parts = {
+            str: [100.04], int: [0], dex: [0], will: [0], luck: [0], balance: [50], attackMin: [0], attackMax: [0],
+            base: { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 },
         };
-        await nextTick();
-        const info = qa('[data-character-info] [data-info-row]');
-        expect(info).toHaveLength(13);
-        expect(info[0].textContent).toContain('地獄哞菇');
-        expect(info[2].textContent).toContain('戰場的序曲大師');
-        const state = (label: string) => info.find(r => r.textContent!.includes(label))!.querySelector('.val')!.getAttribute('data-state');
-        expect(state('角色等級')).toBe('ok');
-        expect(state('累積等級')).toBe('short');
-        expect(q('[data-info-missing]').textContent).toContain('近戰');
+        it('adds base and sources, rounds to one decimal, marks percents and dashes unknowns', () => {
+            ownerStats.value = panel({ parts });
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            mountTab();
+            expect(value('str')).toBe('104');
+            expect(value('balance')).toBe('50%');
+            expect(value('critDamage')).toBe('—');
+            expect(document.body.textContent).toContain('由基礎素質與讀得到的來源相加，部分來源未計入');
+        });
+        it('shows the attack stats of the current arcana large', async () => {
+            mountTab();
+            expect(big()).toEqual(['attackMax', 'attackMin']);
+            ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
+            expect(big()).toEqual(['magicAttack']);
+            ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
+            expect(big()).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+        });
+        it('copies "label value" from the context menu', async () => {
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            stubClipboard(writeText);
+            ownerStats.value = panel({ parts });
+            mountTab();
+            q('[data-stat="str"]').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual(['複製數值']);
+            qa('[role="menuitem"]')[0].click(); await nextTick();
+            expect(writeText).toHaveBeenCalledWith('力量 100');
+        });
     });
-    it('character info freezes with auto-update off', async () => {
-        ownerCharacterName.value = '甲';
-        ownerStats.value = panel({ level: 200 });
-        mountTab();
-        q('[role="switch"]').click(); await nextTick();
-        ownerCharacterName.value = '乙'; await nextTick();
-        expect(q('[data-character-info]').textContent).toContain('甲');
-        q('[data-refresh]').click(); await nextTick();
-        expect(q('[data-character-info]').textContent).toContain('乙');
+
+    describe('source table', () => {
+        const groupRows = () => qa('[data-table] [data-group-row]');
+        const itemRows = () => qa('[data-table] [data-item-row]');
+        const names = () => itemRows().map(r => r.querySelector('th')!.textContent!);
+        const expandAll = async () => { q('[data-expand-all]').click(); await nextTick(); };
+
+        it('starts with the eleven groups; expanding all lists every slot', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            mountTab();
+            expect(groupRows()).toHaveLength(11);
+            expect(itemRows()).toHaveLength(0);
+            expect(qa('[data-table] thead th')).toHaveLength(24);
+            await expandAll();
+            expect(itemRows().length).toBeGreaterThan(20);
+            expect(names().join()).toContain('長劍');
+            expect(q('[data-expand-all]').textContent).toContain('全部收合');
+            await expandAll();
+            expect(itemRows()).toHaveLength(0);
+        });
+        it('expands one group with its own button', async () => {
+            mountTab();
+            const button = groupRows()[0].querySelector('button')!;
+            expect(button.getAttribute('aria-expanded')).toBe('false');
+            button.click(); await nextTick();
+            expect(button.getAttribute('aria-expanded')).toBe('true');
+            expect(itemRows()).toHaveLength(2);
+        });
+        it('lists set II weapons after the switch', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(11, 3), worn(13, 1), worn(14, 4)];
+            mountTab();
+            await expandAll();
+            await weaponSet(1);
+            expect(names().slice(0, 2).join()).toContain('短劍');
+            expect(names().slice(0, 2).join()).toContain('頭盔');
+            expect(names().join()).not.toContain('長劍');
+        });
+        it('offers the item name only on rows that are items', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            ownerProfile.value = profile({ ogham: [{ kind: 1, level: 3, options: [], slot: 1 }] });
+            mountTab();
+            await expandAll();
+            const row = (text: string) => itemRows().find(r => r.textContent!.includes(text))!;
+            row('貝斯').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual([]);
+            row('長劍').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual(['複製物品名']);
+        });
+        it('shows a dash for no data and ends with the stat row', () => {
+            ownerEquipment.value = [worn(8, 1)];
+            mountTab();
+            const cells = (row: Element) => Array.from(row.querySelectorAll('td')).map(c => c.textContent!.trim());
+            const defense = qa('[data-table] thead th').findIndex(c => c.textContent === '防禦') - 1;
+            expect(cells(groupRows()[1])[defense]).toBe('7');
+            expect(cells(groupRows()[0])[defense]).toBe('—');
+            expect(cells(q('[data-table] tfoot tr'))[defense]).toBe('7');
+            expect(document.body.textContent).toContain('細工、遺物等尚未計入');
+        });
     });
-    it('weapon I/II toggle switches the left weapon pocket (10 -> 11), not remembered', async () => {
-        ownerEquipment.value = [worn(10, 2, { attackMin: 1, attackMax: 2 }), worn(11, 3)];
-        mountTab();
-        expect(slot(10).textContent).toContain('長劍');
-        qa('[data-pocket="10"] [data-set]')[1].click(); await nextTick();
-        expect(document.querySelector('[data-pocket="10"]')).toBeNull();
-        expect(slot(11).textContent).toContain('短劍');
-        w!.unmount(); document.body.innerHTML = '';
-        mountTab();
-        expect(document.querySelector('[data-pocket="10"]')).not.toBeNull();
-    });
-    it('view select lists the four analyses, and placeholders show 施工中', async () => {
-        mountTab();
-        q('[data-view] [role="combobox"]').click(); await nextTick();
-        expect(qa('[role="option"]').map(o => o.textContent!.trim())).toEqual(
-            ['素質', '音樂分析（施工中）', '元素騎士（施工中）', '幻變槍手（施工中）']);
-        qa('[role="option"]')[2].click(); await nextTick();
-        expect(document.body.textContent).toContain('施工中，下一版提供。');
-    });
-    it('stats: base-unknown warning when level is missing', () => {
-        ownerStats.value = panel({ level: 0 });
-        mountTab();
-        expect(document.body.textContent).toContain('基礎值未知');
-        expect(qa('[data-prow]').length).toBeGreaterThan(10);
-    });
-    it('contribution table: red diff only when the diff is not zero', () => {
-        ownerEquipment.value = [worn(8, 1)];
-        // defense: sum 7 == server 7 (zero diff); strMod: sum 0 vs server 3 (non-zero).
-        ownerStats.value = panel({ strMod: 3, defenseMod: 7 });
-        mountTab();
-        const rows = qa('[data-crow]');
-        const diffCell = (label: string) =>
-            rows.find(r => r.querySelector('td')!.textContent === label)!.querySelector('[data-diff]')!;
-        expect(diffCell('力量').classList.contains('diff')).toBe(true);
-        expect(diffCell('力量').textContent!.trim()).toBe('3');
-        expect(diffCell('防禦力').classList.contains('diff')).toBe(false);
-        expect(diffCell('防禦力').textContent!.trim()).toBe('');
-        expect(qa('[data-contrib] thead th')[1].textContent).toContain('頭');
-    });
+
     it('slot context menu copies name, id and tooltip text; weapon cell also toggles I/II', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
-        ownerEquipment.value = [worn(8, 1), worn(10, 2, { attackMin: 1, attackMax: 2 })];
+        stubClipboard(writeText);
+        ownerEquipment.value = [worn(8, 1), worn(10, 2)];
         mountTab();
         slot(8).dispatchEvent(ev()); await nextTick();
         expect(menu()).toEqual(['複製物品名', '複製物品 ID', '複製提示文字']);
@@ -167,36 +393,5 @@ describe('EquipmentTab', () => {
         expect(menu()).toEqual(['複製物品名', '複製物品 ID', '複製提示文字', '切換 I／II']);
         qa('[role="menuitem"]')[3].click(); await nextTick();
         expect(document.querySelector('[data-pocket="11"]')).not.toBeNull();
-    });
-    it('panel row context menu copies "label value"', async () => {
-        const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
-        ownerStats.value = panel();
-        mountTab();
-        const row = qa('[data-prow]').find(r => r.textContent!.includes('力量'))!;
-        row.dispatchEvent(ev()); await nextTick();
-        qa('[role="menuitem"]')[0].click(); await nextTick();
-        expect(writeText).toHaveBeenCalledWith('力量 5 + 3');
-    });
-    it('music view renders the analysis and keeps the manual input for the session', async () => {
-        mountTab();
-        await selectView(1);
-        expect(qa('[data-song]').length).toBeGreaterThan(0);
-        expect(document.body.textContent).toContain('普洛貓 !music');
-        // Open the title group and type into the first manual number field.
-        qa('.grp-hd').find(b => b.textContent!.includes('角色稱號效果'))!.click(); await nextTick();
-        const field = qa('[data-num]').find(e => e.closest('[data-group]')!.textContent!.includes('角色稱號效果'))!;
-        const input = (field.tagName === 'INPUT' ? field : field.querySelector('input')) as HTMLInputElement;
-        input.value = '8'; input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('blur')); await nextTick();
-        expect(loadManual().titleBattle).toBe(8);
-    });
-    it('music reset clears manual input back to defaults', async () => {
-        saveManual({ ...defaultManual(), titleBattle: 8, arcana: true });
-        mountTab();
-        await selectView(1);
-        q('[data-reset]').click(); await nextTick();
-        const saved = loadManual();
-        expect(saved.titleBattle).toBe(0);
-        expect(saved.arcana).toBe(false);
     });
 });
