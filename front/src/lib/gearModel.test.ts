@@ -289,6 +289,21 @@ describe('farm rows', () => {
         expect(isDimmed('title', row({}))).toBe(false);
     });
 
+    it('tells the short state of a covered model and of a house slot without a pet', () => {
+        const facility = (id: number, kit: number) => ({ facility_id: id, kit_item_id: kit, additional_bonus_id: 1 });
+        const data = buildGearData({
+            farm_facility: [
+                facility(1, 11), facility(2, 12),
+                { facility_id: 602, local_name: '示範小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' },
+            ],
+            gear_item_name: [{ item_id: 11, local_name: '示範大' }, { item_id: 12, local_name: '示範小' }],
+        });
+        const at = (facilityId: number, metadata: string) => ({ facilityId, metadata });
+        const farm = { recorded: true, count: 3, at: 0, items: [at(1, 'EST:1:9;'), at(2, 'EST:1:5;'), at(602, 'PHSLOT1:8:1;')] };
+        const rows = group(gearModel(input({ farm }), { data }, 0), 'farm').rows;
+        expect(rows.map(r => r.state)).toEqual([undefined, '有更高的，未生效', undefined, '沒有寵物']);
+    });
+
     it('marks the pet house slots by the key of the module', () => {
         const slot = (key?: string) => ({ label: '農場', name: null, stats: {}, key });
         const rows = adaptRows({ id: 'farm', name: '農場物品', inBase: false, sum: {},

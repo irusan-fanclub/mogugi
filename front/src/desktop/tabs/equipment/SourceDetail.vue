@@ -36,30 +36,33 @@ const title = computed(() => {
     return row!.pocket !== undefined ? slotLabel(row!.pocket) : row!.label;
 });
 const note = computed(() => props.group?.inBase ? IN_BASE_LABEL : props.group?.note);
-const COVERED = '有更高的，未生效';
-/** A farm row is its model; the label of the module only adds something when it is not the plain one. */
+/** A farm row is its model or house slot, which the name of the module already tells in full. */
 function lineName(r: GearRow): string {
-    const label = kind.value === 'farm' && r.label === '農場' && r.name !== null ? '' : r.label;
-    return [label, r.name].filter(Boolean).join('　');
+    if (kind.value === 'farm') return r.name ?? '農場';
+    return [r.label, r.name].filter(Boolean).join('　');
+}
+/** A farm row that is out says why; a house slot needs no stats beside its name. */
+function effect(r: GearRow): string {
+    if (kind.value === 'farm' && (r.state || r.pet)) return r.state ?? '';
+    return statLines(r.stats).join('、') || '—';
 }
 function line(r: GearRow) {
-    const name = lineName(r);
     return {
         key: r.key,
-        name,
-        // The label of a covered row already says so.
-        effect: r.covered ? (name.includes(COVERED) ? '' : COVERED) : statLines(r.stats).join('、') || '—',
+        name: lineName(r),
+        effect: effect(r),
+        state: !!r.state,
         dim: isDimmed(props.group!.id, r),
         inBase: r.inBase && !props.group!.inBase,
-        unmapped: r.unmapped,
+        unmapped: r.pet ? 0 : r.unmapped,
     };
 }
 /** The rows of the selected group, each with what it gives; the pet house slots come last, under a heading. */
 const sections = computed(() => {
     const rows = props.group?.rows ?? [];
     return [
-        { heading: '', rows: rows.filter(r => !r.pet).map(line) },
-        { heading: '寵物小屋', rows: rows.filter(r => r.pet).map(line) },
+        { heading: '', note: '', rows: rows.filter(r => !r.pet).map(line) },
+        { heading: '寵物小屋', note: '同一種素質只算最高的小屋（推定）', rows: rows.filter(r => r.pet).map(line) },
     ].filter(s => s.rows.length);
 });
 </script>
@@ -99,9 +102,10 @@ const sections = computed(() => {
       <div v-if="note" class="dim" data-detail-note>{{ note }}</div>
       <template v-for="s in sections" :key="s.heading">
         <h4 v-if="s.heading">{{ s.heading }}</h4>
+        <div v-if="s.note" class="dim note" data-pet-note>{{ s.note }}</div>
         <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
           <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
-          <span>{{ r.effect }}<span v-if="r.unmapped" class="dim">　另有 {{ r.unmapped }} 項未計入</span></span>
+          <span :class="{ dim: r.state }">{{ r.effect }}<span v-if="r.unmapped" class="dim">　另有 {{ r.unmapped }} 項未計入</span></span>
         </div>
       </template>
       <div v-if="!sections.length && kind !== 'farm'" class="dim">—</div>
@@ -124,5 +128,6 @@ const sections = computed(() => {
 }
 h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weight: normal; color: var(--c-text-dim); }
 .dim { color: var(--c-text-dim); }
+.note { font-size: var(--fs-sm); }
 .detail :deep(.item-tip) { max-width: none; margin-top: var(--space-3); }
 </style>

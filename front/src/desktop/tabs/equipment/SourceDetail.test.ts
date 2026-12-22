@@ -16,7 +16,7 @@ describe('SourceDetail', () => {
     it('dims a farm model that a better one overrides, and says so', () => {
         const [used, covered] = detail([
             row({ stats: { str: 7 } }),
-            row({ key: 'farm:1', label: '農場（有更高的，未生效）', name: '被蓋過的模型', covered: true }),
+            row({ key: 'farm:1', label: '農場（有更高的，未生效）', name: '被蓋過的模型', covered: true, state: '有更高的，未生效' }),
         ]);
         expect(used!.text()).toContain('力量 7');
         expect(used!.classes()).not.toContain('dim');
@@ -24,22 +24,30 @@ describe('SourceDetail', () => {
         expect(covered!.text()).toContain('被蓋過的模型');
         expect(covered!.text()).toContain('有更高的，未生效');
         expect(covered!.text()).not.toContain('—');
-        expect(covered!.text().split('有更高的，未生效')).toHaveLength(2);
+        // The name comes first, so that all names line up; the state is dim on the right.
+        expect(covered!.findAll(':scope > span').map(s => s.text())).toEqual(['被蓋過的模型', '有更高的，未生效']);
+        expect(covered!.findAll(':scope > span')[1]!.classes()).toContain('dim');
     });
 
     it('lists the models first, then the pet house slots under their own heading', () => {
         const view = mountDetail([
-            row({ key: 'farm:0', label: '寵物小屋（沒有寵物）', name: '示範小屋 第 1 格：力量 +5', pet: true }),
+            row({ key: 'farm:0', label: '寵物小屋（沒有寵物）', name: '示範小屋 第 1 格：力量 +5', pet: true, state: '沒有寵物' }),
             row({ key: 'farm:1', stats: { str: 7 } }),
+            row({ key: 'farm:2', label: '寵物小屋', name: '示範小屋 第 2 格：敏捷 +3', stats: { dex: 3 }, pet: true }),
         ]);
-        const [model, pet] = view.findAll('[data-source-row]');
+        const [model, empty, used] = view.findAll('[data-source-row]');
         expect(model!.text()).toContain('示範模型');
         expect(model!.text()).not.toContain('農場');
-        expect(pet!.text()).toContain('寵物小屋（沒有寵物）');
-        expect(pet!.text()).toContain('示範小屋 第 1 格：力量 +5');
-        expect(pet!.classes()).toContain('dim');
+        expect(empty!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 1 格：力量 +5', '沒有寵物']);
+        expect(empty!.classes()).toContain('dim');
+        // The name already tells the effect.
+        expect(used!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 2 格：敏捷 +3', '']);
         expect(view.findAll('h4').map(h => h.text())).toEqual(['寵物小屋']);
+        expect(view.find('[data-pet-note]').text()).toBe('同一種素質只算最高的小屋（推定）');
+        expect(view.find('[data-pet-note]').classes()).toContain('dim');
         expect(view.html().indexOf('<h4')).toBeGreaterThan(view.html().indexOf('示範模型'));
-        expect(mountDetail([row({ stats: { str: 7 } })]).findAll('h4')).toEqual([]);
+        const plain = mountDetail([row({ stats: { str: 7 } })]);
+        expect(plain.findAll('h4')).toEqual([]);
+        expect(plain.find('[data-pet-note]').exists()).toBe(false);
     });
 });

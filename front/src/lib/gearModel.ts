@@ -36,10 +36,18 @@ export interface GearRow {
     covered: boolean;
     /** A pet house slot among the farm rows. */
     pet: boolean;
+    /** Why a farm row gives nothing, in short. */
+    state?: string;
     /** Texts of enchant conditions that cannot be told, so their lines are counted. */
     open?: string[];
     /** Texts of enchant lines whose condition is not met. */
     inactive?: string[];
+}
+
+/** The module tells a slot without a pet only in its label; the key `pet:…` marks a slot. */
+function farmState({ key, label, covered }: SourceRow): string | undefined {
+    if (key?.startsWith('pet:') && label.includes('沒有寵物')) return '沒有寵物';
+    return covered ? '有更高的，未生效' : undefined;
 }
 
 /** Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet). */
@@ -126,6 +134,8 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
+        const state = group.id === 'farm' ? farmState(r) : undefined;
+        if (state) row.state = state;
         return row;
     });
 }

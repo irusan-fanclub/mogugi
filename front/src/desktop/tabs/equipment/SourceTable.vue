@@ -34,7 +34,7 @@ function toggleAll() {
       <table data-table>
         <thead>
           <tr>
-            <th>來源</th>
+            <th><div class="source">來源</div></th>
             <th v-for="c in GEAR_COLUMNS" :key="c.key">{{ c.label }}</th>
           </tr>
         </thead>
@@ -42,21 +42,27 @@ function toggleAll() {
           <template v-for="g in groups" :key="g.id">
             <tr class="group" data-group-row>
               <th>
+                <div class="source">
                 <button type="button" class="toggle" :aria-expanded="open.has(g.id)" @click="toggle(g.id)">
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
                 <span v-if="g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                 <span v-if="g.note" class="in-base">（{{ g.note }}）</span>
+                </div>
               </th>
               <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
               <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
                 <th>
-                  <span class="slot">{{ r.label }}</span>
-                  <span v-if="r.name !== null" class="name" :title="r.name">{{ r.name }}</span>
-                  <span v-if="r.unmapped" class="extra">另有 {{ r.unmapped }} 項未計入</span>
-                  <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
+                  <div class="source child">
+                    <!-- The label of a farm row is long and repeats what its name and state say. -->
+                    <span v-if="g.id !== 'farm' || r.name === null" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
+                    <span v-if="r.name !== null" class="name">{{ r.name }}</span>
+                    <span v-if="r.state" class="extra">{{ r.state }}</span>
+                    <span v-if="r.unmapped && !r.pet" class="extra">另有 {{ r.unmapped }} 項未計入</span>
+                    <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
+                  </div>
                 </th>
                 <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
               </tr>
@@ -64,13 +70,13 @@ function toggleAll() {
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
-            <th>未歸類</th>
+            <th><div class="source">未歸類</div></th>
             <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
-            <th>素質資訊</th>
+            <th><div class="source">素質資訊</div></th>
             <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
           </tr>
         </tfoot>
@@ -105,7 +111,7 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
     display: block; max-width: 180px; padding-left: var(--space-4);
     white-space: normal; font-size: var(--fs-xs); color: var(--c-text-dim);
 }
-.extra { margin-left: var(--space-3); font-size: var(--fs-xs); color: var(--c-text-dim); }
+.extra { margin-left: var(--space-2); font-size: var(--fs-xs); color: var(--c-text-dim); }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 .toggle {
     display: inline-flex;
@@ -119,14 +125,9 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
     cursor: pointer;
 }
 .toggle:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
-.slot { margin-left: var(--space-5); color: var(--c-text-dim); }
-.name {
-    display: inline-block;
-    max-width: 150px;
-    margin-left: var(--space-3);
-    overflow: hidden;
-    text-overflow: ellipsis;
-    vertical-align: bottom;
-}
+/* A fixed width, so that opening rows does not widen the sticky first column. */
+.source { width: 220px; white-space: normal; overflow-wrap: anywhere; }
+.child { box-sizing: border-box; padding-left: var(--space-5); }
+.slot { margin-right: var(--space-3); color: var(--c-text-dim); }
 .note { margin-top: var(--space-2); font-size: var(--fs-sm); color: var(--c-text-dim); }
 </style>

@@ -606,6 +606,17 @@ describe('EquipmentTab', () => {
             expect(row('第 1 格').classList).not.toContain('dim');
             expect(row('第 2 格').classList).toContain('dim');
         });
+        it('shows a farm row by its name and short state, not by the label of the module', async () => {
+            useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 602, metadata: 'PHSLOT1:8:1;' }] };
+            await mountTab();
+            await expandAll();
+            const head = (text: string) => names().find(n => n.includes(text))!;
+            expect(head('第 1 格')).not.toContain('寵物小屋（');
+            expect(head('第 1 格')).not.toContain('沒有寵物');
+            expect(head('第 2 格')).toContain('沒有寵物');
+            expect(head('第 2 格')).not.toContain('寵物小屋（');
+        });
         it('counts the lines that have no column beside the name', async () => {
             useDb({ title: [{ title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Hurry, +2);' }] });
             ownerProfile.value = profile({ titles: { titleId: 1 } });
