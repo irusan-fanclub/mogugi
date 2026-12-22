@@ -79,6 +79,7 @@ type eventPublisher struct {
 	ownerItems       map[uint64]packet.InventoryItem // local character's items by ItemEID (0x5209 + equip changes); nil until a snapshot
 	lastOwnerPanel   *packet.Panel                   // last EventOwnerStats payload, for dedupe
 	lastOwnerStatsAt int64                           // unix-second of lastOwnerPanel's publish, for the current-value throttle
+	statLimits       *packet.StatLimits              // owner's 0xAF56 cap bonuses; nil until received
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
@@ -409,6 +410,7 @@ drainLoop:
 	t.ownerItems = nil
 	t.lastOwnerPanel = nil
 	t.lastOwnerStatsAt = 0
+	t.statLimits = nil
 	t.lastOwnerEquip = nil
 	t.lastOwnerTotems = nil
 	t.ownerProfile = nil
@@ -950,6 +952,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodePrivateFarm:
 		t.handlePrivateFarm(p)
 
+	case packet.OpcodeMultiClassTotalBonus:
+		t.handleStatLimits(p)
+
 	case packet.OpcodeBeautyRoomList:
 		t.handleBeautyRoom(p)
 
@@ -1169,6 +1174,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.ownerItems = nil // a different character: its items are gone
 		t.lastOwnerPanel = nil
 		t.lastOwnerStatsAt = 0
+		t.statLimits = nil
 		t.lastOwnerEquip = nil
 		t.lastOwnerTotems = nil
 		t.ownerProfile = nil
@@ -2179,7 +2185,7 @@ func (t *eventPublisher) panelOf(id uint64) (packet.Panel, bool) {
 	if !ok {
 		return packet.Panel{}, false
 	}
-	return st.Panel(), true
+	return st.Panel(nil), true
 }
 
 // mapChangeLine composes the map-change log line. base and mission are the

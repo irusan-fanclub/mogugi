@@ -120,7 +120,7 @@ func (t *eventPublisher) ownerStatsLocked(at int64) *event.EventOwnerStats {
 			At:      at,
 			Id:      strconv.FormatUint(t.ownerId, 10),
 		},
-		Panel: st.Panel(),
+		Panel: st.Panel(t.statLimits),
 	}
 }
 
@@ -129,7 +129,7 @@ func (t *eventPublisher) ownerStatsLocked(at int64) *event.EventOwnerStats {
 func panelChangedBeyondCurrent(a, b packet.Panel) bool {
 	a.Life, a.Mana, a.Stamina = 0, 0, 0
 	b.Life, b.Mana, b.Stamina = 0, 0, 0
-	return a != b
+	return !reflect.DeepEqual(a, b)
 }
 
 // ownerStatsIfChangedLocked is ownerStatsLocked deduped against the last
@@ -141,7 +141,8 @@ func (t *eventPublisher) ownerStatsIfChangedLocked(at int64) *event.EventOwnerSt
 		return nil
 	}
 	if t.lastOwnerPanel != nil {
-		if *t.lastOwnerPanel == e.Panel {
+		// DeepEqual: Parts and Limits are compared by value, not address.
+		if reflect.DeepEqual(*t.lastOwnerPanel, e.Panel) {
 			return nil
 		}
 		if !panelChangedBeyondCurrent(*t.lastOwnerPanel, e.Panel) && at == t.lastOwnerStatsAt {
@@ -201,6 +202,22 @@ func (t *eventPublisher) handleOwnerItemMove(p *packet.GamePacket) {
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())
+	}
+}
+
+// handleStatLimits keeps the owner's 0xAF56 cap bonuses for the panel.
+func (t *eventPublisher) handleStatLimits(p *packet.GamePacket) {
+	limits, ok := packet.ParseStatLimits(p.Msg)
+	t.Lock()
+	if !ok || p.Id != t.ownerId {
+		t.Unlock()
+		return
+	}
+	t.statLimits = &limits
+	stats := t.ownerStatsIfChangedLocked(p.At.Unix())
+	t.Unlock()
+	if stats != nil {
+		t.publish(stats)
 	}
 }
 

@@ -12,7 +12,8 @@ export type SourceId = string;
 type Stats = Partial<Record<GearStatKey, number>>;
 export type OwnerRune = NonNullable<ownerProfile['ogham']>[number];
 export interface SourceRow { id: SourceId; slot: string; name: string | null; stats: Stats }
-export interface SourceGroup { id: string; label: string; rows: SourceRow[]; total: Stats }
+/** `split` lists the stats both hands carry, which therefore have no total. */
+export interface SourceGroup { id: string; label: string; rows: SourceRow[]; total: Stats; split: GearStatKey[] }
 
 // Item stats without a column (critical) are not shown.
 const COLUMN_OF: Partial<Record<StatKey, GearStatKey>> = {
@@ -27,6 +28,8 @@ const RELIC_POCKETS = [32, 33, 34, 35];
 const ECHO_POCKETS = [62, 63, 64];
 const AURA_POCKETS = [51, 54];
 const RUNE_SLOTS = [1, 2, 3, 4, 5];
+// Weapon damage and balance do not add up between hands.
+const PER_HAND: GearStatKey[] = ['attackMin', 'attackMax', 'balance'];
 
 function itemStats(item: IndexItem, pocket: number): Stats {
     const out: Stats = {};
@@ -43,8 +46,6 @@ function total(rows: SourceRow[]): Stats {
         for (const [k, v] of Object.entries(row.stats) as [GearStatKey, number][]) out[k] = (out[k] ?? 0) + v;
     }
     for (const k of Object.keys(out) as GearStatKey[]) if (!out[k]) delete out[k];
-    // Balance does not add up between hands, so two of them have no total.
-    if (rows.filter(r => r.stats.balance).length > 1) delete out.balance;
     return out;
 }
 
@@ -58,7 +59,12 @@ export function buildSources(i: {
         const e = i.entries.get(pocket);
         return { id: `p:${pocket}`, slot, name: e?.name ?? null, stats: e ? itemStats(e.item, pocket) : {} };
     };
-    const group = (id: string, label: string, rows: SourceRow[]): SourceGroup => ({ id, label, rows, total: total(rows) });
+    const group = (id: string, label: string, rows: SourceRow[]): SourceGroup => {
+        const sum = total(rows);
+        const split = id === 'weapon' ? PER_HAND.filter(k => rows.filter(r => r.stats[k]).length > 1) : [];
+        for (const k of split) delete sum[k];
+        return { id, label, rows, total: sum, split };
+    };
     // A source mogugi has no data for still gets its row.
     const unread = (id: string, label: string) => group(id, label, [{ id, slot: label, name: null, stats: {} }]);
 

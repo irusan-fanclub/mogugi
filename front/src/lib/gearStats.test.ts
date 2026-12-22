@@ -1,13 +1,42 @@
 import { describe, it, expect } from 'vitest';
 import { GEAR_COLUMNS, bigStats, gearStats } from './gearStats';
-import type { ownerPanel } from '@/protocols';
+import { buildSources } from './gearSources';
+import type { IndexItem } from './itemIndex';
+import type { ownerPanel, panelParts, statLimits } from '@/protocols';
 
-const panel = {
-    level: 200, str: 100, strMod: 10, dex: 90, dexMod: 9, int: 80, intMod: 8, will: 70, willMod: 7, luck: 60, luckMod: 6,
-    life: 1, lifeMax: 500, lifeMaxMod: 50, mana: 2, manaMax: 400, stamina: 3, staminaMax: 300,
-    attackMin: 111, attackMax: 222, balance: 80, critical: 30, magicAttackMod: 33, defenseMod: 44, protectionMod: 55,
-    magicDefenseMod: 66, magicProtectionMod: 0,
-} as ownerPanel;
+// *Mod, the server sums and the window fields are decoys: only *Base may be read.
+const six = (base: number) => [base, 999, 999, 999, 999, 999];
+const parts = (over: Partial<panelParts> = {}): panelParts => ({
+    attackMin: [0, 999, 999, 999], attackMax: [0, 999, 999, 999], balance: [0, 999, 999],
+    str: six(1886), int: six(2425), dex: six(2009), will: six(1314), luck: six(798),
+    base: { life: 3622, mana: 3526, stamina: 3454, defense: 0, protection: 0 },
+    weaponAttack: {
+        melee: [999, 999], range: [999, 999], dualGun: [999, 999], shuriken: [999, 999],
+        combatTalent: [999, 999], archeryTalent: [999, 999], chainBlade: [999, 999], knuckle: [999, 999],
+    },
+    ...over,
+});
+const panel = (over: Partial<ownerPanel> = {}) => ({
+    level: 200, str: 1, strMod: 999, intMod: 999, lifeMax: 999, attackMin: 999, attackMax: 999, balance: 999,
+    critical: 999, magicAttackMod: 999, defenseMod: 999, protectionMod: 999, magicDefenseMod: 999,
+    magicProtectionMod: 999, parts: parts(), limits: null, ...over,
+}) as ownerPanel;
+const limits: statLimits = {
+    life: 2375, mana: 2375, stamina: 2375, str: 950, int: 950, dex: 950, will: 950, luck: 950,
+    critical: 14, balance: 4,
+};
+
+const item = (over: Partial<IndexItem>) => ({ id: 1, ...over }) as IndexItem;
+const sources = (weapons: Record<number, Partial<IndexItem>> = {}, totemMeta: string[] = [], totemAttackMax = 0) =>
+    buildSources({
+        entries: new Map(Object.entries(weapons).map(([p, i]) => [Number(p), { item: item(i), name: 'x', brief: '', tip: null }])),
+        set: 0,
+        totems: [
+            ...totemMeta.map((metadata, n) => ({ eid: String(n), name: 't', item: item({ metadata }) })),
+            ...(totemAttackMax ? [{ eid: 'a', name: 't', item: item({ attackMax: totemAttackMax }) }] : []),
+        ],
+        runes: null,
+    });
 
 describe('GEAR_COLUMNS', () => {
     it('lists the 23 columns in the web page order', () => {
@@ -21,22 +50,53 @@ describe('GEAR_COLUMNS', () => {
 });
 
 describe('gearStats', () => {
-    it('is all null without a panel, with every column present', () => {
-        const s = gearStats(null);
+    it('adds the sources to the base value and never reads the server sums', () => {
+        const s = gearStats(panel(), sources({}, ['ISBSTR:2:74;ISBLIFE:2:100;']));
+        expect(s).toMatchObject({ str: 1960, life: 3722 });
+        const changed = panel({ strMod: -5, parts: parts({ str: [1886, 0, 0, 0, 0, 0] }) });
+        expect(gearStats(changed, sources({}, ['ISBSTR:2:74;'])).str).toBe(1960);
+    });
+    it('shows the base alone and leaves the rest to the sources', () => {
+        const s = gearStats(panel(), sources());
         expect(Object.keys(s)).toEqual(GEAR_COLUMNS.map(c => c.key));
-        expect(Object.values(s).every(v => v === null)).toBe(true);
+        expect(s).toMatchObject({ str: 1886, int: 2425, dex: 2009, will: 1314, luck: 798, life: 3622, mana: 3526, stamina: 3454 });
+        for (const k of [
+            'attackMin', 'attackMax', 'balance', 'defense', 'protection', 'magicAttack', 'magicDefense', 'magicProtection',
+            'critDamage', 'extraDamage', 'armorPierce', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth',
+        ] as const) expect(s[k], k).toBeNull();
     });
-    it('adds base and bonus for the five stats and uses the caps for life, mana and stamina', () => {
-        expect(gearStats(panel)).toMatchObject({
-            str: 110, dex: 99, int: 88, will: 77, luck: 66, life: 500, mana: 400, stamina: 300,
-            attackMin: 111, attackMax: 222, balance: 80, magicAttack: 33, defense: 44, protection: 55,
-            magicDefense: 66, magicProtection: 0,
-        });
+    it('adds base values for damage, balance, defense and protection', () => {
+        const p = panel({ parts: parts({
+            attackMin: [1, 9, 9, 9], attackMax: [2, 9, 9, 9], balance: [3, 9, 9],
+            base: { life: 1, mana: 1, stamina: 1, defense: 4, protection: 5 },
+        }) });
+        expect(gearStats(p, sources())).toMatchObject({ attackMin: 1, attackMax: 2, balance: 3, defense: 4, protection: 5 });
     });
-    it('leaves what the panel does not carry unknown', () => {
-        const s = gearStats(panel);
-        for (const k of ['critDamage', 'extraDamage', 'armorPierce', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'] as const) {
-            expect(s[k]).toBeNull();
+    it('caps the five stats and balance once the limits are known', () => {
+        const groups = sources({ 10: { balance: 30 } }, ['ISBINT:2:60;']);
+        const p = { parts: parts({ balance: [60, 0, 0] }) };
+        expect(gearStats(panel({ ...p, limits }), groups)).toMatchObject({ int: 2450, balance: 84 });
+        expect(gearStats(panel(p), groups)).toMatchObject({ int: 2485, balance: 90 });
+    });
+    it('adds a totem bonus to the weapon damage', () => {
+        const s = gearStats(panel(), sources({ 10: { attackMin: 85, attackMax: 234 } }, [], 35));
+        expect(s).toMatchObject({ attackMin: 85, attackMax: 269 });
+    });
+    it('has no damage or balance when both hands carry it', () => {
+        const hand = { attackMin: 85, attackMax: 234, balance: 60 };
+        const groups = sources({ 10: hand, 14: hand }, [], 35);
+        const weapon = groups.find(g => g.id === 'weapon')!;
+        expect(weapon.total).toEqual({});
+        expect(weapon.rows.map(r => r.stats)).toEqual([hand, hand]);
+        expect(gearStats(panel(), groups)).toMatchObject({ attackMin: null, attackMax: null, balance: null });
+    });
+    it('needs the parts for the columns that start from a base value', () => {
+        for (const p of [null, panel({ parts: null }), panel({ parts: undefined })]) {
+            const s = gearStats(p, sources({ 10: { attackMax: 7 } }, ['ISBSTR:2:74;MDEF:f:2;']));
+            expect(s).toMatchObject({
+                str: null, int: null, dex: null, will: null, luck: null, life: null, mana: null, stamina: null,
+                attackMax: 7, magicDefense: 2,
+            });
         }
     });
 });

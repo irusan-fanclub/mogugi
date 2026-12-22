@@ -589,7 +589,7 @@ func TestHandleStatTable_ThrottlesCurrentValuesOnly(t *testing.T) {
 
 func TestPanel_LifeMaxMod(t *testing.T) {
 	st := packet.StatTable{packet.StatLifeMaxBase: 100, packet.StatLifeMaxMod: 25}
-	pn := st.Panel()
+	pn := st.Panel(nil)
 	if pn.LifeMax != 125 || pn.LifeMaxMod != 25 {
 		t.Fatalf("LifeMax=%v LifeMaxMod=%v want 125 / 25", pn.LifeMax, pn.LifeMaxMod)
 	}
@@ -608,6 +608,66 @@ func TestSnapshotEvents_IncludesOwnerStats(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("initial batch lacks EventOwnerStats")
+	}
+}
+
+func statLimitsPacket(id uint64, str uint16) *packet.GamePacket {
+	msg := packet.Message{packet.NewMessageElemInt(10)}
+	for _, v := range []uint16{2375, 2375, 2375, str, 950, 950, 950, 950, 14, 4} {
+		msg = append(msg, packet.NewMessageElemShort(v))
+	}
+	return &packet.GamePacket{At: time.Unix(1000, 0), Op: packet.OpcodeMultiClassTotalBonus, Id: id, Msg: msg}
+}
+
+func TestStatLimits_RepublishOwnerPanel(t *testing.T) {
+	p := newTestPublisher()
+	p.ownerId = 42
+	delta := statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200)
+	delta.At = time.Unix(1000, 0)
+	p.handleStatTable(delta)
+
+	p.handlePacket(statLimitsPacket(7, 1))
+	if n := len(ownerStatsEvents(p)); n != 1 {
+		t.Fatalf("foreign limits published: %d events, want 1", n)
+	}
+	p.handlePacket(statLimitsPacket(42, 950))
+	evs := ownerStatsEvents(p)
+	if len(evs) != 2 || evs[1].Panel.Limits == nil || evs[1].Panel.Limits.Str != 950 {
+		t.Fatalf("events=%d, want a second one carrying the limits", len(evs))
+	}
+	// Equal parts and limits behind new pointers must still dedupe.
+	p.handlePacket(statLimitsPacket(42, 950))
+	p.handleStatTable(delta)
+	if n := len(ownerStatsEvents(p)); n != 2 {
+		t.Fatalf("unchanged panel republished: %d events, want 2", n)
+	}
+	// A current-value change stays throttled with pointer fields present.
+	life := statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLife), 60)
+	life.At = time.Unix(1000, 0)
+	p.handleStatTable(life)
+	if n := len(ownerStatsEvents(p)); n != 2 {
+		t.Fatalf("Life change in the same second republished: %d events, want 2", n)
+	}
+}
+
+func TestStatLimits_BeforeStatsAndOwnerChange(t *testing.T) {
+	p := newTestPublisher()
+	p.ownerId = 42
+	p.handlePacket(statLimitsPacket(42, 950))
+	if n := len(ownerStatsEvents(p)); n != 0 {
+		t.Fatalf("published without a stat table: %d", n)
+	}
+	p.handleStatTable(statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200))
+	evs := ownerStatsEvents(p)
+	if len(evs) != 1 || evs[0].Panel.Limits == nil {
+		t.Fatalf("limits received before the table are missing: %d events", len(evs))
+	}
+
+	p.setOwnerCharacter(43, "b")
+	p.handleStatTable(statPacket(43, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200))
+	evs = ownerStatsEvents(p)
+	if got := evs[len(evs)-1].Panel.Limits; got != nil {
+		t.Fatalf("limits kept across characters: %+v", got)
 	}
 }
 

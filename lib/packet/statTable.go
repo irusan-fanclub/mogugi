@@ -1,5 +1,7 @@
 package packet
 
+import "math"
+
 // Character stats travel in two shapes, both using the same stat ids:
 //
 //	0x7530 / 0x7532  delta — (byte type, int count) then count × (int id, value)
@@ -199,10 +201,122 @@ type Panel struct {
 	ProtectionMod      float64 `json:"protectionMod"`
 	MagicDefenseMod    float64 `json:"magicDefenseMod"`
 	MagicProtectionMod float64 `json:"magicProtectionMod"`
+
+	// Parts is nil until a snapshot, Limits until a 0xAF56.
+	Parts  *PanelParts `json:"parts"`
+	Limits *StatLimits `json:"limits"`
 }
 
-// Panel derives the character-window values from the stat table.
-func (t StatTable) Panel() Panel {
+// PanelParts is the raw stat components, signed, for totals built from base values.
+type PanelParts struct {
+	AttackMin [4]float64 `json:"attackMin"` // 66, 67, 109, 119
+	AttackMax [4]float64 `json:"attackMax"` // 68, 69, 110, 120
+	Balance   [3]float64 `json:"balance"`   // 97, 98, 118
+
+	// Each is *Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*.
+	Str  [6]float64 `json:"str"`
+	Int  [6]float64 `json:"int"`
+	Dex  [6]float64 `json:"dex"`
+	Will [6]float64 `json:"will"`
+	Luck [6]float64 `json:"luck"`
+
+	Base         BaseParts         `json:"base"`
+	WeaponAttack WeaponAttackParts `json:"weaponAttack"`
+}
+
+// BaseParts holds the base values of the stats without their own array.
+type BaseParts struct {
+	Life       float64 `json:"life"`
+	Mana       float64 `json:"mana"`
+	Stamina    float64 `json:"stamina"`
+	Defense    float64 `json:"defense"`
+	Protection float64 `json:"protection"`
+}
+
+// WeaponAttackParts is the [min, max] bonus of each weapon type.
+type WeaponAttackParts struct {
+	Melee         [2]float64 `json:"melee"`
+	Range         [2]float64 `json:"range"`
+	DualGun       [2]float64 `json:"dualGun"` // 127/128 not yet checked against the window
+	Shuriken      [2]float64 `json:"shuriken"`
+	CombatTalent  [2]float64 `json:"combatTalent"`
+	ArcheryTalent [2]float64 `json:"archeryTalent"`
+	ChainBlade    [2]float64 `json:"chainBlade"`
+	Knuckle       [2]float64 `json:"knuckle"`
+}
+
+// StatLimits is how much the arcana total level raises each cap (0xAF56).
+type StatLimits struct {
+	Life     float64 `json:"life"`
+	Mana     float64 `json:"mana"`
+	Stamina  float64 `json:"stamina"`
+	Str      float64 `json:"str"`
+	Int      float64 `json:"int"`
+	Dex      float64 `json:"dex"`
+	Will     float64 `json:"will"`
+	Luck     float64 `json:"luck"`
+	Critical float64 `json:"critical"`
+	Balance  float64 `json:"balance"`
+}
+
+// ParseStatLimits reads a 0xAF56 body: Int 10, then ten Shorts.
+func ParseStatLimits(msg Message) (StatLimits, bool) {
+	const count = 10
+	if len(msg) <= count || msg[0].Type() != MessageElemTypeInt || msg[0].Data().(uint32) != count {
+		return StatLimits{}, false
+	}
+	var v [count]float64
+	for i := range v {
+		if msg[i+1].Type() != MessageElemTypeShort {
+			return StatLimits{}, false
+		}
+		v[i] = float64(msg[i+1].Data().(uint16))
+	}
+	return StatLimits{
+		Life: v[0], Mana: v[1], Stamina: v[2],
+		Str: v[3], Int: v[4], Dex: v[5], Will: v[6], Luck: v[7],
+		Critical: v[8], Balance: v[9],
+	}, true
+}
+
+// signed reads a Short stat, which travels unsigned: 65531 is -5.
+func (t StatTable) signed(id uint16) float64 {
+	if v := t[id]; v > math.MaxInt16 {
+		return v - (math.MaxUint16 + 1)
+	}
+	return t[id]
+}
+
+// parts collects the components by stat id (iruneko character-parameter.md).
+func (t StatTable) parts() *PanelParts {
+	six := func(base, mod, food, toxic, eweca, condition uint16) [6]float64 {
+		return [6]float64{t[base], t[mod], t[food], t[toxic], t[eweca], t[condition]}
+	}
+	pair := func(min, max uint16) [2]float64 { return [2]float64{t.signed(min), t.signed(max)} }
+	return &PanelParts{
+		AttackMin: [4]float64{t.signed(66), t.signed(67), t.signed(109), t.signed(119)},
+		AttackMax: [4]float64{t.signed(68), t.signed(69), t.signed(110), t.signed(120)},
+		Balance:   [3]float64{t.signed(97), t.signed(98), t.signed(118)},
+		Str:       six(StatStr, StatStrMod, 60, 164, 191, 176),
+		Int:       six(StatInt, StatIntMod, 62, 165, 192, 177),
+		Dex:       six(StatDex, StatDexMod, 61, 166, 193, 178),
+		Will:      six(StatWill, StatWillMod, 63, 167, 194, 179),
+		Luck:      six(StatLuck, StatLuckMod, 64, 168, 195, 180),
+		Base: BaseParts{
+			Life: t[StatLifeMaxBase], Mana: t[StatManaMaxBase], Stamina: t[StatStaminaMaxBse],
+			Defense: t.signed(95), Protection: t[93],
+		},
+		WeaponAttack: WeaponAttackParts{
+			Melee: pair(119, 120), Range: pair(123, 124),
+			DualGun: pair(127, 128), Shuriken: pair(131, 132),
+			CombatTalent: pair(135, 136), ArcheryTalent: pair(137, 138),
+			ChainBlade: pair(200, 201), Knuckle: pair(204, 205),
+		},
+	}
+}
+
+// Panel derives the character-window values from the stat table; limits may be nil.
+func (t StatTable) Panel(limits *StatLimits) Panel {
 	p := Panel{
 		CombatPower:    t[StatCombatPower],
 		Life:           t[StatLife],
@@ -231,6 +345,12 @@ func (t StatTable) Panel() Panel {
 		ProtectionMod:      t[StatProtectionMod],
 		MagicDefenseMod:    t[StatMagicDefenseMod],
 		MagicProtectionMod: t[StatMagicProtectionMod],
+
+		Limits: limits,
+	}
+	// Only a snapshot carries the level and the base values.
+	if p.Level != 0 {
+		p.Parts = t.parts()
 	}
 
 	p.DualWield = t[StatLeftAttackMax] > 0 || t[StatRightAttackMax] > 0

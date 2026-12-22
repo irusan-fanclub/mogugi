@@ -1,5 +1,6 @@
 // gearStats.ts — the 23 stat columns of the gear tab and the character's own values (pure).
-import type { ownerPanel } from '@/protocols';
+import type { ownerPanel, panelParts } from '@/protocols';
+import type { SourceGroup } from './gearSources';
 
 export type GearStatKey =
     | 'attackMax' | 'attackMin' | 'magicAttack'
@@ -36,28 +37,37 @@ export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean 
     { key: 'magicProtection', label: '魔保' },
 ];
 
-/** Null where the panel carries nothing. Magic attack and the four defences are the equipment part only. */
-export function gearStats(panel: ownerPanel | null): Record<GearStatKey, number | null> {
-    const out = Object.fromEntries(GEAR_COLUMNS.map(c => [c.key, null])) as Record<GearStatKey, number | null>;
-    if (!panel) return out;
-    return Object.assign(out, {
-        attackMax: panel.attackMax,
-        attackMin: panel.attackMin,
-        magicAttack: panel.magicAttackMod,
-        balance: panel.balance,
-        str: panel.str + panel.strMod,
-        int: panel.int + panel.intMod,
-        dex: panel.dex + panel.dexMod,
-        will: panel.will + panel.willMod,
-        luck: panel.luck + panel.luckMod,
-        life: panel.lifeMax,
-        mana: panel.manaMax,
-        stamina: panel.staminaMax,
-        defense: panel.defenseMod,
-        protection: panel.protectionMod,
-        magicDefense: panel.magicDefenseMod,
-        magicProtection: panel.magicProtectionMod,
-    });
+const CAPPED = ['str', 'int', 'dex', 'will', 'luck'] as const;
+// Without the character's own value these columns cannot be totalled at all.
+const NEEDS_BASE: GearStatKey[] = [...CAPPED, 'life', 'mana', 'stamina'];
+
+function baseValues(p: panelParts): Partial<Record<GearStatKey, number>> {
+    return {
+        str: p.str[0], int: p.int[0], dex: p.dex[0], will: p.will[0], luck: p.luck[0],
+        life: p.base.life, mana: p.base.mana, stamina: p.base.stamina,
+        attackMin: p.attackMin[0], attackMax: p.attackMax[0], balance: p.balance[0],
+        defense: p.base.defense, protection: p.base.protection,
+    };
+}
+
+/** Base values plus the readable sources; the server's own sums are not used. */
+export function gearStats(panel: ownerPanel | null, groups: SourceGroup[]): Record<GearStatKey, number | null> {
+    const base = panel?.parts ? baseValues(panel.parts) : {};
+    const out = Object.fromEntries(GEAR_COLUMNS.map(({ key }) => {
+        const added = groups.flatMap(g => g.total[key] ?? []);
+        const unknown = groups.some(g => g.split.includes(key))
+            || (NEEDS_BASE.includes(key) && base[key] === undefined)
+            || (!base[key] && !added.length);
+        return [key, unknown ? null : added.reduce((sum, v) => sum + v, base[key] ?? 0)];
+    })) as Record<GearStatKey, number | null>;
+
+    const limits = panel?.limits;
+    if (limits) {
+        const cap = (key: GearStatKey, max: number) => { if (out[key] !== null) out[key] = Math.min(out[key], max); };
+        for (const key of CAPPED) cap(key, 1500 + limits[key]);
+        cap('balance', 80 + limits.balance);
+    }
+    return out;
 }
 
 /** The attack stats shown large for the current arcana (0 = none). */

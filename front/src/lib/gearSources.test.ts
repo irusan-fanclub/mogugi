@@ -34,15 +34,15 @@ describe('buildSources', () => {
     });
     it('counts only the chosen weapon set', () => {
         const entries = new Map([
-            [10, entry('甲', { attackMax: 10 })], [14, entry('乙', { attackMax: 1 })],
-            [11, entry('丙', { attackMax: 200 })], [13, entry('丁', { attackMax: 20 })],
+            [10, entry('甲', { defense: 10 })], [14, entry('乙', { defense: 1 })],
+            [11, entry('丙', { defense: 200 })], [13, entry('丁', { defense: 20 })],
         ]);
         const one = group('武器', { entries, set: 0 });
         expect(one.rows.map(r => [r.id, r.slot, r.name])).toEqual([['p:10', '主手', '甲'], ['p:14', '副手', '乙']]);
-        expect(one.total).toEqual({ attackMax: 11 });
+        expect(one.total).toEqual({ defense: 11 });
         const two = group('武器', { entries, set: 1 });
         expect(two.rows.map(r => [r.id, r.slot, r.name])).toEqual([['p:11', '主手', '丙'], ['p:13', '副手', '丁']]);
-        expect(two.total).toEqual({ attackMax: 220 });
+        expect(two.total).toEqual({ defense: 220 });
     });
     it('maps item stats to the columns, totals the rows and drops zeros and unshown stats', () => {
         const entries = new Map([
@@ -55,12 +55,23 @@ describe('buildSources', () => {
         expect(g.total).toEqual({ defense: 7, magicDefense: 1.5, life: 20 });
     });
     it('leaves balance out of a total when more than one row has it', () => {
-        const one = new Map([[10, entry('甲', { balance: 60 })], [14, entry('乙', { attackMax: 1 })]]);
-        expect(group('武器', { entries: one }).total).toEqual({ balance: 60, attackMax: 1 });
-        const both = new Map([[10, entry('甲', { balance: 60, attackMax: 2 })], [14, entry('乙', { balance: 60, attackMax: 1 })]]);
+        const one = new Map([[10, entry('甲', { balance: 60 })], [14, entry('乙', { defense: 1 })]]);
+        expect(group('武器', { entries: one }).total).toEqual({ balance: 60, defense: 1 });
+        const both = new Map([[10, entry('甲', { balance: 60, defense: 2 })], [14, entry('乙', { balance: 60, defense: 1 })]]);
         const g = group('武器', { entries: both });
-        expect(g.total).toEqual({ attackMax: 3 });
+        expect(g.total).toEqual({ defense: 3 });
         expect(g.rows.map(r => r.stats.balance)).toEqual([60, 60]);
+    });
+    it('leaves weapon damage out of the total when both hands have it, and adds it elsewhere', () => {
+        const hand = { attackMin: 1, attackMax: 2 };
+        const weapon = group('武器', { entries: new Map([[10, entry('甲', hand)], [14, entry('乙', hand)]]) });
+        expect(weapon.total).toEqual({});
+        expect(weapon.split).toEqual(['attackMin', 'attackMax']);
+        const lines = [{ code: 16, value: 3 }, { code: 22, value: 5 }];
+        const entries = new Map([[16, entry('左', { suffixEffects: lines })], [17, entry('右', { suffixEffects: lines })]]);
+        const armor = group('防具・飾品', { entries });
+        expect(armor.total).toEqual({ attackMax: 6, balance: 10 });
+        expect(armor.split).toEqual([]);
     });
     it('lists only the totems that add stats', () => {
         const totems = [

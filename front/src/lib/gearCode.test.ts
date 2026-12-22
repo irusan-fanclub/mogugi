@@ -49,6 +49,10 @@ describe('encodeGear', () => {
 });
 
 describe('buildGear', () => {
+    it('carries the raw parts and the limits of the panel', () => {
+        const full = { ...panel, parts: { balance: [1, 2, 3] }, limits: { str: 950 } } as unknown as ownerPanel;
+        expect(buildGear(input({ panel: full })).panel).toEqual(full);
+    });
     it('writes the raw values in order', () => {
         const gear = buildGear(input());
         expect(Object.keys(gear)).toEqual([

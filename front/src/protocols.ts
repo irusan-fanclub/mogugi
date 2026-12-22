@@ -273,6 +273,33 @@ export type ownerPanel = {
     injuryMin: number; injuryMax: number; critical: number; balance: number;
     magicAttackMod: number; defenseMod: number; protectionMod: number;
     magicDefenseMod: number; magicProtectionMod: number;
+    /** Null before a snapshot; both are missing from older recordings. */
+    parts?: panelParts | null;
+    /** Null until the 0xAF56 arrives. */
+    limits?: statLimits | null;
+}
+
+/** Raw signed stat components; the orders follow packet.PanelParts. */
+export type panelParts = {
+    /** [*Base, *Mod, *BaseMod, melee *BaseMod] */
+    attackMin: number[]; attackMax: number[];
+    /** [*Base, *Mod, *BaseMod] */
+    balance: number[];
+    /** [*Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*] */
+    str: number[]; int: number[]; dex: number[]; will: number[]; luck: number[];
+    base: { life: number; mana: number; stamina: number; defense: number; protection: number };
+    /** [min, max] per weapon type. */
+    weaponAttack: {
+        melee: number[]; range: number[]; dualGun: number[]; shuriken: number[];
+        combatTalent: number[]; archeryTalent: number[]; chainBlade: number[]; knuckle: number[];
+    };
+}
+
+/** How much the arcana total level raises each cap. */
+export type statLimits = {
+    life: number; mana: number; stamina: number;
+    str: number; int: number; dex: number; will: number; luck: number;
+    critical: number; balance: number;
 }
 
 export type eventOwnerStats = eventBase & {

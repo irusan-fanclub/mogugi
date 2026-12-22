@@ -1,7 +1,9 @@
 package packet
 
 import (
+	"encoding/json"
 	"math"
+	"strings"
 	"testing"
 )
 
@@ -127,7 +129,7 @@ func TestPanelFromStatTable(t *testing.T) {
 		StatRightAttackMin: 364, StatRightAttackMax: 499,
 	}
 
-	p := st.Panel()
+	p := st.Panel(nil)
 
 	for _, c := range []struct {
 		name string
@@ -165,7 +167,7 @@ func TestPanelSingleWeapon(t *testing.T) {
 		StatLeftAttackMin: 0, StatRightAttackMax: 0,
 	}
 
-	p := st.Panel()
+	p := st.Panel(nil)
 
 	if p.DualWield {
 		t.Error("DualWield = true, want false")
@@ -178,5 +180,127 @@ func TestPanelSingleWeapon(t *testing.T) {
 	}
 	if p.OffAttackMax != 0 {
 		t.Errorf("OffAttackMax = %v, want 0", p.OffAttackMax)
+	}
+}
+
+func statLimitsMsg(count uint32, values ...uint16) Message {
+	m := Message{NewMessageElemInt(count)}
+	for _, v := range values {
+		m = append(m, NewMessageElemShort(v))
+	}
+	return m
+}
+
+func TestParseStatLimits(t *testing.T) {
+	values := []uint16{2375, 2376, 2377, 950, 951, 952, 953, 954, 14, 4}
+
+	got, ok := ParseStatLimits(statLimitsMsg(10, values...))
+
+	want := StatLimits{Life: 2375, Mana: 2376, Stamina: 2377,
+		Str: 950, Int: 951, Dex: 952, Will: 953, Luck: 954, Critical: 14, Balance: 4}
+	if !ok || got != want {
+		t.Fatalf("got %+v ok=%v, want %+v", got, ok, want)
+	}
+	for name, msg := range map[string]Message{
+		"empty":      {},
+		"count 9":    statLimitsMsg(9, values...),
+		"short body": statLimitsMsg(10, values[:9]...),
+		"wrong type": append(statLimitsMsg(10, values[:9]...), NewMessageElemInt(4)),
+	} {
+		if _, ok := ParseStatLimits(msg); ok {
+			t.Errorf("%s: accepted", name)
+		}
+	}
+}
+
+// Every id carries its own number, so a swapped slot shows.
+func TestPanelParts(t *testing.T) {
+	st := StatTable{StatLevel: 200}
+	for _, id := range []uint16{
+		30, 33, 36, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64,
+		66, 67, 68, 69, 93, 95, 97, 98, 109, 110, 118, 119, 120, 123, 124, 127, 128,
+		131, 132, 135, 136, 137, 138, 164, 165, 166, 167, 168, 176, 177, 178, 179, 180,
+		191, 192, 193, 194, 195, 200, 201, 204, 205,
+	} {
+		st[id] = float64(id)
+	}
+
+	p := st.Panel(nil)
+
+	want := PanelParts{
+		AttackMin: [4]float64{66, 67, 109, 119},
+		AttackMax: [4]float64{68, 69, 110, 120},
+		Balance:   [3]float64{97, 98, 118},
+		Str:       [6]float64{47, 48, 60, 164, 191, 176},
+		Int:       [6]float64{51, 52, 62, 165, 192, 177},
+		Dex:       [6]float64{49, 50, 61, 166, 193, 178},
+		Will:      [6]float64{53, 54, 63, 167, 194, 179},
+		Luck:      [6]float64{55, 56, 64, 168, 195, 180},
+		Base:      BaseParts{Life: 30, Mana: 33, Stamina: 36, Defense: 95, Protection: 93},
+		WeaponAttack: WeaponAttackParts{
+			Melee: [2]float64{119, 120}, Range: [2]float64{123, 124},
+			DualGun: [2]float64{127, 128}, Shuriken: [2]float64{131, 132},
+			CombatTalent: [2]float64{135, 136}, ArcheryTalent: [2]float64{137, 138},
+			ChainBlade: [2]float64{200, 201}, Knuckle: [2]float64{204, 205},
+		},
+	}
+	if p.Parts == nil || *p.Parts != want {
+		t.Fatalf("parts = %+v, want %+v", p.Parts, want)
+	}
+	if p.Limits != nil {
+		t.Errorf("limits = %+v, want nil", p.Limits)
+	}
+}
+
+// Short stats arrive unsigned on the wire: 65531 is -5.
+func TestPanelPartsSigned(t *testing.T) {
+	st := StatTable{StatLevel: 200}
+	for _, id := range []uint16{66, 69, 95, 98, 109, 120, 205} {
+		st[id] = 65531
+	}
+
+	p := st.Panel(nil).Parts
+
+	for name, got := range map[string]float64{
+		"66": p.AttackMin[0], "69": p.AttackMax[1], "95": p.Base.Defense, "98": p.Balance[1],
+		"109": p.AttackMin[2], "120": p.WeaponAttack.Melee[1], "205": p.WeaponAttack.Knuckle[1],
+	} {
+		if got != -5 {
+			t.Errorf("stat %s = %v, want -5", name, got)
+		}
+	}
+}
+
+func TestPanelPartsAndLimitsPresence(t *testing.T) {
+	limits := &StatLimits{Str: 950}
+	if p := (StatTable{StatStr: 10}).Panel(limits); p.Parts != nil {
+		t.Errorf("parts without a snapshot = %+v, want nil", p.Parts)
+	}
+	dual := StatTable{StatLevel: 200, StatRightAttackMax: 499, StatLeftAttackMax: 436, 119: 14}
+	p := dual.Panel(limits)
+	if !p.DualWield || p.Parts == nil || p.Parts.WeaponAttack.Melee[0] != 14 {
+		t.Errorf("dual wield parts = %+v", p.Parts)
+	}
+	if p.Limits == nil || p.Limits.Str != 950 {
+		t.Errorf("limits = %+v", p.Limits)
+	}
+
+	raw, err := json.Marshal((StatTable{}).Panel(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fields map[string]any
+	if err := json.Unmarshal(raw, &fields); err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"parts", "limits"} {
+		if v, ok := fields[key]; !ok || v != nil {
+			t.Errorf("%s = %v (present %v), want null", key, v, ok)
+		}
+	}
+	for key := range fields {
+		if strings.HasSuffix(key, "Total") || strings.HasPrefix(key, "gearAttack") {
+			t.Errorf("unexpected field %s", key)
+		}
 	}
 }
