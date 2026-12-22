@@ -306,6 +306,8 @@ export type panelParts = {
     magicDefense?: number[]; magicProtection?: number[];
     /** [*Mod] */
     armorPierce?: number[];
+    /** [*Base, *Mod, *BaseMod]; missing from older recordings. */
+    critRate?: number[];
     base: { life: number; mana: number; stamina: number; defense: number; protection: number };
     /** [min, max] per weapon type. */
     weaponAttack: {
