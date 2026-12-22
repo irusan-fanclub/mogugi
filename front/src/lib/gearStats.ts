@@ -21,7 +21,7 @@ export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean 
     { key: 'critRate', label: '暴擊率', percent: true },
     { key: 'critDamage', label: '暴擊傷害', percent: true },
     { key: 'extraDamage', label: '額外傷害', percent: true },
-    { key: 'arcanaDamage', label: '秘法技能額外傷害', percent: true },
+    { key: 'arcanaDamage', label: '秘法額外傷害', percent: true },
     { key: 'balance', label: '平衡性', percent: true },
     { key: 'armorPierce', label: '防禦貫通' },
     { key: 'str', label: '力量' },

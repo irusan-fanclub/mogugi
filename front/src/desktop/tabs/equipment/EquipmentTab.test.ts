@@ -525,7 +525,7 @@ describe('EquipmentTab', () => {
             const fold = (id: string) => q(`[data-list-fold="${id}"]`);
             expect(fold('totem').textContent!.trim()).toBe('各項（2）');
             expect(fold('totem').getAttribute('aria-expanded')).toBe('false');
-            expect(q('[data-totems] [data-list-sum]').textContent).toBe('合計秘法技能額外傷害 1.8%、力量 4');
+            expect(q('[data-totems] [data-list-sum]').textContent).toBe('合計秘法額外傷害 1.8%、力量 4');
             expect(source('totem:t1')).toBeNull();
             await select('skill');
             expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計力量 3');
@@ -533,7 +533,7 @@ describe('EquipmentTab', () => {
             fold('skill').click(); await nextTick();
             fold('totem').click(); await nextTick();
             expect(qa('[data-detail] [data-source-row]')).toHaveLength(1);
-            expect(source('totem:t2').textContent).toContain('秘法技能額外傷害 1.8%');
+            expect(source('totem:t2').textContent).toContain('秘法額外傷害 1.8%');
             w!.unmount(); await mountTab();
             expect(source('totem:t1')).not.toBeNull();
             await select('skill');

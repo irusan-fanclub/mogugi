@@ -1,9 +1,9 @@
 {
     "repo": "moguforge",
-    "commit": "e55921ca2f6c89d8b7243eb0b77221cfe98a2a5d",
+    "commit": "3c9b2a434185710b168bf149eb9fa0fceb2f8090",
     "files": {
         "total.js": "af2bec29604566f65f58455a4ebb6691d0a0b17efc1aa57a6ac45e6dfefd0b97",
-        "info.js": "80ef0f6b76ddae56136f75fc9dc92ce79acd8d2a6907c7714759bfd7af403042",
+        "info.js": "8cb4a70d06e2b5ec86529e57c7be594d71a26e5a26d859bbd6c3188a3091723c",
         "sources.js": "168b5a42b6fd0631955cda1fcdd659240cbac5abd91115f64d83e49e8a673ea5",
         "bonuses.js": "7cfdf873b38b6e1951a70aed5b89fc067d90c3fa2ae6824429c2dff0ff050368",
         "farm.js": "0aa2fa7e76c4142c9b974774f5d02ac415267979f54226224bb62c6b5932f2b9",
