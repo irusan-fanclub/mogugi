@@ -3,7 +3,7 @@ package packet
 import "fmt"
 
 // OwnerProfile is the slice of the 0x5209 owner snapshot with titles, talent,
-// arcana, ogham runes, skill ranks and ego weapons.
+// arcana, ogham runes, skill ranks, ego weapons, blessing stage and conditions.
 // A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
@@ -14,6 +14,17 @@ type OwnerProfile struct {
 	// SkillRanks maps skill id to the raw rank byte.
 	SkillRanks map[uint16]uint8 `json:"skillRanks"`
 	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
+	// Blessing is the stage (1..4) of 布蘿妮的祝福, 0 for none.
+	Blessing *uint8 `json:"blessing"`
+	// Conditions are sent in their own event, as they change far more often.
+	Conditions []OwnerCondition `json:"-"`
+}
+
+// OwnerCondition is one active condition; Expiry is MabiTime, all ones for none.
+type OwnerCondition struct {
+	Id     uint32 `json:"id"`
+	Params string `json:"params"`
+	Expiry uint64 `json:"-"`
 }
 
 // OwnerEgoWeapon is one CNewEgoWeaponComponent record; EId matches the item's
@@ -81,11 +92,11 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.optionWeapon()
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
-	w.each(int(w.u16()), func() { w.skip("h") }) // CKeyword
+	p.Blessing = w.blessing() // CKeyword
 	p.SkillRanks = w.skillMgr()
 	w.skip("bS")                 // CBannerMgr
 	w.skip("bibibbbqqibbiiiibb") // CPVPMgr
-	w.conditionMgr()
+	p.Conditions = w.conditionMgr()
 	w.skip("qSiiqbbbibbbbS") // CGuildComponent
 	w.skip("q")              // CArbeitMgr
 	w.each(int(w.u32()), func() { w.skip("iii") })
@@ -362,9 +373,32 @@ func (w *profileWalker) skillMgr() map[uint16]uint8 {
 	return ranks
 }
 
-func (w *profileWalker) conditionMgr() {
-	w.each(int(w.u32()), func() { w.skip("iqSqSS") })
+// Keywords 17398..17401 are stages 1..4; 17402 is not a stage.
+func (w *profileWalker) blessing() *uint8 {
+	var stage uint8
+	w.each(int(w.u16()), func() {
+		if id := w.u16(); id >= 17398 && id <= 17401 {
+			stage = max(stage, uint8(id-17397))
+		}
+	})
+	if w.err != nil {
+		return nil
+	}
+	return &stage
+}
+
+func (w *profileWalker) conditionMgr() []OwnerCondition {
+	list := []OwnerCondition{}
+	w.each(int(w.u32()), func() {
+		c := OwnerCondition{Id: w.u32(), Expiry: w.u64(), Params: w.str()}
+		w.skip("qSS") // attacker id, two strings
+		list = append(list, c)
+	})
+	if w.err != nil {
+		return nil
+	}
 	w.skip("q")
+	return list
 }
 
 // family: a zero family id truncates the rest of the component.

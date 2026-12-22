@@ -109,6 +109,14 @@ type eventPublisher struct {
 	hist eventHistory
 	// inWhitelistRun is true while inside a whitelisted dungeon run.
 	inWhitelistRun atomic.Bool
+
+	// The owner's conditions (guarded by the mutex); see ownerConditions.go.
+	ownerConds map[uint32]packet.OwnerCondition        // by id; nil until a snapshot reads them
+	condSent   []packet.OwnerCondition                 // last published list; nil if none or null
+	condStop   func() bool                             // stops the armed publish timer, else nil
+	condGen    int                                     // outdates timers that Stop was too late for
+	condAt     int64                                   // packet time of the last change
+	condAfter  func(time.Duration, func()) func() bool // test hook for time.AfterFunc
 }
 
 // dynRegion is the static region a dynamic dungeon instance was cloned from.
@@ -416,6 +424,7 @@ drainLoop:
 	t.lastOwnerTotems = nil
 	t.ownerProfile = nil
 	t.ownerFarm = nil
+	t.dropOwnerConditionsLocked()
 	t.lastTuairim = nil
 	t.clock = serverClock{}
 	t.bardsongBuffs = nil
@@ -1180,6 +1189,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerTotems = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
+		t.dropOwnerConditionsLocked()
 		t.lastTuairim = nil
 	}
 	t.ownerId = id
@@ -1685,6 +1695,7 @@ func (t *eventPublisher) handleConditionUpdate(p *packet.GamePacket) {
 		logger.Println("ParseCharacterConditionPacket failed:", err)
 		return
 	}
+	t.updateOwnerCondition(p, cond)
 
 	t.Lock()
 	// Only a fresh cast gives a usable sample; updates of an active buff keep
@@ -2795,6 +2806,11 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	}
 	if t.ownerFarm != nil {
 		initial = append(initial, t.ownerFarm)
+	}
+	if t.ownerConds != nil {
+		initial = append(initial, t.ownerConditionsEventLocked(now))
+		// This client may be ahead of the others: let the next change through.
+		t.condSent = nil
 	}
 	// Keeps its own At: the client extrapolates the gauge from it.
 	if t.lastTuairim != nil {

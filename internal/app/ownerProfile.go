@@ -29,6 +29,10 @@ func (t *eventPublisher) publishOwnerProfile(p *packet.GamePacket) {
 	if err != nil {
 		itemLogger.Printf("owner profile: %v", err)
 	}
+	// Conditions have their own event, and must not count as a profile change.
+	conditions := prof.Conditions
+	prof.Conditions = nil
+	defer t.setOwnerConditions(conditions, p.At.Unix())
 	t.Lock()
 	if t.ownerProfile != nil && reflect.DeepEqual(*t.ownerProfile, prof) {
 		t.Unlock()

@@ -61,6 +61,7 @@ const (
 	EventIdBattleBoundary
 	EventIdZone
 	EventIdOwnerFarm
+	EventIdOwnerConditions
 )
 
 type IEvent interface {
@@ -436,6 +437,13 @@ type EventOwnerFarm struct {
 	Count      int
 	RecordedAt int64
 	Items      []packet.FarmItem
+}
+
+// EventOwnerConditions is the local character's active conditions, by id;
+// null until read. A system event: the logs already have each condition change.
+type EventOwnerConditions struct {
+	EventBase
+	Conditions []packet.OwnerCondition `json:"conditions"`
 }
 
 // EventTuairim is the local character's 信念值 gauge (stat 198) and its cap.
