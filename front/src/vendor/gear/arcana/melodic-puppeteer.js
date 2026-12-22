@@ -25,5 +25,6 @@ export default {
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105', circleShock: 'SkillVar4:53001' },
   derived: ['puppetAttack', 'puppetCrit'],
-  highlights: ['derived', 'balance', 'finalDamage', 'weapon', 'relics', 'ogham', 'circles'],
+  highlights: ['derived', 'balance'],
+  color: '#d6559a', emblem: 59163,
 };

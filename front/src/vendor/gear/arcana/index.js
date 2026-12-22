@@ -16,10 +16,11 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * circles: { [circle field]: the skill variable a magic circle raises }, or null.
  * sync: what the client adds for the arcana sync: { kind: weapon kind or 'alchemy', column of arcana_level }, or null.
  * derived: names of the numbers in derived.js that belong to the arcana.
- * highlights: other facts of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name share an entry.
+ * highlights: more cells of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name are hits of one use and are added up.
+ * color, emblem: of the title bar of the overview: a #rrggbb the user agreed to, and the skill whose picture stands for the arcana (gamedata has no picture of an arcana).
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
-const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance', 'finalDamage', 'weapon', 'relics', 'ogham'] };
+const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
 const ARCANA = Object.fromEntries([bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

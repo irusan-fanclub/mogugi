@@ -198,14 +198,14 @@ export function relicList(gear, data) {
   });
 }
 
-/** The three relics of the current arcana: { name, level }; 0 when not worn, null when it cannot be told. */
+/** The three relics of the current arcana: { skillId, name, level }; 0 when not worn, null when it cannot be told. */
 export function arcanaRelics(gear, data) {
   const id = gear.profile?.multiClass?.currentClassId;
   const worn = relicList(gear, data);
   return (Object.hasOwn(RELICS, id) ? RELICS[id] : []).map((optionId) => {
     const { skillId } = relicOption(data, optionId);
     const mine = worn.find((r) => r.optionId === optionId);
-    return { name: data.skills[skillId]?.local_name ?? `#${optionId}`, level: mine ? mine.level : Array.isArray(gear.items) ? 0 : null };
+    return { skillId, name: data.skills[skillId]?.local_name ?? `#${optionId}`, level: mine ? mine.level : Array.isArray(gear.items) ? 0 : null };
   });
 }
 
