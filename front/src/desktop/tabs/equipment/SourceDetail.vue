@@ -62,7 +62,7 @@ const sections = computed(() => {
     const rows = props.group?.rows ?? [];
     return [
         { heading: '', note: '', rows: rows.filter(r => !r.pet).map(line) },
-        { heading: '寵物小屋', note: '同一種素質只算最高的小屋（推定）', rows: rows.filter(r => r.pet).map(line) },
+        { heading: '寵物小屋', note: '同一種素質只算最高的小屋', rows: rows.filter(r => r.pet).map(line) },
     ].filter(s => s.rows.length);
 });
 </script>

@@ -50,9 +50,12 @@ function farmState({ key, label, covered }: SourceRow): string | undefined {
     return covered ? '有更高的，未生效' : undefined;
 }
 
-/** Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet). */
+/**
+ * Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet).
+ * A pet whose effect has no stat column is still at work.
+ */
 export const isDimmed = (group: GroupId, row: GearRow) =>
-    row.covered || (group === 'farm' && !Object.keys(row.stats).length);
+    row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped));
 
 export interface GearGroup {
     id: GroupId;
@@ -143,13 +146,16 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
 /** The groups whose rows are worn items, so their enchants have conditions to tell. */
 const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
 
+/** A clause the module could not put into words is all ASCII, and means nothing to the player. */
+const conditionText = ({ text }: { text: string }) => (/^[\x20-\x7e]*$/.test(text) ? '條件不明' : text);
+
 /** The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing. */
 function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean) {
     const entry = gear.items?.find(e => e.pocket === row.pocket);
     if (!entry) return;
     const { open, inactive } = itemEffects(entry, gear, { optionsets: data.optionsets });
-    if (assumed) row.open = open.map(o => o.text);
-    if (inactive.length) row.inactive = inactive.map(l => l.text);
+    if (assumed) row.open = open.map(conditionText);
+    if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
 /** set: 0 = weapon set I, 1 = II. */

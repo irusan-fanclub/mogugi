@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { adaptRows, gearModel, isDimmed, loadGearTables, REWORDED, type GearRow } from './gearModel';
+import { adaptRows, blankModel, gearModel, isDimmed, loadGearTables, REWORDED, type GearRow } from './gearModel';
 import type { GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
@@ -264,6 +264,40 @@ describe('gearModel', () => {
         expect(rows(1).map(r => r.label)).not.toContain('子彈（假設已裝填）');
     });
 
+    const enchanted = (pocket: number) => ({ pocket, eid: `e${pocket}`, item: {
+        id: 1, enchantPrefix: 9,
+        prefixEffects: [99, 16].map(func => ({ code: 10, value: 5, cond: { func, a: 5, b: 0 } })),
+    } as unknown as ownerEquipmentItem['item'] });
+    const conditional = () => buildGearData({ optionset: [{
+        optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5', option_list: '',
+    }] });
+
+    it('tells no condition of the weapon set that is not held, until the sets are switched', () => {
+        const equipment = [enchanted(11)];
+        const told = (set: 0 | 1) => rowsOf(gearModel(input({ equipment, conditions: [] }), { data: conditional() }, set))
+            .filter(r => r.open || r.inactive).map(r => [r.key, r.open?.length, r.inactive?.length]);
+        expect(told(0)).toEqual([]);
+        expect(told(1)).toEqual([['p:11', 1, 1]]);
+    });
+
+    it('drops the condition texts from a blank model', () => {
+        const model = gearModel(input({ equipment: [enchanted(8)], conditions: [] }), { data: conditional() }, 0);
+        expect(rowsOf(model).some(r => r.open && r.inactive)).toBe(true);
+        expect(rowsOf(blankModel(model)).filter(r => 'open' in r || 'inactive' in r)).toEqual([]);
+    });
+
+    it('does not show a condition clause that is plain ASCII', () => {
+        const data = buildGearData({ optionset: [{
+            optionset_id: 9, local_name: '示範賦予', description: '',
+            option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +5);',
+        }] });
+        const equipment = [{ pocket: 8, eid: 'e8', item: {
+            id: 1, enchantPrefix: 9, prefixEffects: [{ code: 10, value: 5, condSkill: 2 }],
+        } as unknown as ownerEquipmentItem['item'] }];
+        const head = rowsOf(gearModel(input({ equipment }), { data }, 0)).find(r => r.key === 'p:8')!;
+        expect(head.open).toEqual(['條件不明']);
+    });
+
     it('gives the agreed totals for the fixture character', async () => {
         const gear = JSON.parse(await inflateToText(code.trim().replace('mogugi-gear:1:', '')));
         const entry = (e: any) => ({ ...e, eid: `e${e.pocket}` });
@@ -293,6 +327,13 @@ describe('gearModel', () => {
 describe('farm rows', () => {
     const row = (over: Partial<GearRow>): GearRow => (
         { key: 'farm:0', label: '農場', name: null, inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+
+    it('keeps a house slot bright when its pet gives an effect without a stat column', () => {
+        expect(isDimmed('farm', row({ pet: true, unmapped: 1 }))).toBe(false);
+        expect(isDimmed('farm', row({ pet: true, state: '沒有寵物' }))).toBe(true);
+        expect(isDimmed('farm', row({ pet: true, unmapped: 1, covered: true }))).toBe(true);
+        expect(isDimmed('farm', row({ unmapped: 1 }))).toBe(true);
+    });
 
     it('dims a covered row, and a farm row that gives nothing', () => {
         expect(isDimmed('farm', row({ stats: { str: 1 } }))).toBe(false);

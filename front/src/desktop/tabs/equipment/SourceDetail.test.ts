@@ -29,6 +29,11 @@ describe('SourceDetail', () => {
         expect(covered!.findAll(':scope > span')[1]!.classes()).toContain('dim');
     });
 
+    it('does not dim a house slot whose pet gives an effect without a stat column', () => {
+        const [slot] = detail([row({ name: '示範小屋 第 1 格：音樂增益效果 +5', pet: true, unmapped: 1 })]);
+        expect(slot!.classes()).not.toContain('dim');
+    });
+
     it('lists the models first, then the pet house slots under their own heading', () => {
         const view = mountDetail([
             row({ key: 'farm:0', label: '寵物小屋（沒有寵物）', name: '示範小屋 第 1 格：力量 +5', pet: true, state: '沒有寵物' }),
@@ -43,7 +48,7 @@ describe('SourceDetail', () => {
         // The name already tells the effect.
         expect(used!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 2 格：敏捷 +3', '']);
         expect(view.findAll('h4').map(h => h.text())).toEqual(['寵物小屋']);
-        expect(view.find('[data-pet-note]').text()).toBe('同一種素質只算最高的小屋（推定）');
+        expect(view.find('[data-pet-note]').text()).toBe('同一種素質只算最高的小屋');
         expect(view.find('[data-pet-note]').classes()).toContain('dim');
         expect(view.html().indexOf('<h4')).toBeGreaterThan(view.html().indexOf('示範模型'));
         const plain = mountDetail([row({ stats: { str: 7 } })]);
