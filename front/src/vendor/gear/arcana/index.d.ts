@@ -2,7 +2,7 @@
 import type { GearStatKey } from '@/lib/gearStats';
 
 export interface Arcana {
-    /** The stats shown large. */
+    /** The main stats, shown first. */
     headline: GearStatKey[];
     /** Stats of no use to the arcana, folded away. */
     others: GearStatKey[];

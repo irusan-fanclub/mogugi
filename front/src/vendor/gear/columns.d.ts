@@ -2,9 +2,11 @@
 import type { GearStatKey } from '@/lib/gearStats';
 import type { Arcana } from './arcana/index.js';
 
+export type StatGroupId = 'headline' | 'damage' | 'attributes' | 'pools' | 'defence' | 'others';
+
 /** Every stat once; the groups come in the order they are shown. */
 export function statGroups(arcana: Arcana): {
-    id: 'headline' | 'damage' | 'attributes' | 'pools' | 'defence' | 'others';
+    id: StatGroupId;
     keys: GearStatKey[];
 }[];
 

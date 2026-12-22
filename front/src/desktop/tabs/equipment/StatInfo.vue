@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { arcanaOf } from '@/vendor/gear/arcana/index.js';
-import { statGroups } from '@/vendor/gear/columns.js';
+import { statGroups, type StatGroupId } from '@/vendor/gear/columns.js';
 import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import type { GearModel } from '@/lib/gearModel';
@@ -41,10 +41,13 @@ function lines(keys: GearStatKey[]): Entry[] {
     }
     return out;
 }
-const sections = computed(() => statGroups(arcanaOf(props.classId)));
-const big = computed(() => sections.value.find(g => g.id === 'headline')!.keys.map(entry));
-const groups = computed(() => sections.value.filter(g => g.id !== 'headline' && g.id !== 'others').map(g => lines(g.keys)));
-const others = computed(() => sections.value.find(g => g.id === 'others')!.keys);
+const keysOf = computed(() => Object.fromEntries(statGroups(arcanaOf(props.classId)).map(g => [g.id, g.keys])) as
+    Record<StatGroupId, GearStatKey[]>);
+const groups = computed(() => {
+    const { headline, damage, attributes, pools, defence } = keysOf.value;
+    return [[...headline.map(entry), ...lines(damage)], ...[attributes, pools, defence].map(lines)];
+});
+const others = computed(() => keysOf.value.others);
 const othersOpen = ref(loadSetting('equipmentOtherStats', false, (v): v is boolean => typeof v === 'boolean'));
 watch(othersOpen, v => saveSetting('equipmentOtherStats', v));
 /** A value may be over a cap that was not read, so it is not capped. */
@@ -60,13 +63,6 @@ function menu(e: MouseEvent, s: Entry) {
     <div v-if="warning" class="warn" data-gear-warning>{{ warning }}</div>
     <div v-if="loading" class="note">讀取遊戲資料中</div>
     <div v-else-if="unread.length" class="warn" data-gear-unread>未讀到：{{ unread.join('、') }}，素質會少算</div>
-    <div class="big" data-big>
-      <div v-for="s in big" :key="s.key" class="cell" :data-stat="s.key" @contextmenu="menu($event, s)">
-        <span class="lab">{{ s.label }}</span>
-        <span class="val" data-value>{{ s.value }}</span>
-        <span v-if="s.partial" class="partial">{{ s.partial }}</span>
-      </div>
-    </div>
     <dl v-for="(g, i) in groups" :key="i" class="group">
       <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
         <dt class="lab">{{ s.label }}</dt>
@@ -93,19 +89,8 @@ function menu(e: MouseEvent, s: Entry) {
 </template>
 
 <style scoped>
-.big { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
-.cell {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    padding: var(--space-3);
-    border: 1px solid var(--c-line);
-    border-radius: var(--radius);
-    background: var(--c-bg-deep);
-    text-align: center;
-}
-.cell .val { font-family: var(--font-num); font-size: 22px; color: var(--c-number); }
 .group { margin: var(--space-3) 0 0; border-top: 1px solid var(--c-line); padding-top: var(--space-2); }
+.group:first-of-type { margin-top: 0; border-top: 0; padding-top: 0; }
 .row { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) var(--space-2); }
 dd { margin: 0; font-family: var(--font-num); text-align: right; }
 /* Beside the groups, so it lines up with their rows. */

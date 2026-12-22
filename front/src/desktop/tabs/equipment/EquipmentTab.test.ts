@@ -493,7 +493,7 @@ describe('EquipmentTab', () => {
 
     describe('stats', () => {
         const value = (key: string) => q(`[data-stat="${key}"] [data-value]`).textContent!.trim();
-        const big = () => qa('[data-big] [data-stat]').map(e => e.dataset.stat);
+        const first = (n: number) => qa('.group [data-stat]').slice(0, n).map(e => e.dataset.stat);
         const parts = {
             str: [100.04], int: [0], dex: [0], will: [0], luck: [0], balance: [50], attackMin: [0], attackMax: [0],
             base: { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 },
@@ -518,13 +518,13 @@ describe('EquipmentTab', () => {
             expect(q('[data-stat="attackMax"]').textContent).toContain('未含素質換算');
             expect(q('[data-stat="str"]').textContent).not.toContain('未含');
         });
-        it('shows the attack stats of the current arcana large', async () => {
+        it('puts the attack stats of the current arcana first', async () => {
             await mountTab();
-            expect(big()).toEqual(['attackMax', 'attackMin']);
+            expect(first(3)).toEqual(['attackMax', 'attackMin', 'critDamage']);
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
-            expect(big()).toEqual(['magicAttack']);
+            expect(first(2)).toEqual(['magicAttack', 'critDamage']);
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
-            expect(big()).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+            expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critDamage']);
         });
         it('folds the stats of no use to the arcana, and remembers when they are opened', async () => {
             const keys = () => qa('.group [data-stat]').map(e => e.dataset.stat);
@@ -532,7 +532,7 @@ describe('EquipmentTab', () => {
             expect(q('[data-other-stats]')).toBeNull();
             expect(keys()).toContain('magicAttack');
             ownerProfile.value = profile({ multiClass: arcana(9) }); await nextTick();
-            expect(keys()).toEqual(['critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            expect(keys()).toEqual(['attackMax', 'attackMin', 'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
                 'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
             const fold = q('[data-other-stats]');
             expect([fold.textContent!.trim(), fold.getAttribute('aria-expanded')]).toEqual(['其他素質（5 項）', 'false']);
