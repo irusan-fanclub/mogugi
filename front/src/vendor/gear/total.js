@@ -84,7 +84,7 @@ function arcanaRows(gear, data, sync) {
 /** Stat 99, the part of the server. Codes made before mogugi read it do not have it. */
 function pierceRow(gear) {
   const value = gear.panel?.parts?.armorPierce?.[0];
-  return Number.isFinite(value) ? { label: '由代碼帶入', name: '防禦貫通', stats: value ? { armorPierce: value } : {} } : { label: '代碼沒有這一項，當作 0', name: '防禦貫通', stats: {} };
+  return Number.isFinite(value) ? { label: '', name: '防禦貫通', stats: value ? { armorPierce: value } : {} } : { label: '代碼沒有這一項，當作 0', name: '防禦貫通', stats: {} };
 }
 
 const slots = (label, pockets, found, toRow) => pockets.map((p, i) => {
@@ -123,11 +123,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     }),
     ...[main, ...offHeld].map(at).flatMap((e) => {
       const up = e && specialUpgrade(e.item);
-      return up ? [{ label: '特殊改造', name: up.label, stats: statsOf(up.effects), unmapped: up.known ? 0 : 1 }] : [];
+      return up ? [{ label: '特殊改造', name: up.label, stats: statsOf(up.effects), unmapped: up.known ? 0 : 1, noFigure: !up.known }] : [];
     }),
     ...artisanRows([main, ...offHeld].map(at), gear, data, unmet),
     ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
-    ...(bullets.length ? [{ label: '子彈（假設已裝填）', name: null, stats: statsOf(bullets), pocket: main }] : []),
+    ...(bullets.length ? [{ label: '子彈', name: null, stats: statsOf(bullets), pocket: main }] : []),
   ];
   const sets = setList(worn.map((e) => e.item), data).filter((s) => s.active);
   const { titleId, optionTitleId } = gear.profile?.titles ?? {};
@@ -151,9 +151,9 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const rarity = rarityEffects(worn, gear.panel?.parts?.base);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
-  const conditions = conditionList(gear, data);
+  const conditions = conditionList(gear, data); // as they were when the code was copied
   const stage = gear.blessing ?? blessing;
-  const stageFrom = gear.blessing === undefined ? '自己填' : '由代碼帶入';
+  const stageFrom = gear.blessing === undefined ? '自己填' : '';
 
   const labelOf = (key) => STATS.find((s) => s.key === key).label;
   const groups = [
@@ -175,7 +175,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data, at(main)?.item.id).map((p) => ({ label: '技能', ...plain(p) })) },
-    ...(conditions.length ? [{ id: 'condition', name: '活動增益', note: '輸出代碼當下的狀態，到期就沒有', rows: conditions.map((r) => ({ label: r.label, ...plain(r), ...(r.finalDamage ? { finalDamage: r.finalDamage } : {}) })) }] : []),
+    ...(conditions.length ? [{ id: 'condition', name: '活動增益', rows: conditions.map((r) => ({ label: r.label, ...plain(r), ...(r.finalDamage ? { finalDamage: r.finalDamage } : {}) })) }] : []),
     // The game text gives every attribute +1 per stage.
     ...(BLESSING_STAGES.includes(stage) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: stageFrom, rows: [
       { label: stageFrom, name: `第 ${stage} 階`, stats: Object.fromEntries(['str', 'int', 'dex', 'will', 'luck'].map((k) => [k, stage])) }] }] : []),
@@ -183,8 +183,9 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
     { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data, sync) },
-    { id: 'mastery', name: '武器傷害加成', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))) }] },
-    { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '生命、魔法、耐力由力量推算（推定）', name: '艾維卡的月光', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
+    { id: 'mastery', name: '武器傷害加成', rows: [{ label: '', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))) }] },
+    // Life, mana and stamina of eweca are worked out from its strength: an assumption.
+    { id: 'eweca', name: '艾維卡', rows: [{ label: '', name: '艾維卡的月光', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
   const total = (rows) => round(rows.reduce((sum, r) => {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;
@@ -216,13 +217,14 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const balance = balanceBonus(before.dex.value);
   const crit = critFrom(before);
   const alchemy = alchemyShared(valueOf(['life', 'mana', 'stamina']), gear.panel?.limits, ewecaPart(gear), condition);
-  groups.push(summed({ id: 'converted', name: '素質換算', note: '依目前算出的五維與生命、魔法、耐力，來源補齊後會變', rows: CONVERSIONS.filter(({ stat }) => given[stat])
-    .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } }))
+  groups.push(summed({ id: 'converted', name: '素質換算', rows: CONVERSIONS.filter(({ stat }) => given[stat])
+    .map(({ stat, from }) => ({ label: labelOf(from), name: labelOf(stat), stats: { [stat]: given[stat] } }))
     .concat(
-      attack ? [{ label: attackFrom(kind, race), name: '最大、最小傷害', stats: round(attack) }] : [],
-      crit ? [{ label: '（幸運－10）÷5＋（意志－10）÷10', name: '暴擊率', stats: round({ critRate: crit }) }] : [],
-      balance ? [{ label: '敏捷（算式推定）', name: '平衡性', stats: { balance } }] : [],
-      alchemy ? [{ label: '生命＋魔法＋耐力（上限推定）', name: '鍊金術傷害', stats: Object.fromEntries(ALCHEMY.map((stat) => [stat, alchemy])) }] : [],
+      attack ? ['attackMax', 'attackMin'].map((stat) => ({ label: attackFrom(kind, race), name: labelOf(stat), stats: round({ [stat]: attack[stat] }) })) : [],
+      crit ? [{ label: '幸運＋意志', name: '暴擊率', stats: round({ critRate: crit }) }] : [],
+      // The formula of the balance and the caps of the alchemy one are assumptions.
+      balance ? [{ label: '敏捷', name: '平衡性', stats: { balance } }] : [],
+      alchemy ? [{ label: '生命＋魔法＋耐力', name: '鍊金術傷害', stats: Object.fromEntries(ALCHEMY.map((stat) => [stat, alchemy])) }] : [],
       given.armorPierce !== undefined ? [pierceRow(gear)] : [],
     ) }));
   const all = total([{ stats: sources }, { stats: groups.at(-1).sum }]);

@@ -60,7 +60,6 @@ function toggleAll() {
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
                 <span v-if="g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
-                <span v-if="g.note" class="in-base">（{{ g.note }}）</span>
                 </div>
               </th>
               <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
@@ -70,11 +69,11 @@ function toggleAll() {
                 <th>
                   <div class="source child">
                     <!-- The label of a farm row is long and repeats what its name and state say. -->
-                    <span v-if="g.id !== 'farm' || r.name === null" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
+                    <span v-if="g.id === 'farm' ? r.name === null : r.label" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
                     <span v-if="r.name !== null" class="name">{{ r.name }}</span>
                     <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
-                    <span v-if="r.unmapped && !r.pet" class="extra">另有 {{ r.unmapped }} 項未計入</span>
+                    <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
                     <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                   </div>
                 </th>
@@ -84,7 +83,7 @@ function toggleAll() {
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
-            <th><div class="source">未歸類</div></th>
+            <th><div class="source">未知差值</div></th>
             <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
@@ -96,7 +95,6 @@ function toggleAll() {
         </tfoot>
       </table>
     </div>
-    <div class="note">未歸類＝遊戲合計減去讀得到的來源，只供對照：0 是相符，— 是沒有資料可比。遊戲合計以目前拿著的武器為準。</div>
   </div>
 </template>
 
@@ -143,5 +141,4 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
 .source { width: 200px; white-space: normal; overflow-wrap: anywhere; }
 .child { box-sizing: border-box; padding-left: var(--space-5); }
 .slot { margin-right: var(--space-3); color: var(--c-text-dim); }
-.note { margin-top: var(--space-2); font-size: var(--fs-sm); color: var(--c-text-dim); }
 </style>

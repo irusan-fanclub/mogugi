@@ -48,11 +48,8 @@ describe('SourceDetail', () => {
         // The name already tells the effect.
         expect(used!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 2 格：敏捷 +3', '']);
         expect(view.findAll('h4').map(h => h.text())).toEqual(['寵物小屋']);
-        expect(view.find('[data-pet-note]').text()).toBe('同一種素質只算最高的小屋');
-        expect(view.find('[data-pet-note]').classes()).toContain('dim');
         expect(view.html().indexOf('<h4')).toBeGreaterThan(view.html().indexOf('示範模型'));
         const plain = mountDetail([row({ stats: { str: 7 } })]);
         expect(plain.findAll('h4')).toEqual([]);
-        expect(plain.find('[data-pet-note]').exists()).toBe(false);
     });
 });

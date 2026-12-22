@@ -14,14 +14,14 @@ defineProps<{ circles: CircleInfo | null; loading: boolean }>();
       <div v-if="!circles.sets.length" class="dim">無</div>
       <div v-if="circles.unchosen" class="dim" data-circle-unchosen>{{ circles.unchosen }}</div>
       <div v-for="s in circles.sets" :key="s.no" :class="{ dim: !s.chosen }" :data-circle-set="s.no">
-        <h4>第 {{ s.no }} 組{{ s.chosen ? '（自動選到）' : '' }}</h4>
+        <h4>第 {{ s.no }} 組</h4>
         <div v-for="(c, i) in s.cells" :key="i" class="line" data-circle>
           <span v-if="c.text === null" class="warn">讀不到這個魔法陣{{ c.id ? `（#${c.id}）` : '' }}</span>
           <template v-else><span>{{ c.text }}</span><span class="level">{{ c.level }} 級</span></template>
         </div>
       </div>
       <div class="dim note" data-circle-note>
-        組合取自登入時（{{ circles.at }}），在遊戲裡改過的話要重新登入。自動會選第一個有目前秘法技能的組合。魔法陣加的是技能效果，不算進素質合計。
+        組合取自登入時（{{ circles.at }}），改過的話要重新登入
       </div>
     </template>
   </div>

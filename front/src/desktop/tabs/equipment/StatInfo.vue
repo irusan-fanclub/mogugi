@@ -20,8 +20,6 @@ const props = defineProps<{
     warning: string;
     /** Sources that were not read. */
     unread: string[];
-    /** Effect conditions that cannot be told and are counted as met. */
-    assumed: number;
 }>();
 const emit = defineEmits<{ copy: [text: string]; selectCrit: [] }>();
 const ctx = useContextMenu();
@@ -37,7 +35,7 @@ const critCap = computed(() => {
     if (!props.crit) return '';
     const { panel, cap, final } = props.crit;
     if (cap.value === null) return panel === null ? '' : '上限未知';
-    return `上限${cap.missing.length ? '至少' : ''} ${cap.value}%${final ? `＋精靈武器 ${final}%（推定）` : ''}`;
+    return `上限${cap.missing.length ? '至少' : ''} ${cap.value}%${final ? `＋精靈武器 ${final}%` : ''}`;
 });
 
 /** The four alchemy stats share a line. */
@@ -84,7 +82,6 @@ function menu(e: MouseEvent, s: Entry) {
             class="cap"
             data-crit
             :aria-pressed="critSelected"
-            title="在明細列出上限的組成"
             @click="emit('selectCrit')"
           >{{ critCap }}</button>
           <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
@@ -103,10 +100,8 @@ function menu(e: MouseEvent, s: Entry) {
       </dl>
     </template>
     <div class="note" data-stat-note>
-      由基礎素質與讀得到的來源相加，遊戲改版後可能失真。<template v-if="version">遊戲資料 v{{ version }}。</template>
-      <template v-if="capsUnknown">上限未知。</template>
+      遊戲改版後可能失真<template v-if="version">（遊戲資料 v{{ version }}）</template><template v-if="capsUnknown">。素質上限未知</template>
     </div>
-    <div v-if="assumed" class="note" data-assumed>有 {{ assumed }} 項效果條件無法判斷，當作成立</div>
   </div>
 </template>
 

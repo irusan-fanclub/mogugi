@@ -305,10 +305,10 @@ describe('EquipmentTab', () => {
             expect(source('circles').textContent).toContain('第 2 組，3 個效果');
             expect(qa('[data-circle-set]').map(e => [e.querySelector('h4')!.textContent, ...[...e.querySelectorAll('[data-circle]')].map(c => c.textContent)]))
                 .toEqual([
-                    ['第 2 組（自動選到）', '第一幕增加 40%10 級', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
+                    ['第 2 組', '第一幕增加 40%10 級', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
                     ['第 1 組', '毒雲增加 40%10 級'],
                 ]);
-            expect(detail()).toContain('組合取自登入時（2026-01-02 03:04）');
+            expect(detail()).toContain('組合取自登入時（2026-01-02 03:04），改過的話要重新登入');
             expect(totals()).toEqual(before);
         });
         it('magic circles: says why no set is chosen', async () => {
@@ -443,13 +443,12 @@ describe('EquipmentTab', () => {
             expect(title()).toBe('活動增益');
             expect(detail()).toContain('示範活動');
             expect(detail()).toContain('力量 36');
-            expect(q('[data-detail-note]').textContent).toBe('目前的狀態，到期就沒有');
             ownerConditions.value = []; await nextTick();
             expect(title()).toBe('長劍');
             await select('blessing');
             expect(detail()).toContain('第 2 階');
         });
-        it('tells under an item which enchant conditions are assumed or not met', async () => {
+        it('tells under an item which enchant conditions are not met, not which are assumed', async () => {
             useDb({ optionset: [{
                 optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',
             }] });
@@ -458,11 +457,9 @@ describe('EquipmentTab', () => {
             ownerConditions.value = [];
             await mountTab();
             expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(
-                ['假設條件成立：示範甲時力量+5', '條件不符，未計入：示範乙時力量+7']);
-            expect(q('[data-assumed]').textContent).toBe('有 1 項效果條件無法判斷，當作成立');
+                ['條件不符合，沒有生效：示範乙時力量+7']);
             ownerEquipment.value = [worn(10, 2)]; await nextTick();
             expect(qa('[data-condition]')).toEqual([]);
-            expect(document.querySelector('[data-assumed]')).toBeNull();
         });
         it('shows an unmet condition without words as not counted, with no text after it', async () => {
             useDb({ optionset: [{
@@ -472,7 +469,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ supportRace: 1 });
             ownerEquipment.value = [worn(10, 2, { enchantPrefix: 9, prefixEffects: [{ code: 10, value: 5, condSkill: 2 }] })];
             await mountTab();
-            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(['條件不符，未計入']);
+            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(['條件不符合，沒有生效']);
         });
         it('Eweca: dashes until the character is read, then the values from the packet', async () => {
             await mountTab();
@@ -483,7 +480,8 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({ parts: { str: six(447), int: six(0), dex: six(3), will: six(4), luck: six(5) } });
             await nextTick();
             expect(source('eweca').textContent).toContain('力量 447、敏捷 3、意志 4…');
-            expect(q('[data-detail-note]').textContent).toBe('由封包帶入');
+            expect(document.querySelector('[data-detail-note]')).toBeNull();
+            expect(q('[data-source-row]').textContent!.startsWith('艾維卡的月光')).toBe(true);
             for (const text of ['力量 447', '敏捷 3', '意志 4', '幸運 5']) expect(detail()).toContain(text);
             expect(detail()).not.toContain('智力');
         });
@@ -553,10 +551,10 @@ describe('EquipmentTab', () => {
             expect(value('balance')).toBe('50%');
             expect(value('critDamage')).toBe('—');
         });
-        it('says where the values come from, with the game data version', async () => {
+        it('says that the values may be off after a game update, with the game data version', async () => {
             await mountTab();
             expect(q('[data-stat-note]').textContent!.trim())
-                .toBe('由基礎素質與讀得到的來源相加，遊戲改版後可能失真。遊戲資料 v175。');
+                .toBe('遊戲改版後可能失真（遊戲資料 v175）');
         });
         it('shows what a value does not include beside it', async () => {
             ownerEquipment.value = [worn(8, 1)];
@@ -710,7 +708,7 @@ describe('EquipmentTab', () => {
             const head = (label: string) => groupRows().find(r => r.textContent!.includes(label))!.querySelector('th')!.textContent!;
             expect(head('技能加成')).toContain('（已含在基礎素質）');
             expect(head('秘法等級加成')).not.toContain('已含在基礎素質');
-            expect(head('艾維卡')).toContain('（由封包帶入）');
+            expect(head('艾維卡').trim()).toBe('艾維卡');
             await expandAll();
             const inBase = (text: string) => itemRows().find(r => r.textContent!.includes(text))!.textContent!.includes('已含在基礎素質');
             expect(inBase('Lv.10')).toBe(true);
@@ -736,12 +734,18 @@ describe('EquipmentTab', () => {
             expect(head('第 2 格')).toContain('沒有寵物');
             expect(head('第 2 格')).not.toContain('寵物小屋（');
         });
-        it('counts the lines that have no column beside the name', async () => {
+        it('does not mention the lines that have no column', async () => {
             useDb({ title: [{ title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Hurry, +2);' }] });
             ownerProfile.value = profile({ titles: { titleId: 1 } });
             await mountTab();
             await expandAll();
-            expect(names().find(n => n.includes('示範稱號'))).toContain('另有 1 項未計入');
+            expect(names().find(n => n.includes('示範稱號'))).not.toContain('未計入');
+        });
+        it('says that a special upgrade without figures is not counted', async () => {
+            ownerEquipment.value = [worn(10, 2, { special: { type: 1024, level: 99 } })];
+            await mountTab();
+            await expandAll();
+            expect(names().filter(n => n.includes('缺數值，沒有計入')).map(n => n.includes('特殊改造'))).toEqual([true]);
         });
         it('offers the item name only on rows that are items', async () => {
             useDb({ ogham_script: [{ ogham_script_id: 1, short_name: '貝斯' }] });
@@ -768,7 +772,7 @@ describe('EquipmentTab', () => {
             const column = (label: string) => qa('[data-table] thead th').findIndex(c => c.textContent === label) - 1;
             const cell = (row: Element, label: string) => row.querySelectorAll('td')[column(label)].textContent!.trim();
             const row = q('[data-unsorted-row]');
-            expect(row.querySelector('th')!.textContent!.trim()).toBe('未歸類');
+            expect(row.querySelector('th')!.textContent!.trim()).toBe('未知差值');
             expect(row.querySelector('button')).toBeNull();
             expect(cell(row, '力量')).toBe('-7');
             expect(cell(row, '防禦')).toBe('0');
@@ -781,8 +785,7 @@ describe('EquipmentTab', () => {
             expect(cell(total, '防禦')).toBe('16');
             await expandAll();
             expect(qa('[data-table] tr').indexOf(q('[data-unsorted-row]'))).toBe(qa('[data-table] tr').length - 2);
-            expect(document.body.textContent).toContain('未歸類＝遊戲合計減去讀得到的來源，只供對照：0 是相符，— 是沒有資料可比。遊戲合計以目前拿著的武器為準。');
-            expect(document.body.textContent).not.toContain('尚未計入');
+            expect(document.body.textContent).not.toMatch(/未歸類|只供對照|未計入/);
         });
         it('shows a dash for no data and ends with the stat row', async () => {
             ownerEquipment.value = [worn(8, 1)];

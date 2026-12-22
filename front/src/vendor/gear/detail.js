@@ -20,8 +20,8 @@ const atLevel = (text, level) => plainText(text).replace(/\[(\*?)([\d.]+)([^\]]*
 const range = (min, max) => (min || max ? `${min ?? 0} ~ ${max ?? 0}` : null);
 const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n', '\n').trim();
 
-/** A bonus that is not part of any stat of the panel. */
-export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}（獨立乘區）`;
+/** A bonus that is not part of any stat of the panel: it multiplies apart from the extra damage. */
+export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}`;
 
 /** Stat rows in column order. */
 export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
@@ -64,11 +64,11 @@ function ergSection(item, data) {
   return section('聚能基本效果', erg ? [...statRows(sumEffects(erg.effects)), unmappedRow(erg.unmapped.length)] : []);
 }
 
+// The figures are of the Mabinogi World Wiki; those of S are not checked against the stat window.
 function specialSection(up) {
   if (!up) return section('特殊改造', []);
-  const note = !up.type ? '代碼看不出是 R 型還是 S 型，沒有計入。' : !up.known ? '沒有這把武器在這個階段的數值，沒有計入。'
-    : up.type === 'S' ? '數值依 Mabinogi World Wiki，未對面板。' : '數值依 Mabinogi World Wiki。';
-  return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), { text: note }]);
+  const note = !up.type ? '代碼看不出是 R 型還是 S 型，沒有計入。' : !up.known ? '沒有這把武器在這個階段的數值，沒有計入。' : null;
+  return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), note && { text: note }]);
 }
 
 /** Special upgrade and erg in one line, '' for none. */
@@ -110,7 +110,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
       specialSection(special),
       ergSection(item, data),
       linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet })),
-      linesSection('改造・聖火（依資料推定，未對面板）', upgradeEffects(item, gear, { pocket, unmet })),
+      linesSection('改造・聖火', upgradeEffects(item, gear, { pocket, unmet })),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
       section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
     ],

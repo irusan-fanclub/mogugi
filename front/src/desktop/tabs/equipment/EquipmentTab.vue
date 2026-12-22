@@ -123,8 +123,6 @@ function named(row: GearRow): GearRow {
     else if (row.key === `p:${row.pocket}`) name = entries.value.get(row.pocket!)?.name;
     return name === undefined ? row : { ...row, name };
 }
-const assumed = computed(() => model.value.groups
-    .flatMap(g => g.rows).reduce((n, r) => n + (r.open?.length ?? 0), 0));
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
 const circles = computed(() => circleInfo(data.value.magicCircles, classId.value, (tables.value ?? NO_TABLES).data));
@@ -190,7 +188,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <span class="wip" data-wip>開發中</span>
       <DSwitch v-model="autoFetch" label="自動更新" />
       <DButton size="sm" data-refresh :disabled="autoFetch" @click="refresh">重新整理</DButton>
-      <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
     </div>
 
     <GearCodeBar :input="gearInput" @copy="copy" />
@@ -211,7 +208,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :version="tables?.version ?? null"
           :warning="warning"
           :unread="unread"
-          :assumed="assumed"
           @copy="copy"
           @select-crit="picked = 'crit'"
         />
@@ -274,7 +270,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
     flex: none; padding: 0 var(--space-2); border: 1px solid var(--c-warn); border-radius: var(--radius);
     color: var(--c-warn); font-size: var(--fs-sm);
 }
-.hint { font-size: var(--fs-sm); color: var(--c-text-dim); }
 /* One column; two when both fit, never more. */
 .cols {
     display: grid;

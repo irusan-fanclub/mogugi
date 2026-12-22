@@ -33,6 +33,8 @@ export interface SourceRow {
     inBase?: true;
     /** Lines that have no stat column. */
     unmapped?: number;
+    /** A special upgrade whose numbers the game data lacks, so it counts for nothing. */
+    noFigure?: boolean;
     /** Condition rows only: % by which the finished damage is multiplied, part of no stat. */
     finalDamage?: number;
     /** Item rows only: enchant conditions that cannot be told and are counted as met. */

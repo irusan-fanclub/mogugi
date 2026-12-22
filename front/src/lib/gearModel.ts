@@ -42,8 +42,8 @@ export interface GearRow {
     extra?: string;
     /** Why a farm row gives nothing, in short. */
     state?: string;
-    /** Texts of enchant conditions that cannot be told, so their lines are counted. */
-    open?: string[];
+    /** The game data lacks its numbers, so it is not counted. */
+    noFigure?: boolean;
     /** Texts of enchant lines whose condition is not met. */
     inactive?: string[];
 }
@@ -64,7 +64,6 @@ export const isDimmed = (group: GroupId, row: GearRow) =>
 export interface GearGroup {
     id: GroupId;
     label: string;
-    note?: string;
     /** It has rows and all of them are in the base. */
     inBase: boolean;
     rows: GearRow[];
@@ -113,12 +112,8 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
     return load;
 }
 
-// The module's texts assume a pasted code; here the values come from the packets.
-export const REWORDED: Record<string, string> = {
-    由代碼帶入: '由封包帶入',
-    '代碼沒有這一項，當作 0': '沒讀到，當作 0',
-    '輸出代碼當下的狀態，到期就沒有': '目前的狀態，到期就沒有',
-};
+// The module speaks of a pasted code; here the values come from the packets.
+export const REWORDED: Record<string, string> = { '代碼沒有這一項，當作 0': '沒讀到，當作 0' };
 const reword = (text: string) => REWORDED[text] ?? text;
 
 /**
@@ -143,9 +138,10 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
-        if (r.finalDamage) row.extra = `最終傷害 ×${Number((1 + r.finalDamage / 100).toFixed(4))}（獨立乘區）`;
+        if (r.finalDamage) row.extra = `最終傷害 ×${Number((1 + r.finalDamage / 100).toFixed(4))}`;
         const state = group.id === 'farm' ? farmState(r) : undefined;
         if (state) row.state = state;
+        if (r.noFigure) row.noFigure = true;
         return row;
     });
 }
@@ -157,18 +153,16 @@ const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
 const conditionText = ({ text }: { text: string }) => (/^([\x20-\x7e]*|條件不明)$/.test(text) ? '' : text);
 
 /**
- * The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing.
+ * The lines whose condition is not met; the module leaves them out without a word, so they are asked from it.
  * artisan: the module counts those lines on weapons and armour only, in rows of their own.
  */
-function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean, artisan: boolean) {
+function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolean) {
     const entry = gear.items?.find(e => e.pocket === row.pocket);
     if (!entry) return;
     const where = { pocket: entry.pocket };
     const own = [itemEffects(entry, gear, { optionsets: data.optionsets }), upgradeEffects(entry.item, gear, where)];
     const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
-    const open = [...(assumed ? own : []), ...extra].flatMap(c => c.open);
     const inactive = [...own, ...extra].flatMap(c => c.inactive);
-    if (open.length) row.open = open.map(c => conditionText(c) || '條件不明');
     if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
@@ -208,16 +202,12 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         .map(t => t.eid);
     const groups = table.groups.map(g => {
         const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
-        rows.forEach((row, i) => {
+        rows.forEach(row => {
             if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
-                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed, g.id === 'weapon' || g.id === 'armour');
+                addConditions(row, gear, tables.data, g.id === 'weapon' || g.id === 'armour');
             }
         });
-        const group: GearGroup = {
-            id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
-        };
-        if (g.note) group.note = reword(g.note);
-        return group;
+        return { id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum };
     });
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
@@ -236,7 +226,7 @@ export function blankModel({ groups, totals, unclassified }: GearModel): GearMod
     return {
         groups: groups.map(g => ({
             ...g, sum: {},
-            rows: g.rows.map(({ open: _open, inactive: _inactive, extra: _extra, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+            rows: g.rows.map(({ inactive: _inactive, extra: _extra, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
         })),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),

@@ -1,3 +1,5 @@
+// Not checked with damage: the later hits of act 7, act 9. The rate of 壯麗終曲 is not known.
+// 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet; 間奏斬擊 is a share of act 4.
 export default {
   id: 9,
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
@@ -9,14 +11,14 @@ export default {
     { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
     { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
     { key: 'act7First', name: '第七幕（首次被擊）', short: '第七幕 首擊', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4, sets: { 233: 10 }, fromClient: true },
-    { key: 'act7Rest', name: '第七幕（之後被擊）', short: '第七幕 之後', skill: 54105, part: 'rest', pending: '沒有實測資料' },
-    { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
+    { key: 'act7Rest', name: '第七幕（之後被擊）', short: '第七幕 之後', skill: 54105, part: 'rest' },
+    { key: 'act9', name: '第九幕', skill: 54106, part: 'hit' },
     { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', borrows: { from: ['act2a', 'act2b', 'act2c'], name: '第二幕（三段合計）' } },
-    { key: 'gait', name: '律動步伐', skill: 59162, part: 'hit', code: 'SkillVar7:59162', note: '攻擊 7 次，每次的倍率', borrows: { from: ['act1'] } },
-    { key: 'shock', name: '旋律衝擊', skill: 53001, part: 'hit', code: 'SkillVar4:53001', circle: 'circleShock', note: '乘角色的傷害，不是人偶的', fromClient: true },
-    { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', note: '乘角色的傷害，不是人偶的', borrows: { from: ['shock'] } },
-    { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', note: '取第四幕的比例', borrows: { from: ['act4'], how: 'share' } },
-    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', pending: '倍率尚未核對', borrows: { from: ['act7First'] } },
+    { key: 'gait', name: '律動步伐（每次）', short: '律動步伐', skill: 59162, part: 'hit', code: 'SkillVar7:59162', borrows: { from: ['act1'] } },
+    { key: 'shock', name: '旋律衝擊', skill: 53001, part: 'hit', code: 'SkillVar4:53001', circle: 'circleShock', fromClient: true },
+    { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', borrows: { from: ['shock'] } },
+    { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', borrows: { from: ['act4'], how: 'share' } },
+    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', borrows: { from: ['act7First'] } },
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105', circleShock: 'SkillVar4:53001' },
   derived: ['puppetAttack', 'puppetCrit'],
