@@ -29,7 +29,7 @@ const profile = (): ownerProfile => ({
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
     name: NAME, panel, profile: profile(),
-    equipment: [worn(10, 'EHTOPT1:2:10;')], totems: [worn(70)],
+    equipment: [worn(10, 'MDEF:f:10;')], totems: [worn(70)],
     farm: { recorded: true, count: 1, at: 0, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] },
     conditions: null,
     version: 'v9.9.9', now: new Date(2026, 0, 2, 3, 4, 5),
@@ -68,7 +68,7 @@ describe('buildGear', () => {
 
     it('drops the unused item fields and every eid', () => {
         const gear = buildGear(input());
-        const item = { id: 40010, qty: 1, attackMax: 12, metadata: 'EHTOPT1:2:10;' };
+        const item = { id: 40010, qty: 1, attackMax: 12, metadata: 'MDEF:f:10;' };
         expect(gear.items).toEqual([{ pocket: 10, item }]);
         expect(gear.totems).toEqual([{ pocket: 70, item: { id: 40070, qty: 1, attackMax: 12 } }]);
         expect(JSON.stringify(gear)).not.toContain('eid');
@@ -152,22 +152,27 @@ describe('buildGear', () => {
         expect(buildGear(input({ equipment: [worn(5)] })).egoWeapons).toEqual([]);
     });
 
-    it('drops other players\u2019 names from item and totem metadata', () => {
-        const meta = 'OWNER:s:甲;EHTOPT1:2:10;LSOW:s:甲;MKNAME:s:乙;IMDN:s:丙;AUTHOR:s:丁;TITLE:s:曲名;';
+    it('keeps only the listed metadata keys of items and totems', () => {
+        const meta = 'OWNER:s:甲;MDEF:f:10;EHLV:4:7;EHTOPT1:2:10;FUTURE_KEY:4:5;XMDEF:f:1;MDEFX:f:1;TITLE:s:曲名;';
         const gear = buildGear(input({ name: '甲', equipment: [worn(10, meta)], totems: [worn(70, meta)] }));
-        const metadata = 'EHTOPT1:2:10;TITLE:s:曲名;';
-        expect(gear.items).toMatchObject([{ item: { metadata } }]);
-        expect(gear.totems).toMatchObject([{ item: { metadata } }]);
+        expect(gear.items).toMatchObject([{ item: { metadata: 'MDEF:f:10;EHLV:4:7;' } }]);
+        expect(gear.totems).toMatchObject([{ item: { metadata: 'MDEF:f:10;EHTOPT1:2:10;' } }]);
         expect(gear.name).toBe('甲');
     });
 
-    it('matches metadata keys exactly', () => {
-        const meta = 'XOWNER:s:甲;OWNERX:s:乙;';
-        expect(buildGear(input({ equipment: [worn(10, meta)] })).items).toMatchObject([{ item: { metadata: meta } }]);
+    it('drops a listed key whose value is not a number', () => {
+        const meta = 'MDEF:s:甲;MPROT:f:3.5;EHLV:4:7:甲;MIESUI:s:1,2,3;MIESBG:4:;';
+        expect(buildGear(input({ equipment: [worn(10, meta)] })).items)
+            .toMatchObject([{ item: { metadata: 'MPROT:f:3.5;MIESUI:s:1,2,3;' } }]);
+    });
+
+    it('leaves the metadata out when no key is kept', () => {
+        const gear = buildGear(input({ equipment: [worn(10, 'OWNER:s:甲;')] })) as { items: { item: object }[] };
+        expect(gear.items[0]!.item).not.toHaveProperty('metadata');
     });
 
     it('does not mutate its inputs', () => {
-        const i = input({ equipment: [worn(10, 'OWNER:s:甲;EHTOPT1:2:10;')] });
+        const i = input({ equipment: [worn(10, 'OWNER:s:甲;MDEF:f:10;')] });
         const before = structuredClone(i);
         buildGear(i);
         expect(i).toEqual(before);
@@ -192,16 +197,16 @@ describe('buildGear', () => {
     });
 
     it('carries the conditions, empty when read and none', () => {
-        const conditions = [{ id: 7, params: 'ATK:4:12;RATE:f:1.5;' }, { id: 9, params: '' }];
+        const conditions = [{ id: 1175, params: '6:f:36;20:f:4;' }, { id: 9, params: '' }];
         expect(buildGear(input({ conditions })).conditions).toEqual(conditions);
         expect(buildGear(input({ conditions: [] })).conditions).toEqual([]);
         expect(buildGear(input({ conditions: null }))).not.toHaveProperty('conditions');
     });
 
-    it('strips the condition params that can name a player or an entity', () => {
-        const params = 'NAME:s:甲;ATK:4:12;OWNER:8:4503;SBT:8:5201;broken;K::1;:4:1;URL:b:a:b;LAST:4:1';
-        const gear = buildGear(input({ conditions: [{ id: 7, params }] }));
-        expect(gear.conditions).toEqual([{ id: 7, params: 'ATK:4:12;SBT:8:5201;URL:b:a:b;' }]);
+    it('keeps the listed condition params only, and every condition id', () => {
+        const params = '6:f:36;BuffItemOID:8:4503;NAME:s:甲;11:s:甲;broken;15:f:42;';
+        const gear = buildGear(input({ conditions: [{ id: 1175, params }, { id: 7, params }] }));
+        expect(gear.conditions).toEqual([{ id: 1175, params: '6:f:36;15:f:42;' }, { id: 7, params: '' }]);
     });
 
     it('stamps local time with a numeric offset', () => {
@@ -214,7 +219,7 @@ describe('buildGear', () => {
 
 describe('buildGear farm text', () => {
     const house = 'PHSLOT1:8:4503000000000001;PHSLOT1_PREV:8:4503000000000002;PHSLOT1_LAST_COLLECT_TIME:8:12345;'
-        + 'PHSLOT2:s:4503000000000003;PHSLOT3:s:;JBD:s:4503000000000004;';
+        + 'PHSLOT2:s:4503000000000003;PHSLOT3:s:;JBD:s:4503000000000004;NEW:s:4503000000000005;';
     const model = 'EST:1:5;ETL:1:3;';
     const farm = { recorded: true, count: 2, at: 0, items: [
         { facilityId: 602, metadata: house }, { facilityId: 57, metadata: model },
