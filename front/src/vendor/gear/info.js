@@ -72,6 +72,18 @@ export function converted(totals) {
     .map(({ stat, from, per }) => [stat, Math.max(0, Math.floor((totals[from].value - 10) / per))]));
 }
 
+/** Attribute and pool totals of the server, as the window has them; null where the code cannot tell. */
+export function serverTotals(gear) {
+  const { parts, limits, ...panel } = gear.panel ?? {};
+  const out = {};
+  for (const key of ATTRIBUTES) {
+    const ok = Array.isArray(parts?.[key]) && parts[key].length === 6 && parts[key].every(Number.isFinite) && Number.isFinite(limits?.[key]);
+    out[key] = ok ? attributeTotal(parts[key], ATTRIBUTE_CAP + limits[key]) : null;
+  }
+  for (const key of ['life', 'mana', 'stamina']) out[key] = panel.level > 0 ? num(panel[`${key}Max`]) : null;
+  return out;
+}
+
 function baseOf(parts, key) {
   if (BASE_FIRST.includes(key)) return num(parts?.[key]?.[0]);
   return BASE_FIELD.includes(key) ? num(parts?.base?.[key]) : null;

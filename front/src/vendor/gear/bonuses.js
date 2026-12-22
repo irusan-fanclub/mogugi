@@ -201,3 +201,30 @@ export function grandmaster(gear, data) {
   const bonus = data.grandmasterBonus(id);
   return bonus.length ? { talent: id, name: data.talents[id]?.local_name ?? null, ...split(bonus) } : null;
 }
+
+// Skills whose text of the current rank gives a stat outright. The windows of two characters have room for all of them.
+const PASSIVE = [
+  [20001, 'defense', /基本防禦\s*\+\s*([\d.]+)/], [59023, 'defense', /基本防禦\s*\+\s*([\d.]+)/],
+  [23002, 'life', /生命值\s*\+\s*([\d.]+)/], [27209, 'mana', /最大魔法值\s*\+\s*([\d.]+)/], [27211, 'mana', /最大魔法值\s*\+\s*([\d.]+)/],
+];
+
+export function passiveList(gear, data) {
+  return PASSIVE.flatMap(([id, stat, pattern]) => {
+    const level = gear.skillRanks?.[id];
+    const value = level ? Number(pattern.exec(data.rank(id, level, raceOf(gear))?.effect_description ?? '')?.[1]) : 0;
+    return value ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects: [{ stat, value }] }] : [];
+  });
+}
+
+const RARITY_STAT = { 4: 'life', 8: 'mana', 9: 'stamina' };
+
+/** Rarity of worn gear (the IMRBT and IMRBV keys) raises the character base by a percentage. */
+export function rarityEffects(worn, base) {
+  const percent = {};
+  for (const { item } of worn) {
+    const meta = parseMeta(item.metadata);
+    const stat = RARITY_STAT[meta.IMRBT];
+    if (stat && Number.isFinite(Number(meta.IMRBV))) percent[stat] = (percent[stat] ?? 0) + Number(meta.IMRBV);
+  }
+  return Object.entries(percent).filter(([stat]) => Number.isFinite(base?.[stat])).map(([stat, p]) => ({ stat, value: base[stat] * round(p) / 100, percent: round(p) }));
+}

@@ -1,8 +1,8 @@
 // The source table: every group, its rows, and how they add up to the stat panel.
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
-import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, relicList, setList, talentList, titleEffects } from './bonuses.js';
-import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, statTotals, unclassified } from './info.js';
+import { blessEffects, echoList, egoList, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects } from './bonuses.js';
+import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
 import { weaponKind } from './weapon-kind.js';
@@ -112,13 +112,16 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   const current = (gear.profile?.multiClass?.classes ?? []).find((c) => c.classId === classId);
   const sync = syncBonus(classId, kind, data.arcanaSync(classId, current?.arcanaLevel));
   const mastery = masteryAttack(kind, gear.panel?.parts?.weaponAttack);
+  const rarity = rarityEffects(worn, gear.panel?.parts?.base);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
 
+  const labelOf = (key) => STATS.find((s) => s.key === key).label;
   const groups = [
     { id: 'weapon', name: '武器', rows: weapon },
     { id: 'armour', name: '防具・飾品', rows: [
       ...ARMOUR.map(([p, label]) => itemRow(label, at(p), gear, data)),
-      ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) }))] },
+      ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) })),
+      ...(rarity.length ? [{ label: '裝備等級', name: rarity.map((e) => `${labelOf(e.stat)} ${e.percent}%`).join('、'), stats: statsOf(rarity) }] : [])] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
     { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), relicRow) },
     { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]) })) },
@@ -130,6 +133,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: '農場', key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
+    { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
     { id: 'talent', name: '才能等級加成', rows: [
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
@@ -165,7 +169,6 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   const attack = attributeAttack(kind, valueOf(['str', 'int', 'dex', 'will', 'luck']), race);
   const balance = balanceBonus(before.dex.value);
   const alchemy = alchemyShared(valueOf(['life', 'mana', 'stamina']), gear.panel?.limits, ewecaPart(gear));
-  const labelOf = (key) => STATS.find((s) => s.key === key).label;
   groups.push(summed({ id: 'converted', name: '素質換算', note: '依目前算出的五維與生命、魔法、耐力，來源補齊後會變', rows: CONVERSIONS.filter(({ stat }) => given[stat])
     .map(({ stat, from, per }) => ({ label: `（${labelOf(from)}－10）÷${per}`, name: labelOf(stat), stats: { [stat]: given[stat] } }))
     .concat(
@@ -180,9 +183,18 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
   missing(['attackMax', 'attackMin'], attack);
   missing(['balance'], balance);
   missing(ALCHEMY, alchemy);
-  return {
-    groups,
-    totals,
-    unclassified: unclassified(gear, inServer, { condition }),
+  const rest = unclassified(gear, inServer, { condition });
+  // Attributes we miss also cost what is made from them: the same formulas with the totals of the server give the gap.
+  const wrap = (values) => Object.fromEntries(Object.entries(values).map(([k, value]) => [k, { value }]));
+  const server = serverTotals(gear);
+  const made = (t) => {
+    const shared = alchemyShared(t, gear.panel?.limits, ewecaPart(gear));
+    return { ...converted(wrap(t)), ...attributeAttack(kind, t, race), ...(shared === null ? {} : Object.fromEntries(ALCHEMY.map((k) => [k, shared]))) };
   };
+  const ours = made(valueOf(Object.keys(server)));
+  for (const [k, v] of Object.entries(made(server))) {
+    if (ours[k] === undefined || (rest[k] === null && k !== 'armorPierce' && !ALCHEMY.includes(k))) continue;
+    rest[k] = Math.round(((rest[k] ?? 0) + v - ours[k]) * 100) / 100;
+  }
+  return { groups, totals, unclassified: rest };
 }

@@ -14,13 +14,18 @@ const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].m
 // Skills whose rates the module's rates.js reads from the rank text and variables.
 export const RATE_SKILLS = [54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
     59121, 59122, 59123, 59161, 59162, 59163, 59164, 59165];
-const RATE_COLUMNS = ['effect_description', ...[1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`)];
-const IS_RATE_SKILL = `skill_id IN (${RATE_SKILLS.join(', ')})`;
+// Passive skills whose stat the module's bonuses.js reads from the rank text.
+export const PASSIVE_SKILLS = [20001, 23002, 27209, 27211, 59023];
+const VAR_COLUMNS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
+const among = ids => `skill_id IN (${ids.join(', ')})`;
+const IS_RATE_SKILL = among(RATE_SKILLS);
+const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS]);
 // Race rows stay even when all zero: without one the module falls back to the base row.
 const SKILL_RANK_SQL = `SELECT skill_id, race, skill_level, ${BONUS.join(', ')},
-    ${RATE_COLUMNS.map(c => `CASE WHEN ${IS_RATE_SKILL} THEN ${c} END AS ${c}`).join(', ')}
+    CASE WHEN ${HAS_TEXT} THEN effect_description END AS effect_description,
+    ${VAR_COLUMNS.map(c => `CASE WHEN ${IS_RATE_SKILL} THEN ${c} END AS ${c}`).join(', ')}
   FROM skill_rank
-  WHERE ${BONUS.map(c => `${c} <> 0`).join(' OR ')} OR race <> 'base' OR ${IS_RATE_SKILL}`;
+  WHERE ${BONUS.map(c => `${c} <> 0`).join(' OR ')} OR race <> 'base' OR ${HAS_TEXT}`;
 
 /** No columns and no sql = every upstream column except the dropped ones. */
 export const GEAR_TABLES = [

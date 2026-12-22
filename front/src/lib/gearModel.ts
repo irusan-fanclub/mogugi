@@ -1,5 +1,5 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
-import { loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
+import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
 import { normalizeGear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { buildGear, type GearInput } from './gearCode';
@@ -66,11 +66,22 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
         ]).then(([{ data, failed }, version]) => {
             if (failed.length) loads.delete(db);
             return { data, failed, version };
+        }).catch(() => {
+            // Building the data can throw on rows of an unexpected shape.
+            loads.delete(db);
+            return { data: buildGearData({}), failed: [...TABLES], version: null };
         });
         loads.set(db, load);
     }
     return load;
 }
+
+// The module's texts assume a pasted code; here the values come from the packets.
+const REWORDED: Record<string, string> = {
+    由代碼帶入: '由封包帶入',
+    '代碼沒有這一項，當作 0': '沒讀到，當作 0',
+};
+const reword = (text: string) => REWORDED[text] ?? text;
 
 /** A row on a pocket is keyed by it; a second one there (the ego weapon) gets a suffix. */
 function adaptRows(group: SourceGroup, pockets: Map<number, number>): GearRow[] {
@@ -82,7 +93,7 @@ function adaptRows(group: SourceGroup, pockets: Map<number, number>): GearRow[] 
             key = n === 1 ? `p:${r.pocket}` : `p:${r.pocket}:${n}`;
         }
         const row: GearRow = {
-            key, label: r.label, name: r.name ?? null,
+            key, label: reword(r.label), name: r.name ? reword(r.name) : null,
             inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0,
         };
         if (r.pocket !== undefined) row.pocket = r.pocket;
@@ -101,7 +112,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         const group: GearGroup = {
             id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
         };
-        if (g.note) group.note = g.note;
+        if (g.note) group.note = reword(g.note);
         return group;
     });
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {

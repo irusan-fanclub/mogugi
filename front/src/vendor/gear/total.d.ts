@@ -10,7 +10,7 @@ export type Stats = Partial<Record<GearStatKey, number>>;
 
 export type GroupId =
     | 'weapon' | 'armour' | 'title' | 'relic' | 'echo' | 'ogham' | 'aura'
-    | 'farm' | 'totem' | 'skill' | 'talent' | 'arcana' | 'mastery' | 'eweca' | 'converted';
+    | 'farm' | 'totem' | 'skill' | 'passive' | 'talent' | 'arcana' | 'mastery' | 'eweca' | 'converted';
 
 /** Which fields a row has depends on its group. */
 export interface SourceRow {
@@ -32,7 +32,7 @@ export interface SourceRow {
     /** Lines that have no stat column. */
     unmapped?: number;
     /** Arcana skill rates of the reforges. */
-    rates?: { name: string; value: number }[];
+    rates?: { name: string; value: number | null }[];
 }
 
 export interface SourceGroup {

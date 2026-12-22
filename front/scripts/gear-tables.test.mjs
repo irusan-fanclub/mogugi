@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { GEAR_TABLES, RATE_SKILLS, writeGearTables } from './gear-tables.mjs';
+import { GEAR_TABLES, PASSIVE_SKILLS, RATE_SKILLS, writeGearTables } from './gear-tables.mjs';
 
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
 const VARS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
@@ -82,6 +82,15 @@ describe('writeGearTables', () => {
         expect(rows[3]).toMatchObject({ effect_description: '5%', var2: 0.05 });
     });
 
+    it('ships the text of a passive skill rank, but not its variables', () => {
+        const src = upstream();
+        const zero = Object.fromEntries(BONUS.map(c => [c, 0]));
+        insert(src, 'skill_rank',
+            { ...zero, skill_id: 23002, race: 'base', skill_level: 1, effect_description: '+5', var2: 0.05 });
+        expect(write(src).prepare('SELECT * FROM gd_skill_rank').all())
+            .toMatchObject([{ skill_id: 23002, effect_description: '+5', var2: null }]);
+    });
+
     it('derives gear_item_name from equipment, totems and farm kits', () => {
         const src = upstream();
         const item = (item_id, local_name, category) =>
@@ -102,12 +111,22 @@ describe('writeGearTables', () => {
     });
 });
 
+// Both ways, so that a pattern that stops matching fails as well.
+const sorted = ids => [...new Set(ids)].sort((a, b) => a - b);
+const vendored = name => readFileSync(new URL(`../src/vendor/gear/${name}`, import.meta.url), 'utf8');
+
 describe('RATE_SKILLS', () => {
-    it('covers every skill the vendored rates.js reads', () => {
-        const source = readFileSync(new URL('../src/vendor/gear/rates.js', import.meta.url), 'utf8');
+    it('is the set of skills the vendored rates.js reads', () => {
         // The keys of its base-rate map and the skill of each row.
-        const used = [...source.matchAll(/\b(\d{4,}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
-        expect(used.length).toBeGreaterThan(0);
-        expect(used.filter(id => !RATE_SKILLS.includes(id))).toEqual([]);
+        const used = [...vendored('rates.js').matchAll(/\b(\d{4,}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
+        expect(sorted(used)).toEqual(sorted(RATE_SKILLS));
+    });
+});
+
+describe('PASSIVE_SKILLS', () => {
+    it('is the set of skills of the vendored passive list', () => {
+        const list = /const PASSIVE = \[([\s\S]*?)\n\];/.exec(vendored('bonuses.js'))?.[1] ?? '';
+        const used = [...list.matchAll(/\[(\d+), /g)].map(m => Number(m[1]));
+        expect(sorted(used)).toEqual(sorted(PASSIVE_SKILLS));
     });
 });

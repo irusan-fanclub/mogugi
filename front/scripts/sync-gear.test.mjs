@@ -56,8 +56,10 @@ describe('syncGear', () => {
 
     it('refuses a module that imports a file outside the list, writing nothing', () => {
         const before = read('SOURCE.json');
+        const total = read('total.js');
         const head = commit({ 'public/_shared/gear/total.js': "import { a } from './basic.js';\n" });
         expect(() => syncGear(head, { repo, dest })).toThrow(/total\.js.*basic\.js/);
         expect(read('SOURCE.json')).toBe(before);
+        expect(read('total.js')).toBe(total);
     });
 });

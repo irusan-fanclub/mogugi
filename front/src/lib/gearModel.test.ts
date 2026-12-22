@@ -56,6 +56,34 @@ beforeEach(() => {
     fakeQuery();
 });
 
+const vendored = import.meta.glob<string>('@/vendor/gear/*.js', { query: '?raw', import: 'default', eager: true });
+const REWORDED = ['由代碼帶入', '代碼沒有這一項，當作 0'];
+
+describe('texts about a pasted code', () => {
+    it('are all reworded: the vendored source has no other one', () => {
+        expect(Object.keys(vendored).length).toBeGreaterThan(0);
+        for (const [file, source] of Object.entries(vendored)) {
+            const code = source.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '');
+            const rest = REWORDED.reduce((text, known) => text.split(`'${known}'`).join(''), code);
+            expect(rest.split('\n').filter(line => line.includes('代碼')), file).toEqual([]);
+        }
+    });
+
+    it('speak of the packets instead', () => {
+        // Dexterity makes the converted group list the armor pierce the server sends.
+        const parts = (pierce?: number[]) => ({ dex: [100, 0, 0, 0, 0, 0], armorPierce: pierce });
+        const texts = (pierce?: number[]) => {
+            const panel = { charType: 10001, parts: parts(pierce) } as unknown as ownerPanel;
+            const model = gearModel(input({ panel }), emptyData(), 0);
+            return [...model.groups.map(g => g.note), ...rowsOf(model).flatMap(r => [r.label, r.name])];
+        };
+        expect(texts([3])).toContain('由封包帶入');
+        expect(texts()).toContain('沒讀到，當作 0');
+        expect([...texts([3]), ...texts()].filter(t => t?.includes('代碼'))).toEqual([]);
+        expect(group(gearModel(input(), emptyData(), 0), 'eweca').note).toBe('由封包帶入');
+    });
+});
+
 describe('MabiDB gear tables', () => {
     it('leaves out NULL and empty columns', async () => {
         expect(await newDb().getGearTable('talent_title'))
@@ -97,6 +125,15 @@ describe('loadGearTables', () => {
         expect((await loadGearTables(db)).failed).toEqual([]);
     });
 
+    it('resolves with every table failed when building the data throws, and tries again', async () => {
+        const db = { getGearTable: vi.fn(async () => [null] as any[]), getGameVersion: async () => '1' };
+        const tables = await loadGearTables(db);
+        expect(tables).toMatchObject({ failed: TABLES, version: null });
+        expect(tables.data.names).toEqual({});
+        db.getGearTable.mockResolvedValue([{ unused: 1 }]);
+        expect(await loadGearTables(db)).toMatchObject({ failed: [], version: '1' });
+    });
+
     it('does not reject when the database cannot be opened', async () => {
         vi.mocked(query).mockImplementation(() => { throw new Error('sqliteDb: not open'); });
         const tables = await loadGearTables(newDb());
@@ -109,6 +146,15 @@ describe('gearModel', () => {
     it('gives unknown attributes without a panel and profile', () => {
         const model = gearModel(input(), emptyData(), 0);
         for (const key of ['str', 'int', 'dex', 'will', 'luck'] as const) expect(model.totals[key].value).toBeNull();
+    });
+
+    it('gives unknown attributes with a panel without parts', () => {
+        const panel = { charType: 10001 } as unknown as ownerPanel;
+        const model = gearModel(input({ panel }), emptyData(), 0);
+        for (const key of ['str', 'int', 'dex', 'will', 'luck'] as const) {
+            expect(model.totals[key].value, key).toBeNull();
+            expect(model.unclassified[key], key).toBeNull();
+        }
     });
 
     it('adds the talent bonus to the base', async () => {
