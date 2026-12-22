@@ -73,6 +73,7 @@ const item = (v) => {
   take(out, v, 'metalware', rows('id', 'level'));
   take(out, v, 'awakening', rows('code', 'level'));
   take(out, v, 'metadata', text);
+  take(out, v, 'special', object(({ type, level }) => (isNumber(type) && isNumber(level) ? { type, level } : undefined)));
   return out;
 };
 const entries = listOf((v) => (isObject(v) && isNumber(v.pocket) && isObject(v.item) && isNumber(v.item.id) ? { ...scalars(v), item: item(v.item) } : undefined));

@@ -7,6 +7,7 @@ import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffe
 import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
+import { specialUpgrade } from './special.js';
 import { weaponKind } from './weapon-kind.js';
 
 const ARMOUR = [[8, '頭'], [5, '衣服'], [6, '手'], [7, '腳'], [9, '長袍'], [16, '左飾品'], [17, '右飾品']];
@@ -118,6 +119,10 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     ...[main, ...offHeld].map(at).flatMap((e) => {
       const erg = e && ergEffects(e.item, data);
       return erg ? [{ label: '聚能', name: `${erg.level} 級`, stats: statsOf(erg.effects), unmapped: erg.unmapped.length }] : [];
+    }),
+    ...[main, ...offHeld].map(at).flatMap((e) => {
+      const up = e && specialUpgrade(e.item);
+      return up ? [{ label: '特殊改造', name: up.label, stats: statsOf(up.effects), unmapped: up.known ? 0 : 1 }] : [];
     }),
     ...artisanRows([main, ...offHeld].map(at), gear, data, unmet),
     ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),

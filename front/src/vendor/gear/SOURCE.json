@@ -1,8 +1,8 @@
 {
     "repo": "moguforge",
-    "commit": "895111eb27309ef6cd06899ff33e74e5bd188175",
+    "commit": "9d18c4e155c2d63d371cfaa57373922254a76f16",
     "files": {
-        "total.js": "61ec622334d2656e32dc3ac36df8c451c1739aa265ac6722b17d0f9e5c6d2ebb",
+        "total.js": "5d0be1992ed27f40dee2b812d3497248b51afc4026ee6833367c7e22ade3f32b",
         "info.js": "c98836db72c4f1e405fde3b963539578cf7c8014fb517938233a9f5e2ed9d8e4",
         "sources.js": "4328d6e50cdaa59f40e1e129d727c824d4fa1d964c03c458bacc4fa3b089360e",
         "bonuses.js": "74db1f1d07fd41bb141cb78c4b0fb289fdd4d6ad5d2f1df6697ab122b25b26ba",
@@ -11,14 +11,15 @@
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
         "rates.js": "7929bb449c04219de69d9b5f73fdc4adea752783113bc0c5b41d8811df380096",
         "data.js": "52292731f05244b3280a5dc1c7113381c61f945150c28beb5e523e8a2fc61eee",
-        "normalize.js": "36f5c3b7e1d85c9582b93d8507aaacf9e7d293e0dbdc332c2273940d4c81870f",
+        "normalize.js": "68a83ea072517549dd874a8c38a137a62c2ba1ae4e237be1563ae4b8aef3bab5",
         "attack.js": "7192e7a3c0a085e2012263b6f94e41b4f5f5d34b086979d78a791ecc9342696b",
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
         "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "conditions.js": "a14b53f9a9ef43e42b709047e796c1e2854e936884c6d223b91f2533a6cda42c",
-        "keys.js": "edecb19b1ad09cec15e0f9d3ddf771bc6b91a6cdc5ab161718770b759decdda8",
-        "fixture/code.txt": "49d0d3fdf143f8cf56e68f5b1ac34bf41ed0636f9e278441836ab28ae62ef0f5",
+        "keys.js": "8b8b724e988a42b49ed3baf25e673335daed8c04ad5f3ef0f9f909b76ca0d425",
+        "special.js": "4d146f30e722ea31076bced8abfba934db463f42e7aaedc4b5f6a67f2fb0d4ac",
+        "fixture/code.txt": "5b46e143889e3bdbb7fa5d5994875e8b32c53959338aff9c8e33cb091c55fbd5",
         "fixture/tables.json": "b882d04dbc4adc59915856ed1a879a55cf315c1d81d2d6148e9897e277ba887f",
-        "fixture/expected.json": "9f48871c0919d546f3a67cfb25b95da4ca2d3489b5fe7eaad5ffd005e57c78cb"
+        "fixture/expected.json": "10bd946d58b8c7669998545bc9d12ee71bbed23845b06aa7f0e72592e838d549"
     }
 }

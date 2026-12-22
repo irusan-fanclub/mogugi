@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 
 export const MODULES = [
     'total', 'info', 'sources', 'bonuses', 'farm', 'effects', 'meta', 'rates', 'data', 'normalize',
-    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys',
+    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special',
 ].map(name => `${name}.js`);
 const FIXTURE = ['code.txt', 'tables.json', 'expected.json'];
 const MODULE_DIR = 'public/_shared/gear';
