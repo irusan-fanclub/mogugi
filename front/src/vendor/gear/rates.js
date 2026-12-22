@@ -44,7 +44,7 @@ export function rateNames(classId) {
 }
 
 /**
- * bullet_storm_damage, xml_shooting_rush_damage and xml_angry_rush_damage (act 2) of itemDB_Weapon.xml (tw171, not in gamedata). The client multiplies the
+ * bullet_storm_damage, xml_shooting_rush_damage and xml_angry_rush_damage (act 2) of itemDB_Weapon.xml (all items of tw v175 looked through, not in gamedata: copy again for a new version). The client multiplies the
  * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D; act 2 is checked with packets, iruneko puppet-damage.md). Only these weapons have them.
  */
 const WEAPON_OWN = {
@@ -54,11 +54,6 @@ const WEAPON_OWN = {
   1070014: { act2: 20 }, 1070028: { act2: 20 },
 };
 export const weaponOwn = (itemId) => WEAPON_OWN[itemId] ?? {};
-// Handles and dual guns that are not in tw171: whether they add something of their own is not known.
-const NEW_WEAPONS = [1070027, 1070033, 1070034, 1270048];
-const LAST_KNOWN = { 107: 1070034, 127: 1270050 };
-/** true when the tables above cannot tell what a handle or dual gun adds. */
-export const weaponUnread = (itemId) => NEW_WEAPONS.includes(itemId) || itemId > LAST_KNOWN[Math.floor(itemId / 10000)];
 
 /**
  * One column of the erg of a weapon, when it is of that weapon set: { value, missing }.
@@ -150,8 +145,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
     // Each set is a condition of its own, and the client multiplies by them one after the other.
     const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
-    const missing = [...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...(d.code ? unread(d.code) : []), ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn }),
-      ...(d.weapon && weaponUnread(main?.id) ? [`武器 #${main.id} 本身的加成`] : [])];
+    const missing = [...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...(d.code ? unread(d.code) : []), ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
       missing, key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,

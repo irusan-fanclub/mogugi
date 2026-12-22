@@ -1,15 +1,15 @@
 {
     "repo": "moguforge",
-    "commit": "b0f41a28ce39cbcebe9fb1c1bf05cae3f13a066a",
+    "commit": "c5a6b97ff9c340f7b9aa3b6289e9675037aa70bc",
     "files": {
         "total.js": "696e8d3114162063ff9d49d2beeef3e1a0c6e9cb7ba4645595d6544cafef8379",
         "info.js": "689addb6dc9a5657206f408f44d8298d00dea6bf9d34fc8336ed8d8cba8aab0f",
-        "sources.js": "4328d6e50cdaa59f40e1e129d727c824d4fa1d964c03c458bacc4fa3b089360e",
+        "sources.js": "64cf7d7f7698f2a38d1266cac4104b4b3b5128779da37a80056fb701400f7abc",
         "bonuses.js": "81127995d6e51b13c9accac7c9d13eda473024a74fb0cbcded3c9f5e370f679c",
         "farm.js": "0aa2fa7e76c4142c9b974774f5d02ac415267979f54226224bb62c6b5932f2b9",
         "effects.js": "0ef30b1f5941f5ee6ed5d8eb4e96b8f27b3bc8cb8094132cfc77709bec53c842",
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
-        "rates.js": "86a0786392b6605436475d7c231db8f834e3c56d084871261bc5367969439a84",
+        "rates.js": "55c06d0152613fee780ea7766cf7fdf4be56fdb34c5f05d4f4eadd469ce6508c",
         "data.js": "ec1cb2f84819dec05dfaa4ff5b88c2a028afe4f3f0dd10de4b346e5ed2ea4f0c",
         "normalize.js": "68a83ea072517549dd874a8c38a137a62c2ba1ae4e237be1563ae4b8aef3bab5",
         "attack.js": "b24df5e4b5a067ed0c444a63d5ae4f15d1fa703d160d38eeda42fa1b5b7733ef",

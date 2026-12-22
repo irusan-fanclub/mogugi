@@ -98,6 +98,12 @@ const CHARM_BONUS = {
   15: 'alchemyWater', 16: 'alchemyFire', 17: 'alchemyWind', 18: 'alchemyEarth', 59: 'extraDamage',
 };
 
+/** Sum of one extra option (MIETBI, 10 + its place in random_enhance_bonus_option) over the charms. */
+export function charmOption(gear, id) {
+  return list(gear.totems).map((e) => parseMeta(e?.item?.metadata, TOTEM_KEYS))
+    .reduce((n, meta) => n + (Number(meta.MIETBI) === id ? Number(meta.MIETBV) || 0 : 0), 0);
+}
+
 /** Activated totems that give stats; the code also lists effect cards, which are left out. */
 export function totemList(gear, names) {
   const rows = [];
