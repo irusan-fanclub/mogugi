@@ -2,10 +2,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
     adaptRows, blankModel, gearModel, isDimmed, loadGearTables, REWORDED, unreadSources, type GearRow,
 } from './gearModel';
-import type { GearInput } from './gearCode';
+import { buildGear, type GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
+import { normalizeGear } from '@/vendor/gear/normalize.js';
+import { sourceTable } from '@/vendor/gear/total.js';
 import type { ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
 import code from '@/vendor/gear/fixture/code.txt?raw';
 import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
@@ -314,6 +316,53 @@ describe('gearModel', () => {
         const head = rowsOf(model).find(r => r.key === 'p:8')!;
         expect(head.inactive).toEqual(['', '']);
         expect(head.open).toBeUndefined();
+    });
+
+    // One line that cannot be told and one the character does not meet.
+    const judged = () => [99, 16].map(func => ({ code: 10, value: 5, cond: { func, a: 5, b: 0 } }));
+    const upgraded = (pocket: number, over: Record<string, unknown>) =>
+        ({ pocket, eid: `e${pocket}`, item: { id: 1, ...over } as unknown as ownerEquipmentItem['item'] });
+    const told = (equipment: ownerEquipmentItem[], set: 0 | 1 = 0) => rowsOf(
+        gearModel(input({ equipment, conditions: [] }), emptyData(), set),
+    ).filter(r => r.open || r.inactive).map(r => [r.key, r.open?.length ?? 0, r.inactive?.length ?? 0]);
+
+    it('tells the conditions of upgrade, holy fire and artisan lines on the row of their item', () => {
+        const all = { upgradeEffects: judged(), fireEffects: judged(), artisanEffects: judged() };
+        // A weapon, an armour, an aura and a relic that does not work.
+        const equipment = [10, 8, 51, 32].map(pocket => upgraded(pocket, all));
+        // Artisan lines count on weapons and armour only; the relic assumes nothing.
+        expect(told(equipment)).toEqual([['p:10', 3, 3], ['p:8', 3, 3], ['p:32', 0, 2], ['p:51', 2, 2]]);
+
+        const gear = normalizeGear(buildGear(input({ equipment, conditions: [] })));
+        const assumed = sourceTable(gear, emptyData().data).groups
+            .flatMap(g => g.rows).reduce((n, r) => n + (r.assumed ?? 0), 0);
+        expect(told(equipment).reduce((n, [, open]) => n + (open as number), 0)).toBe(assumed);
+    });
+
+    it('tells an artisan line that is the only one of its item', () => {
+        expect(told([upgraded(5, { artisanEffects: judged() })])).toEqual([['p:5', 1, 1]]);
+    });
+
+    it('tells no upgrade or artisan condition of the weapon set that is not held', () => {
+        const equipment = [upgraded(11, { upgradeEffects: judged(), artisanEffects: judged() })];
+        expect(told(equipment, 0)).toEqual([]);
+        expect(told(equipment, 1)).toEqual([['p:11', 2, 2]]);
+    });
+
+    it('gives the erg, special upgrade and artisan rows of a weapon keys of their own', () => {
+        const data = buildGearData({ erg_weapon_ability: [
+            { is_dark: 0, erg_type_id: 1, erg_level: 50, weapon_set_id: 1, base_var1: 20 },
+        ] });
+        const equipment = [upgraded(10, {
+            id: 40813, metadata: 'IMEWSI:4:1;IMEET:4:1;IMEEL:4:50;',
+            special: { type: 1024, level: 7 }, artisanEffects: [{ code: 10, value: 5 }],
+        })];
+        const rows = group(gearModel(input({ equipment }), { data }, 0), 'weapon').rows;
+        const added = rows.filter(r => ['聚能', '特殊改造', '工匠改造'].includes(r.label));
+        expect(added.map(r => r.label)).toEqual(['聚能', '特殊改造', '工匠改造']);
+        expect(added.map(r => r.pocket)).toEqual([undefined, undefined, undefined]);
+        expect(added.map(r => isDimmed('weapon', r))).toEqual([false, false, false]);
+        expect(new Set(rows.map(r => r.key)).size).toBe(rows.length);
     });
 
     it('gives the agreed totals for the fixture character', async () => {

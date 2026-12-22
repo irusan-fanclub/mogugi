@@ -284,10 +284,9 @@ func containerFromRecType(rec uint32) string {
 	}
 }
 
-// parseItemInfo parses 80-byte Item.Info: pocket@0, ItemId@4, Qty@36,
-// PosX@44, PosY@48 (all uint32 LE), dye slots A-F @8/12/16/24/28/32 (high
-// byte is a dye flag; take low 24 bits = 0xRRGGBB), special upgrade level
-// u32@68 and type u16@72 when long enough.
+// parseItemInfo parses 80-byte Item.Info: pocket@0, ItemId@4, dye slots A-F @8/12/16/24/28/32
+// (low 24 bits = 0xRRGGBB), Qty@36, PosX@44, PosY@48 (uint32 LE), and special upgrade
+// level u32@68 and type u16@72 when long enough.
 func parseItemInfo(info []byte) (InventoryItem, error) {
 	if len(info) < 52 {
 		return InventoryItem{}, fmt.Errorf("item info too short: %d", len(info))

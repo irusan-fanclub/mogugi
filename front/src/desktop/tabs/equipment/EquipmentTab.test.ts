@@ -413,7 +413,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(
                 ['假設條件成立：示範甲時力量+5', '條件不符，未計入：示範乙時力量+7']);
-            expect(q('[data-assumed]').textContent).toBe('有 1 項附魔條件無法判斷，當作成立');
+            expect(q('[data-assumed]').textContent).toBe('有 1 項效果條件無法判斷，當作成立');
             ownerEquipment.value = [worn(10, 2)]; await nextTick();
             expect(qa('[data-condition]')).toEqual([]);
             expect(document.querySelector('[data-assumed]')).toBeNull();

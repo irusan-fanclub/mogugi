@@ -3,6 +3,7 @@ import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
+import { artisanEffects, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
@@ -143,18 +144,25 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
     });
 }
 
-/** The groups whose rows are worn items, so their enchants have conditions to tell. */
+/** The groups whose rows are worn items, so their effect lines have conditions to tell. */
 const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
 
 /** '' for a condition the module has no words for: a clause in ASCII, or its own 條件不明. */
 const conditionText = ({ text }: { text: string }) => (/^([\x20-\x7e]*|條件不明)$/.test(text) ? '' : text);
 
-/** The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing. */
-function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean) {
+/**
+ * The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing.
+ * artisan: the module counts those lines on weapons and armour only, in rows of their own.
+ */
+function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean, artisan: boolean) {
     const entry = gear.items?.find(e => e.pocket === row.pocket);
     if (!entry) return;
-    const { open, inactive } = itemEffects(entry, gear, { optionsets: data.optionsets });
-    if (assumed) row.open = open.map(c => conditionText(c) || '條件不明');
+    const where = { pocket: entry.pocket };
+    const own = [itemEffects(entry, gear, { optionsets: data.optionsets }), upgradeEffects(entry.item, gear, where)];
+    const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
+    const open = [...(assumed ? own : []), ...extra].flatMap(c => c.open);
+    const inactive = [...own, ...extra].flatMap(c => c.inactive);
+    if (open.length) row.open = open.map(c => conditionText(c) || '條件不明');
     if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
@@ -196,7 +204,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
         rows.forEach((row, i) => {
             if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
-                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed);
+                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed, g.id === 'weapon' || g.id === 'armour');
             }
         });
         const group: GearGroup = {

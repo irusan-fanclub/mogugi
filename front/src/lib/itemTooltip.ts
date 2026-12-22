@@ -273,9 +273,10 @@ export function buildTip(h: Holder, deps: TooltipDeps): Tip | null {
         const vals = f.slice(2).map(v => (Number(v) > 0 ? `+${v}` : v)).join(', ');
         upgrades.push(`${deps.itemUpgradeMap[upId]?.name ?? `改造#${upId}`}（${vals}）`);
     }
-    // 特殊改造（EHTY 1024=R / 512=S 🟡，EHLV=階段）與聚能（IMEEL/IMEEML）。
-    const special = meta.EHLV
-        ? `特殊改造 ${meta.EHTY === '1024' ? 'R' : meta.EHTY === '512' ? 'S' : ''} (${meta.EHLV}階段)`
+    // Special upgrade (type 1024 = R, 512 = S): some items have a level but no EHTY/EHLV. Erg is IMEEL/IMEEML.
+    const up = h.special ?? { type: Number(meta.EHTY), level: meta.EHLV };
+    const special = up.level
+        ? `特殊改造 ${up.type === 1024 ? 'R' : up.type === 512 ? 'S' : ''} (${up.level}階段)`
         : null;
     const energy = meta.IMEEL
         ? `聚能 等級 ${meta.IMEEL}/${meta.IMEEML ?? '?'}`

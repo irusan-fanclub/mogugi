@@ -39,6 +39,13 @@ function makeDeps(overrides: Partial<TooltipDeps> = {}): TooltipDeps {
 }
 
 describe('buildTip', () => {
+    it('takes the special upgrade from the item before the metadata', () => {
+        const special = (h: Partial<Holder>) => buildTip(holder(h), makeDeps())?.special;
+        expect(special({ special: { type: 1024, level: 7 } })).toBe('特殊改造 R (7階段)');
+        expect(special({ special: { type: 512, level: 6 }, metadata: 'EHLV:4:3;' })).toBe('特殊改造 S (6階段)');
+        expect(special({ metadata: 'EHTY:4:1024;EHLV:4:5;' })).toBe('特殊改造 R (5階段)');
+    });
+
     it('(a) 附加賦予的裝備：接頭/接尾效果值內嵌成「N (min~max)」範圍文字', () => {
         const h = holder({
             enchantPrefix: 100,

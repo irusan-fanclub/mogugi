@@ -17,6 +17,10 @@ export interface GearItem {
     relicEffects?: GearLine[];
     metalware?: GearLine[];
     awakening?: GearLine[];
+    special?: { type: number; level: number };
+    artisanEffects?: GearLine[];
+    upgradeEffects?: GearLine[];
+    fireEffects?: GearLine[];
 }
 
 export interface GearEntry {
