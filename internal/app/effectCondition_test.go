@@ -71,3 +71,20 @@ func TestArtisanUpgradeFireEffectsInJSON(t *testing.T) {
 		}
 	}
 }
+
+func TestSpecialUpgradeInJSON(t *testing.T) {
+	encode := func(it packet.InventoryItem) string {
+		got, err := json.Marshal(indexItemFromInventory(it))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return string(got)
+	}
+	got := encode(packet.InventoryItem{Special: &packet.SpecialUpgrade{Type: 1024, Level: 7}})
+	if want := `"special":{"type":1024,"level":7}`; !strings.Contains(got, want) {
+		t.Errorf("missing %s in %s", want, got)
+	}
+	if got := encode(packet.InventoryItem{}); strings.Contains(got, "special") {
+		t.Errorf("item without a special upgrade: %s", got)
+	}
+}

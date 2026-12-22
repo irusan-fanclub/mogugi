@@ -72,6 +72,12 @@ func liveEffects(list []packet.EnchantEffect) []IndexEnchantEffect {
 	return out
 }
 
+// IndexSpecialUpgrade is packet.SpecialUpgrade.
+type IndexSpecialUpgrade struct {
+	Type  uint32 `json:"type"`
+	Level uint32 `json:"level"`
+}
+
 type IndexItem struct {
 	ID            uint32               `json:"id"`
 	Qty           uint32               `json:"qty"`
@@ -101,7 +107,8 @@ type IndexItem struct {
 	SuffixEffects []IndexEnchantEffect `json:"suffixEffects,omitempty"`
 	BlessEffects  []IndexEnchantEffect `json:"blessEffects,omitempty"`
 	RelicEffects  []IndexEnchantEffect `json:"relicEffects,omitempty"`
-	// Only known for live items; the store does not keep these three.
+	// Only known for live items; the store does not keep these four.
+	Special        *IndexSpecialUpgrade `json:"special,omitempty"`
 	ArtisanEffects []IndexEnchantEffect `json:"artisanEffects,omitempty"`
 	UpgradeEffects []IndexEnchantEffect `json:"upgradeEffects,omitempty"`
 	FireEffects    []IndexEnchantEffect `json:"fireEffects,omitempty"`
@@ -134,6 +141,7 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		ArtisanEffects: liveEffects(it.ArtisanEffects),
 		UpgradeEffects: liveEffects(it.UpgradeEffects),
 		FireEffects:    liveEffects(it.FireEffects),
+		Special:        (*IndexSpecialUpgrade)(it.Special),
 		Metadata:       it.Metadata,
 	}
 }

@@ -21,6 +21,8 @@ interface ItemExtra {
     artisanEffects?: IndexEnchantEffect[];
     upgradeEffects?: IndexEnchantEffect[];
     fireEffects?: IndexEnchantEffect[];
+    /** Special upgrade (type 256 N, 512 S, 1024 R); only on live items that have one. */
+    special?: { type: number; level: number };
     bagItemId?: number;  // 所在袋子的 item id（0/undefined = 非袋內）
     bagName?: string;    // display name for named containers such as bank tabs
     pocket?: number;     // 原始 pocket id

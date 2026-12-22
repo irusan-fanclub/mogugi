@@ -45,6 +45,12 @@ type EnchantEffect struct {
 	A, B uint16
 }
 
+// SpecialUpgrade is an item's special upgrade: Type 256=N, 512=S, 1024=R
+// (other values are passed on as read).
+type SpecialUpgrade struct {
+	Type, Level uint32
+}
+
 // InventoryItem is one item extracted from the 0x5209 inventory.
 type InventoryItem struct {
 	// EID is the ItemEID (the Long that anchors the record); 0 when the
@@ -97,6 +103,8 @@ type InventoryItem struct {
 	ArtisanEffects []EnchantEffect
 	UpgradeEffects []EnchantEffect
 	FireEffects    []EnchantEffect
+	// Special is nil when the item has no special upgrade.
+	Special *SpecialUpgrade
 	// Metadata is the raw MetaData1 KV string (MDEF/MPROT/OWNER/IMRBV/HOWA...);
 	// the frontend interprets known keys, kept for forward compatibility.
 	Metadata string
@@ -278,7 +286,8 @@ func containerFromRecType(rec uint32) string {
 
 // parseItemInfo parses 80-byte Item.Info: pocket@0, ItemId@4, Qty@36,
 // PosX@44, PosY@48 (all uint32 LE), dye slots A-F @8/12/16/24/28/32 (high
-// byte is a dye flag; take low 24 bits = 0xRRGGBB).
+// byte is a dye flag; take low 24 bits = 0xRRGGBB), special upgrade level
+// u32@68 and type u16@72 when long enough.
 func parseItemInfo(info []byte) (InventoryItem, error) {
 	if len(info) < 52 {
 		return InventoryItem{}, fmt.Errorf("item info too short: %d", len(info))
@@ -294,6 +303,11 @@ func parseItemInfo(info []byte) (InventoryItem, error) {
 	}
 	for i, off := range [6]int{8, 12, 16, 24, 28, 32} {
 		it.Colors[i] = le.Uint32(info[off:]) & 0x00ffffff
+	}
+	if len(info) >= 74 {
+		if level := le.Uint32(info[68:]); level != 0 {
+			it.Special = &SpecialUpgrade{Type: uint32(le.Uint16(info[72:])), Level: level}
+		}
 	}
 	return it, nil
 }

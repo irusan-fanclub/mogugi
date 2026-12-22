@@ -271,4 +271,12 @@ describe('buildGear pass-through', () => {
         expect(gear.items).toMatchObject([{ item: { artisanEffects, upgradeEffects, fireEffects } }]);
         expect(gear.v).toBe(1);
     });
+
+    it('carries the special upgrade under version 1', () => {
+        const w = worn(10);
+        w.item.special = { type: 1024, level: 7 };
+        const gear = buildGear(input({ equipment: [w] }));
+        expect(gear.items).toMatchObject([{ item: { special: { type: 1024, level: 7 } } }]);
+        expect(gear.v).toBe(1);
+    });
 });
