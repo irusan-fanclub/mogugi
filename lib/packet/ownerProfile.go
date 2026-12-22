@@ -2,13 +2,77 @@ package packet
 
 import "fmt"
 
-// OwnerProfile is the slice of the 0x5209 owner snapshot that describes the
-// character's titles, grandmaster talent and arcana. A section is nil when
-// the walker could not reach or read it.
+// OwnerProfile is the 0x5209 owner snapshot's titles, talent, arcana, ogham, skill
+// ranks, ego weapons, blessing stage, conditions and supported race.
+// A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
 	Talent     *OwnerTalent     `json:"talent"`
 	MultiClass *OwnerMultiClass `json:"multiClass"`
+	// Ogham holds the runes equipped on the current arcana.
+	Ogham []OwnerRune `json:"ogham"`
+	// SkillRanks maps skill id to the raw rank byte.
+	SkillRanks map[uint16]uint8 `json:"skillRanks"`
+	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
+	// Blessing is the stage (1..4) of 布蘿妮的祝福, 0 for none.
+	Blessing *uint8 `json:"blessing"`
+	// SupportRace is 1 for elf, 2 for giant, 0 for none or undecided.
+	SupportRace *uint8 `json:"supportRace"`
+	// SupportHeld is the sides whose titles are held, as SupportElf|SupportGiant.
+	SupportHeld uint8 `json:"-"`
+	// Conditions are sent in their own event, as they change far more often.
+	Conditions []OwnerCondition `json:"-"`
+}
+
+// Sides of OwnerProfile.SupportHeld, numbered like SupportRace.
+const (
+	SupportElf   uint8 = 1
+	SupportGiant uint8 = 2
+)
+
+// supportSide is the side a title stands for, 0 for other titles.
+func supportSide(titleId uint32) uint8 {
+	switch titleId {
+	case 10053, 10054:
+		return SupportElf
+	case 10055, 10056:
+		return SupportGiant
+	}
+	return 0
+}
+
+// SupportRaceOf picks the held side; with both, the equipped titles decide.
+func SupportRaceOf(held uint8, titles OwnerTitles) uint8 {
+	if held != SupportElf|SupportGiant {
+		return held
+	}
+	if side := supportSide(titles.TitleId); side != 0 {
+		return side
+	}
+	return supportSide(titles.OptionTitleId)
+}
+
+// OwnerCondition is one active condition; Expiry is MabiTime, all ones for none.
+type OwnerCondition struct {
+	Id     uint32 `json:"id"`
+	Params string `json:"params"`
+	Expiry uint64 `json:"-"`
+}
+
+// OwnerEgoWeapon is one CNewEgoWeaponComponent record; EId matches the item's
+// (a string in JSON, beyond JavaScript's number precision).
+type OwnerEgoWeapon struct {
+	EId     uint64 `json:"eid,string"`
+	Type    uint16 `json:"type"`
+	Options string `json:"options"`
+}
+
+// OwnerRune is one equipped ogham rune; zero options are dropped.
+type OwnerRune struct {
+	Kind    uint16   `json:"kind"`
+	Level   uint16   `json:"level"`
+	Options []uint32 `json:"options"`
+	Slot    uint16   `json:"slot"`
 }
 
 // OwnerTitles is CTitleMgr's equipped pair (A group, the effect source).
@@ -35,6 +99,8 @@ type OwnerClass struct {
 	ClassId     uint16 `json:"classId"`
 	Exp         uint32 `json:"exp"`
 	ArcanaLevel uint16 `json:"arcanaLevel"`
+	// AwakeningExp is only sent by client v175 and later; nil when unread.
+	AwakeningExp *uint32 `json:"awakeningExp,omitempty"`
 }
 
 // Wire shapes of the CParameter stat blocks (see iruneko character-parameter.md).
@@ -52,17 +118,17 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 
 	w.skip("bq") // result, character id
 	w.parameter()
-	p.Titles = w.titleMgr()
+	w.titleMgr(&p)
 	w.skip("qSqh") // CMateMgr
 	w.skip("b")    // CJobComponent
 	w.optionWeapon()
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
-	w.each(int(w.u16()), func() { w.skip("h") }) // CKeyword
-	w.skillMgr()
+	p.Blessing = w.blessing() // CKeyword
+	p.SkillRanks = w.skillMgr()
 	w.skip("bS")                 // CBannerMgr
 	w.skip("bibibbbqqibbiiiibb") // CPVPMgr
-	w.conditionMgr()
+	p.Conditions = w.conditionMgr()
 	w.skip("qSiiqbbbibbbbS") // CGuildComponent
 	w.skip("q")              // CArbeitMgr
 	w.each(int(w.u32()), func() { w.skip("iii") })
@@ -94,14 +160,19 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.each(int(w.u32()), func() { w.skip("iq") })
 	w.skip("iqqSbi")                              // CRockPaperScissorsComponent
 	w.each(int(w.u32()), func() { w.skip("qi") }) // CRegisterComponent
-	w.newEgo()
+	p.EgoWeapons = w.newEgo()
 	w.skip("f") // CMagigraphComponent
 	w.each(int(w.u32()), func() { w.skip("if") })
 	p.MultiClass = w.multiClass()
+	afterArcana := w.i
 	if p.MultiClass == nil && p.Talent != nil {
 		// A component between them (e.g. an ego weapon jump-table branch not
 		// yet mapped) broke the walk; the arcana block is still findable.
-		p.MultiClass = scanMultiClass(msg, afterTalent)
+		p.MultiClass, afterArcana = scanMultiClass(msg, afterTalent)
+	}
+	if p.MultiClass != nil {
+		// Its own walker: a failure here must not fail the earlier sections.
+		p.Ogham = (&profileWalker{msg: msg, i: afterArcana}).ogham(p.MultiClass.CurrentClassId)
 	}
 	return p, w.err
 }
@@ -185,6 +256,14 @@ func (w *profileWalker) bin() []byte {
 	return nil
 }
 
+func (w *profileWalker) str() string {
+	if e := w.next(MessageElemTypeString); e != nil {
+		s, _ := e.Data().(string)
+		return s
+	}
+	return ""
+}
+
 // skip consumes one element per letter: b h i q f S B.
 func (w *profileWalker) skip(shape string) {
 	for _, c := range shape {
@@ -234,16 +313,28 @@ func (w *profileWalker) parameter() {
 	w.skip("ffffffff") // feature 0x790
 }
 
-func (w *profileWalker) titleMgr() *OwnerTitles {
+// titleMgr sets the titles and, from the title list, the supported race.
+func (w *profileWalker) titleMgr(p *OwnerProfile) {
 	t := OwnerTitles{TitleId: w.u32()}
 	w.skip("q")
-	w.each(int(w.u16()), func() { w.skip("ibq") })
+	var held uint8
+	w.each(int(w.u16()), func() {
+		id, state := w.u32(), w.u8()
+		w.skip("q")
+		if state == 1 {
+			held |= supportSide(id)
+		}
+	})
+	listRead := w.err == nil
 	t.OptionTitleId = w.u32()
-	w.skip("ii") // MCDT1, MCDT2 (costume titles)
-	if w.err != nil {
-		return nil
+	if listRead {
+		race := SupportRaceOf(held, t)
+		p.SupportRace, p.SupportHeld = &race, held
 	}
-	return &t
+	w.skip("ii") // MCDT1, MCDT2 (costume titles)
+	if w.err == nil {
+		p.Titles = &t
+	}
 }
 
 func (w *profileWalker) optionWeapon() {
@@ -307,15 +398,51 @@ func (w *profileWalker) itemRecord() {
 	w.skip("q") // owner
 }
 
-func (w *profileWalker) skillMgr() {
-	w.each(int(w.u16()), func() { w.bin() })
+// skillMgr returns nil ranks, without failing the walk, on a short record.
+func (w *profileWalker) skillMgr() map[uint16]uint8 {
+	ranks := map[uint16]uint8{}
+	short := false
+	w.each(int(w.u16()), func() {
+		if b := w.bin(); len(b) >= 5 {
+			ranks[le.Uint16(b)] = b[4]
+		} else {
+			short = true
+		}
+	})
+	if w.err != nil || short {
+		ranks = nil
+	}
 	w.each(int(w.u32()), func() { w.skip("if") })
 	w.skip("bi")
+	return ranks
 }
 
-func (w *profileWalker) conditionMgr() {
-	w.each(int(w.u32()), func() { w.skip("iqSqSS") })
+// Keywords 17398..17401 are stages 1..4; 17402 is not a stage.
+func (w *profileWalker) blessing() *uint8 {
+	var stage uint8
+	w.each(int(w.u16()), func() {
+		if id := w.u16(); id >= 17398 && id <= 17401 {
+			stage = max(stage, uint8(id-17397))
+		}
+	})
+	if w.err != nil {
+		return nil
+	}
+	return &stage
+}
+
+func (w *profileWalker) conditionMgr() []OwnerCondition {
+	list := []OwnerCondition{}
+	w.each(int(w.u32()), func() {
+		c := OwnerCondition{Id: w.u32(), Expiry: w.u64(), Params: w.str()}
+		w.skip("qSS") // attacker id, two strings
+		list = append(list, c)
+	})
+	if w.err != nil {
+		return nil
+	}
 	w.skip("q")
+	return list
 }
 
 // family: a zero family id truncates the rest of the component.
@@ -338,9 +465,24 @@ func (w *profileWalker) talent() *OwnerTalent {
 	return &t
 }
 
-func (w *profileWalker) newEgo() {
+// newEgo returns the weapon list once it is completely read, even if the
+// component's tail then fails; nil otherwise.
+func (w *profileWalker) newEgo() []OwnerEgoWeapon {
 	w.skip("hhhhh")
-	w.each(int(w.u32()), func() { w.skip("ihhhqShiihhhSShiq") })
+	weapons := []OwnerEgoWeapon{}
+	w.each(int(w.u32()), func() {
+		w.skip("i")
+		e := OwnerEgoWeapon{Type: w.u16()}
+		w.skip("hh")
+		e.EId = w.u64()
+		w.skip("ShiihhhS")
+		e.Options = w.str()
+		w.skip("hiq")
+		weapons = append(weapons, e)
+	})
+	if w.err != nil {
+		weapons = nil
+	}
 	w.marker(4)
 	w.skip("iiii")
 	w.marker(4)
@@ -351,9 +493,16 @@ func (w *profileWalker) newEgo() {
 		w.skip("h")
 		w.each(int(w.u32()), func() { w.skip("if") })
 	})
-	if tag := w.u16(); w.err == nil && tag != 0xFFFF {
-		w.fail("CNewEgoWeaponComponent tag %#x != 0xFFFF", tag)
+	switch tag := w.u16(); {
+	case w.err != nil || tag == 0xFFFF:
+	case tag == 0x08:
+		w.skip("f")
+	case tag == 0x0B:
+		w.skip("b")
+	default:
+		w.fail("CNewEgoWeaponComponent tag %#x is not modelled", tag)
 	}
+	return weapons
 }
 
 func (w *profileWalker) marker(want uint32) {
@@ -368,6 +517,11 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 	mc.Classes = make([]OwnerClass, 0, min(n, 64))
 	w.each(n, func() {
 		c := OwnerClass{ClassId: w.u16(), Exp: w.u32(), ArcanaLevel: w.u16()}
+		// Client v175 appends an Int; before that a Short or String follows.
+		if w.peekIs(MessageElemTypeInt) {
+			exp := w.u32()
+			c.AwakeningExp = &exp
+		}
 		mc.Classes = append(mc.Classes, c)
 	})
 	for range 4 {
@@ -379,10 +533,49 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 	return &mc
 }
 
+// ogham walks from the end of the arcana block to the rune list and returns
+// the runes equipped on classId, or nil if the layout does not match.
+func (w *profileWalker) ogham(classId uint16) []OwnerRune {
+	if w.u8() != 0 {
+		w.skip("qhiiiii")
+	}
+	w.each(int(w.u16()), func() {
+		w.each(int(w.u16()), func() {
+			w.skip("h")
+			w.each(int(w.u16()), func() { w.skip("h") })
+		})
+	})
+	w.skip("bb")
+	w.each(int(w.u16()), func() { w.skip("hbb") })
+	w.skip("iqii")
+	runes := []OwnerRune{}
+	// Clients without ogham send a Byte where this Short count is.
+	w.each(int(w.u16()), func() {
+		w.skip("h") // owned id
+		r := OwnerRune{Kind: w.u16(), Level: w.u16(), Options: []uint32{}}
+		for range 3 {
+			if o := w.u32(); o != 0 {
+				r.Options = append(r.Options, o)
+			}
+		}
+		w.skip("hb")
+		r.Slot = w.u16() // 0 = not equipped
+		if w.u16() == classId && r.Slot != 0 {
+			runes = append(runes, r)
+		}
+	})
+	w.skip("i")
+	if w.err != nil {
+		return nil
+	}
+	return runes
+}
+
 // scanMultiClass looks for the CMultiClassComponent signature from index
-// from: Short, Int count, count x (Short, Int, Short) with ascending class
-// ids, then four (S,S,S,S,b,h) groups.
-func scanMultiClass(msg Message, from int) *OwnerMultiClass {
+// from: Short, Int count, count x (Short, Int, Short, Int since v175) with
+// ascending class ids, then four (S,S,S,S,b,h) groups. It also returns the
+// index just past the block.
+func scanMultiClass(msg Message, from int) (*OwnerMultiClass, int) {
 	for i := from; i < len(msg); i++ {
 		w := &profileWalker{msg: msg, i: i}
 		mc := w.multiClass()
@@ -397,8 +590,8 @@ func scanMultiClass(msg Message, from int) *OwnerMultiClass {
 			}
 		}
 		if ok {
-			return mc
+			return mc, w.i
 		}
 	}
-	return nil
+	return nil, 0
 }

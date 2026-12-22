@@ -1,6 +1,7 @@
 import { defaultOverlaySettings, normalizeOverlaySettings, SETTINGS_VERSION, type OverlaySettings } from './overlaySettings';
 import type { OverlayLayout } from './overlayProtocol';
 import { layoutOf } from './overlayComponents';
+import { deflateToBase64Url } from './deflateText';
 
 export const SHARE_PREFIX = 'mogugi-overlay:';
 export const SHARE_FORMAT = 1;
@@ -22,12 +23,6 @@ export const SHARE_ERROR_TEXT: Record<ShareError, string> = {
 
 const isPlain = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
-
-function toBase64Url(bytes: Uint8Array): string {
-    let bin = '';
-    for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
-    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
 
 function fromBase64Url(s: string): Uint8Array {
     let b = s.replace(/-/g, '+').replace(/_/g, '/');
@@ -51,9 +46,7 @@ export async function encodeShare(
     // A legacy cc record is the BOSS position; carry it as ccBoss since cc itself is not exported.
     if (layouts?.cc && !layouts.ccBoss) outLayouts.ccBoss = layoutOf('ccBoss', layouts);
     const json = JSON.stringify({ settingsV: SETTINGS_VERSION, settings: { ...settings, voice, members: [] }, layouts: outLayouts });
-    const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('deflate-raw'));
-    const buf = new Uint8Array(await new Response(stream).arrayBuffer());
-    return `${SHARE_PREFIX}${SHARE_FORMAT}:${toBase64Url(buf)}`;
+    return `${SHARE_PREFIX}${SHARE_FORMAT}:${await deflateToBase64Url(json)}`;
 }
 
 /** Inflates to text, throwing 'tooBig' past the limit and anything else on corrupt data. */

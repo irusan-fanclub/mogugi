@@ -125,3 +125,26 @@ func TestOwnerProfile_InLeadEventsAndClearedOnOwnerChange(t *testing.T) {
 		t.Error("owner change must clear the profile")
 	}
 }
+
+// With both sides' titles held, a title change can change the supported race.
+func TestOwnerProfile_EquipTitleReplyUpdatesSupportRace(t *testing.T) {
+	for _, c := range []struct {
+		held  uint8
+		first uint32
+		want  uint8
+	}{
+		{packet.SupportElf | packet.SupportGiant, 10055, 2},
+		{packet.SupportElf | packet.SupportGiant, 9999, 0},
+		{packet.SupportElf, 10055, 1},
+	} {
+		p := newTestPublisher()
+		p.ownerId = giantOwnerId
+		race := uint8(1)
+		p.ownerProfile = &packet.OwnerProfile{SupportRace: &race, SupportHeld: c.held}
+		p.handleEquipTitleReply(equipTitlePacket(giantOwnerId, c.first, 0))
+		evs := ownerProfileEvents(p)
+		if len(evs) != 1 || *evs[0].Profile.SupportRace != c.want {
+			t.Errorf("held %d, title %d: got %+v, want %d", c.held, c.first, evs, c.want)
+		}
+	}
+}

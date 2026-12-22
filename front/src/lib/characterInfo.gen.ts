@@ -1,5 +1,5 @@
 // GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 // Source: Title.xml, talenttitle.xml, MultiClassCommon.xml + their taiwan locale files.
 
 /** Title id -> name (Title.xml). */
@@ -2000,3 +2000,6 @@ export const GRANDMASTER_TITLE_BY_TALENT: Record<number, number> = {
 
 /** Arcana exp needed to reach level n+1, for n = 1..49 (ClassLevelList). */
 export const CLASS_LEVEL_EXP: number[] = [600, 1206, 1818, 2436, 3060, 3690, 4326, 4968, 5616, 6276, 6949, 7635, 8334, 9046, 9772, 10512, 11266, 12035, 12819, 13626, 14457, 15312, 16192, 17098, 18031, 18991, 19979, 20996, 22043, 23131, 24262, 25438, 26661, 27932, 29253, 30626, 32053, 33537, 35080, 36700, 38401, 40187, 42062, 44030, 46096, 48265, 50542, 52932, 55441];
+
+/** Awakening exp needed to reach level n+1 (ArcanaAwakeningExpList). */
+export const AWAKENING_LEVEL_EXP: number[] = [700, 2135, 4306, 7214, 10859, 15241, 20360, 26215, 32807, 40136, 48202, 57005, 66545, 76822, 87835, 99585, 112072, 125296, 139257, 153955, 169389, 185560, 202468, 220113, 238495, 257614, 277469, 298061, 319390];

@@ -73,7 +73,30 @@ func decodeNdjsonEvent(line []byte) (event.IEvent, error) {
 	if err := json.Unmarshal(line, e); err != nil {
 		return nil, err
 	}
+	if eq, ok := e.(*event.EventOwnerEquipment); ok {
+		fixRecordedStats(eq.Items)
+		fixRecordedStats(eq.Totems)
+	}
 	return e, nil
+}
+
+// fixRecordedStats repairs items recorded by older builds (see
+// storedProtection and storedSignedByte).
+func fixRecordedStats(list []event.EquipmentItem) {
+	for _, it := range list {
+		item, ok := it.Item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if v, ok := item["protection"].(float64); ok {
+			item["protection"] = storedProtection(int64(v))
+		}
+		for _, key := range []string{"balance", "critical"} {
+			if v, ok := item[key].(float64); ok {
+				item[key] = storedSignedByte(int64(v))
+			}
+		}
+	}
 }
 
 // stopFeederLocked cancels a running ndjson feeder and waits until it has

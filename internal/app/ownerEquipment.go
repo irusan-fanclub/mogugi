@@ -2,22 +2,32 @@ package app
 
 import (
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/irusan-fanclub/mogugi/lib/event"
 	"github.com/irusan-fanclub/mogugi/lib/packet"
 )
 
-// equipPockets are the 20 worn slots (incl. 星塵 54); 48/90 (時裝欄) are excluded.
-// See iruneko analysis/20260905_equip-change-packets.md.
+// equipPockets are the worn slots sent to clients, fashion pockets included.
+// Weapon set I is 10+14 and set II 11+13; 12 has no known use.
+// See iruneko knowledge/itemrecord/pocket-id.csv.
 var equipPockets = map[uint32]bool{
 	5: true, 6: true, 7: true, 8: true, 9: true, // 衣服 手部 腳部 頭部 長袍
-	10: true, 11: true, 12: true, 13: true, // 主手 背後主手 背後副手 副手
+	10: true, 11: true, 12: true, 13: true, 14: true, // weapon pockets
 	16: true, 17: true, // 左右飾品
 	32: true, 33: true, 34: true, 35: true, // 遺物 1-4
+	43: true, 44: true, 45: true, 46: true, 47: true, 48: true, // 時裝
 	51: true, 54: true, // 威光 星塵
 	62: true, 63: true, 64: true, // 回音石 1-3
+	90: true, 91: true, 92: true, // 時裝尾巴 左右飾品
+}
+
+// isActiveTotem reports whether it is an activated totem, wherever it sits.
+func isActiveTotem(it packet.InventoryItem) bool {
+	return slices.Contains(strings.Split(it.Metadata, ";"), "ITOTACT:b:true")
 }
 
 // setOwnerItemsLocked replaces the in-memory owner inventory. Caller holds t.Lock.
@@ -40,38 +50,60 @@ func (t *eventPublisher) ownerEquipmentLocked() []packet.InventoryItem {
 	return out
 }
 
-// ownerEquipmentEventLocked builds the full worn-set event. Caller holds t.Lock.
-func (t *eventPublisher) ownerEquipmentEventLocked(at int64) *event.EventOwnerEquipment {
-	worn := t.ownerEquipmentLocked()
-	items := make([]event.EquipmentItem, 0, len(worn))
-	for _, it := range worn {
-		items = append(items, event.EquipmentItem{
+// ownerTotemsLocked returns the activated totems sorted by EID. Caller holds t.Lock.
+func (t *eventPublisher) ownerTotemsLocked() []packet.InventoryItem {
+	var out []packet.InventoryItem
+	for _, it := range t.ownerItems {
+		if isActiveTotem(it) {
+			out = append(out, it)
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].EID < out[j].EID })
+	return out
+}
+
+// equipmentItems converts to the wire shape; the result is never nil.
+func equipmentItems(list []packet.InventoryItem) []event.EquipmentItem {
+	out := make([]event.EquipmentItem, 0, len(list))
+	for _, it := range list {
+		out = append(out, event.EquipmentItem{
 			Pocket: it.Pocket,
 			EID:    strconv.FormatUint(it.EID, 10),
 			Item:   indexItemFromInventory(it),
 		})
 	}
-	return &event.EventOwnerEquipment{
+	return out
+}
+
+// ownerEquipmentEventLocked builds the worn-set and totem event. Caller holds t.Lock.
+func (t *eventPublisher) ownerEquipmentEventLocked(at int64) *event.EventOwnerEquipment {
+	e := &event.EventOwnerEquipment{
 		EventBase: event.EventBase{
 			EventId: event.EventIdOwnerEquipment,
 			At:      at,
 			Id:      strconv.FormatUint(t.ownerId, 10),
 		},
-		Items: items,
+		Items: equipmentItems(t.ownerEquipmentLocked()),
 	}
+	// Before a snapshot the totems are unread (null), not absent ([]).
+	if t.ownerItems != nil {
+		e.Totems = equipmentItems(t.ownerTotemsLocked())
+	}
+	return e
 }
 
-// publishOwnerEquipment snapshots the worn set under the lock and publishes
-// it only if it differs from the last published set (a byte-identical resend,
+// publishOwnerEquipment snapshots worn set and totems under the lock and
+// publishes only if either differs from the last one (a byte-identical resend,
 // e.g. a stale 0x5BD4 corrected moments later by 0x59E0, must not republish).
 func (t *eventPublisher) publishOwnerEquipment(at int64) {
 	t.Lock()
 	e := t.ownerEquipmentEventLocked(at)
-	if reflect.DeepEqual(e.Items, t.lastOwnerEquip) {
+	if reflect.DeepEqual(e.Items, t.lastOwnerEquip) && reflect.DeepEqual(e.Totems, t.lastOwnerTotems) {
 		t.Unlock()
 		return
 	}
 	t.lastOwnerEquip = e.Items
+	t.lastOwnerTotems = e.Totems
 	t.Unlock()
 	t.publish(e)
 }
@@ -92,7 +124,7 @@ func (t *eventPublisher) ownerStatsLocked(at int64) *event.EventOwnerStats {
 			At:      at,
 			Id:      strconv.FormatUint(t.ownerId, 10),
 		},
-		Panel: st.Panel(),
+		Panel: st.Panel(t.statLimits),
 	}
 }
 
@@ -101,7 +133,7 @@ func (t *eventPublisher) ownerStatsLocked(at int64) *event.EventOwnerStats {
 func panelChangedBeyondCurrent(a, b packet.Panel) bool {
 	a.Life, a.Mana, a.Stamina = 0, 0, 0
 	b.Life, b.Mana, b.Stamina = 0, 0, 0
-	return a != b
+	return !reflect.DeepEqual(a, b)
 }
 
 // ownerStatsIfChangedLocked is ownerStatsLocked deduped against the last
@@ -113,7 +145,8 @@ func (t *eventPublisher) ownerStatsIfChangedLocked(at int64) *event.EventOwnerSt
 		return nil
 	}
 	if t.lastOwnerPanel != nil {
-		if *t.lastOwnerPanel == e.Panel {
+		// DeepEqual: Parts and Limits are compared by value, not address.
+		if reflect.DeepEqual(*t.lastOwnerPanel, e.Panel) {
 			return nil
 		}
 		if !panelChangedBeyondCurrent(*t.lastOwnerPanel, e.Panel) && at == t.lastOwnerStatsAt {
@@ -127,20 +160,21 @@ func (t *eventPublisher) ownerStatsIfChangedLocked(at int64) *event.EventOwnerSt
 }
 
 // applyOwnerItemLocked overwrites one owner item by EID (a full record from
-// 0x59E0/0x5BD4); returns whether the worn set may have changed (old or new
-// pocket is worn). False before any snapshot. Caller holds t.Lock.
+// 0x59E0/0x5BD4); returns whether the published sets may have changed (old or
+// new item is worn or an active totem). False before any snapshot. Caller holds t.Lock.
 func (t *eventPublisher) applyOwnerItemLocked(it packet.InventoryItem) bool {
 	if t.ownerItems == nil {
 		return false
 	}
 	old, existed := t.ownerItems[it.EID]
 	t.ownerItems[it.EID] = it
-	return (existed && equipPockets[old.Pocket]) || equipPockets[it.Pocket]
+	return (existed && (equipPockets[old.Pocket] || isActiveTotem(old))) ||
+		equipPockets[it.Pocket] || isActiveTotem(it)
 }
 
 // moveOwnerItemLocked applies a 0x59DE move to a known owner item and
-// reports whether the worn set may have changed (source or destination is
-// a worn pocket). False for unknown EIDs or before any snapshot. Caller holds t.Lock.
+// reports whether the published sets may have changed (worn source or target
+// pocket, or an active totem). False for unknown EIDs. Caller holds t.Lock.
 func (t *eventPublisher) moveOwnerItemLocked(eid uint64, pocket, x, y uint32) bool {
 	it, ok := t.ownerItems[eid]
 	if !ok {
@@ -150,7 +184,7 @@ func (t *eventPublisher) moveOwnerItemLocked(eid uint64, pocket, x, y uint32) bo
 	it.Pocket, it.PosX, it.PosY = pocket, x, y
 	it.Container = packet.ContainerForPocket(pocket)
 	t.ownerItems[eid] = it
-	return wornBefore || equipPockets[pocket]
+	return wornBefore || equipPockets[pocket] || isActiveTotem(it)
 }
 
 // handleOwnerItemMove applies a 0x59DE move. Research 2026-09-05: the body
@@ -172,6 +206,29 @@ func (t *eventPublisher) handleOwnerItemMove(p *packet.GamePacket) {
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())
+	}
+}
+
+// handleStatLimits keeps the owner's 0xAF5A cap bonuses for the panel.
+func (t *eventPublisher) handleStatLimits(p *packet.GamePacket) {
+	t.Lock()
+	isOwner := p.Id == t.ownerId
+	t.Unlock()
+	if !isOwner {
+		return
+	}
+
+	limits, ok := packet.ParseStatLimits(p.Msg)
+	if !ok {
+		logger.Printf("%s: unrecognised stat limits body elems=%d", p.Op, len(p.Msg))
+		return
+	}
+	t.Lock()
+	t.statLimits = &limits
+	stats := t.ownerStatsIfChangedLocked(p.At.Unix())
+	t.Unlock()
+	if stats != nil {
+		t.publish(stats)
 	}
 }
 

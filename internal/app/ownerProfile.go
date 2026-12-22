@@ -21,14 +21,18 @@ func (t *eventPublisher) ownerProfileEventLocked(at int64) *event.EventOwnerProf
 	}
 }
 
-// publishOwnerProfile re-reads the owner's titles, grandmaster talent and
-// arcana from a 0x5209 snapshot and publishes them when they changed. A
-// section the walker could not read is sent as null.
+// publishOwnerProfile re-reads titles, grandmaster talent, arcana, ogham runes
+// and skill ranks from a 0x5209 snapshot and publishes them when they changed.
+// A section the walker could not read is sent as null.
 func (t *eventPublisher) publishOwnerProfile(p *packet.GamePacket) {
 	prof, err := packet.ParseOwnerProfile(p.Msg)
 	if err != nil {
 		itemLogger.Printf("owner profile: %v", err)
 	}
+	// Conditions have their own event, and must not count as a profile change.
+	conditions := prof.Conditions
+	prof.Conditions = nil
+	defer t.setOwnerConditions(conditions, p.At.Unix())
 	t.Lock()
 	if t.ownerProfile != nil && reflect.DeepEqual(*t.ownerProfile, prof) {
 		t.Unlock()
@@ -59,6 +63,10 @@ func (t *eventPublisher) handleEquipTitleReply(p *packet.GamePacket) {
 	}
 	next := *t.ownerProfile
 	next.Titles = &packet.OwnerTitles{TitleId: first, OptionTitleId: second}
+	if next.SupportRace != nil {
+		race := packet.SupportRaceOf(next.SupportHeld, *next.Titles)
+		next.SupportRace = &race
+	}
 	if reflect.DeepEqual(*t.ownerProfile, next) {
 		t.Unlock()
 		return

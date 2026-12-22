@@ -5,7 +5,7 @@ import * as protocols from '@/protocols';
 function sink() {
     return {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
-        ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
+        ownerStats: vi.fn(), ownerProfile: vi.fn(), ownerFarm: vi.fn(), ownerConditions: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
         chestOpened: vi.fn(), partyChest: vi.fn(), party: vi.fn(),
     } satisfies EventSink;
@@ -42,6 +42,44 @@ describe('dispatchEvents', () => {
         const profile = { titles: { titleId: 1, optionTitleId: 2 }, talent: null, multiClass: null };
         dispatchEvents([{ EventId: protocols.eventIdOwnerProfile, At: 1, Id: '7', Profile: profile } as protocols.eventBase], s);
         expect(s.ownerProfile).toHaveBeenCalledWith(profile);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('passes worn items and totems to the equipment sink', () => {
+        const s = sink();
+        const items = [{ pocket: 14, eid: '1', item: {} }];
+        const totems = [{ pocket: 115, eid: '2', item: {} }];
+        dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: items, Totems: totems } as unknown as protocols.eventBase], s);
+        expect(s.ownerEquipment).toHaveBeenCalledWith(items, totems);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('keeps a missing or null totem list unread', () => {
+        for (const extra of [{}, { Totems: null }]) {
+            const s = sink();
+            dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], ...extra } as unknown as protocols.eventBase], s);
+            expect(s.ownerEquipment).toHaveBeenCalledWith([], null);
+        }
+    });
+
+    it('routes the farm record to its sink only', () => {
+        const s = sink();
+        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: true, Count: 44, RecordedAt: 5, Items: [{ facilityId: 57, metadata: 'EST:1:5;' }] } as protocols.eventBase], s);
+        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: true, count: 44, at: 5, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] });
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('treats a null farm item list as empty', () => {
+        const s = sink();
+        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: false, Count: 0, RecordedAt: 0, Items: null } as unknown as protocols.eventBase], s);
+        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: false, count: 0, at: 0, items: [] });
+    });
+
+    it('routes the conditions, and an unread list as null', () => {
+        const s = sink();
+        const event = (conditions: unknown) => ({ EventId: protocols.eventIdOwnerConditions, At: 1, Id: '7', conditions } as protocols.eventBase);
+        dispatchEvents([event([{ id: 7, params: '' }]), event(null)], s);
+        expect(s.ownerConditions.mock.calls).toEqual([[[{ id: 7, params: '' }]], [null]]);
         expect(s.battle).not.toHaveBeenCalled();
     });
 

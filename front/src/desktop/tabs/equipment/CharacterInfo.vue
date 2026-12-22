@@ -8,7 +8,7 @@ const rows = computed(() => buildCharacterInfo(props));
 </script>
 
 <template>
-  <aside class="info" data-character-info>
+  <div class="info" data-character-info>
     <div v-if="!rows" class="empty">換頻後會出現</div>
     <table v-else>
       <tbody>
@@ -23,11 +23,11 @@ const rows = computed(() => buildCharacterInfo(props));
         </template>
       </tbody>
     </table>
-  </aside>
+  </div>
 </template>
 
 <style scoped>
-.info { min-width: 240px; max-width: 320px; flex: 1 1 240px; }
+.info { min-width: 0; }
 table { width: 100%; border-collapse: collapse; }
 td { padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--c-line); }
 .lab { color: var(--c-text-dim); white-space: nowrap; }

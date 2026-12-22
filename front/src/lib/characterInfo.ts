@@ -2,7 +2,7 @@
 import type { ownerPanel, ownerProfile } from '@/protocols';
 import { ARCANA_NAMES } from './arcanaTable';
 import {
-    CLASS_LEVEL_EXP, GRANDMASTER_TITLE_BY_TALENT, TALENT_NAMES, TITLE_NAMES,
+    AWAKENING_LEVEL_EXP, CLASS_LEVEL_EXP, GRANDMASTER_TITLE_BY_TALENT, TALENT_NAMES, TITLE_NAMES,
 } from './characterInfo.gen';
 
 export type Race = 'human' | 'elf' | 'giant';
@@ -26,8 +26,17 @@ export function raceOf(charType: number): Race | null {
 
 /** Arcana level 1..50 from the accumulated exp (ClassLevelList thresholds). */
 export function arcanaLevelOf(exp: number): number {
+    return levelFor(exp, CLASS_LEVEL_EXP);
+}
+
+/** Arcana awakening level from the awakening exp. */
+export function awakeningLevelOf(exp: number): number {
+    return levelFor(exp, AWAKENING_LEVEL_EXP);
+}
+
+function levelFor(exp: number, thresholds: number[]): number {
     let level = 1;
-    for (const need of CLASS_LEVEL_EXP) {
+    for (const need of thresholds) {
         if (exp < need) break;
         level++;
     }
@@ -58,8 +67,14 @@ export type InfoRow = {
     label: string;
     value: string;
     state: InfoState;
-    /** Talents still to master, 、-joined; only on the last row and only when some are missing. */
+    /** What is still lacking, shown on a line of its own under the row. */
     missing?: string;
+};
+
+/** The farm record of the local character; `at` is unix seconds. */
+export type FarmRecord = {
+    recorded: boolean; count: number; at: number;
+    items: { facilityId: number; metadata: string }[];
 };
 
 export type CharacterInfoInput = {
@@ -93,22 +108,33 @@ export function buildCharacterInfo(input: CharacterInfoInput): InfoRow[] | null 
     const current = multi?.currentClassId ? multi.classes.find(c => c.classId === multi.currentClassId) : undefined;
     const arcanaTotal = multi ? multi.classes.reduce((s, c) => s + arcanaLevelOf(c.exp), 0) : null;
 
-    const rows: InfoRow[] = [
+    const awakening = current?.awakeningExp;
+
+    return [
         plain('角色名稱', name || null),
         plain('種族', race && RACE_NAMES[race]),
         plain('稱號', titles && titleName(titles.titleId)),
         plain('第二稱號', titles && titleName(titles.optionTitleId)),
         plain('當前秘法', multi && (multi.currentClassId ? (ARCANA_NAMES[multi.currentClassId] ?? `#${multi.currentClassId}`) : '無')),
-        plain('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : talentName(talent.grandmasterTalentId))),
-        capped('秘法等級', current ? arcanaLevelOf(current.exp) : null, MAX_ARCANA_LEVEL),
+        capped('當前秘法等級', current ? arcanaLevelOf(current.exp) : null, MAX_ARCANA_LEVEL),
         capped('秘法同步等級', current ? current.arcanaLevel : null, MAX_SYNC_LEVEL),
-        capped('當前等級', level, MAX_LEVEL),
-        capped('累積等級', level && panel ? panel.cumulatedLevel + level : null, MAX_CUMULATED, thousands),
+        plain('秘法覺醒等級', awakening === undefined ? null : String(awakeningLevelOf(awakening))),
         capped('秘法綜合等級', race && arcanaTotal !== null ? arcanaTotal : null, race ? ARCANA_COUNT[race] * MAX_ARCANA_LEVEL : 0),
+        plain('當前一代宗師', talent && (talent.grandmasterTalentId === NO_GRANDMASTER ? '無' : talentName(talent.grandmasterTalentId))),
+        masteryRow(race, talent),
+        capped('角色等級', level, MAX_LEVEL),
+        capped('累積等級', level && panel ? panel.cumulatedLevel + level : null, MAX_CUMULATED, thousands),
     ];
+}
 
-    rows.push(masteryRow(race, talent));
-    return rows;
+/** Text of the farm items entry; `hint` says how to get a missing record. */
+export function farmText(farm: FarmRecord | null): { value: string; hint?: string; state: InfoState } {
+    if (!farm) return { value: DASH, state: 'plain' };
+    if (!farm.recorded) return { value: '未記錄', hint: '進一次自己的農場就會記錄', state: 'short' };
+    const d = new Date(farm.at * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const when = `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return { value: `已記錄 ${farm.count} 件（${when}）`, state: 'ok' };
 }
 
 function masteryRow(race: Race | null, talent: ownerProfile['talent']): InfoRow {
@@ -123,4 +149,11 @@ function masteryRow(race: Race | null, talent: ownerProfile['talent']): InfoRow 
     };
     if (lacking.length) row.missing = lacking.map(t => t.name).join('、');
     return row;
+}
+
+const RANK_LABELS = ['練習', 'F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
+
+/** Raw rank from the snapshot: 0 practice, 1-15 = F..1, 16-18 = 1-3 段. */
+export function skillRankLabel(rank: number): string {
+    return RANK_LABELS[rank] ?? `#${rank}`;
 }

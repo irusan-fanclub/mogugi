@@ -1,6 +1,8 @@
 // gen-character-info.test.mjs — pure-function tests for the character-info generator.
 import { describe, it, expect } from 'vitest';
-import { parseTitles, parseGrandmasters, parseClassLevels } from './gen-character-info.mjs';
+import {
+    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, resolveDirs,
+} from './gen-character-info.mjs';
 
 describe('parseTitles', () => {
     const loc = new Map([['4', '預設'], ['39', '男'], ['9', '新名']]);
@@ -35,5 +37,29 @@ describe('parseClassLevels', () => {
 <ClassLevelTable level="1" exp="600" expValue="15" />
 <ClassLevelTable level="3" exp="0" expValue="0" />`;
         expect(parseClassLevels(xml)).toEqual([600, 1206]);
+    });
+});
+
+describe('parseAwakeningLevels', () => {
+    it('returns the exp thresholds in level order, dropping the capped row', () => {
+        const xml = `<ArcanaAwakeningExpInfo awakeningLevel="2" exp="250"/>
+<ArcanaAwakeningExpInfo awakeningLevel="1" exp="100"/>
+<ArcanaAwakeningExpInfo awakeningLevel="3" exp="0"/>`;
+        expect(parseAwakeningLevels(xml)).toEqual([100, 250]);
+    });
+});
+
+describe('resolveDirs', () => {
+    const exists = p => p !== 'gone';
+    it('uses the data folder for both when no arcana folder is given', () => {
+        expect(resolveDirs(['a'], exists)).toEqual({ dir: 'a', arcanaDir: 'a' });
+        expect(resolveDirs(['a', 'b'], exists)).toEqual({ dir: 'a', arcanaDir: 'b' });
+    });
+    it('says how to run it when the data folder argument is missing', () => {
+        expect(() => resolveDirs([], exists)).toThrow('<dataDir> [arcanaDir]');
+    });
+    it('names the folder that does not exist', () => {
+        expect(() => resolveDirs(['gone'], exists)).toThrow('folder not found: gone');
+        expect(() => resolveDirs(['a', 'gone'], exists)).toThrow('folder not found: gone');
     });
 });

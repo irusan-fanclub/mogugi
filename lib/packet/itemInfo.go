@@ -10,10 +10,28 @@ import (
 type MetalwareEntry struct {
 	AbilityID uint32
 	Level     uint32
+	// SkillEffect identifies an old-style entry (AbilityID 0); nil otherwise.
+	*SkillEffect
+}
+
+// SkillEffect identifies a FuncCode 27 record: param code, skill id and the
+// skill's variable number.
+type SkillEffect struct {
+	Code  uint32
+	Skill uint32
+	Var   int32
+}
+
+// Awakening is one echo stone awakening line.
+type Awakening struct {
+	Code  uint32
+	Level uint32
+	Skill uint32
+	Var   int32
 }
 
 // EnchantEffect is the rolled actual value of one equipment effect line
-// (40-byte record, classified by kind: 0=prefix, 1=suffix, 10=bless).
+// (40-byte record, classified by kind: see parseEffectBin).
 // Range effects (e.g. +(50~55)) store the rolled value; may be negative
 // (e.g. magic attack -20).
 type EnchantEffect struct {
@@ -21,6 +39,16 @@ type EnchantEffect struct {
 	Value     int32  // actual value (i16, may be negative)
 	CondSkill uint32 // condition skill id (0=none)
 	CondRank  uint32 // condition skill rank (6=A ...)
+	// Func is the condition's function (10=none) with parameters A and B, whose
+	// meaning depends on it; CondSkill and CondRank only fit 14 (skill rank).
+	Func uint8
+	A, B uint16
+}
+
+// SpecialUpgrade is an item's special upgrade: Type 256=N, 512=S, 1024=R
+// (other values are passed on as read).
+type SpecialUpgrade struct {
+	Type, Level uint32
 }
 
 // InventoryItem is one item extracted from the 0x5209 inventory.
@@ -51,24 +79,32 @@ type InventoryItem struct {
 	Durability    uint32
 	DurabilityMax uint32
 	Defense       uint32
-	Protection    uint32
+	Protection    int32
 	AttackMin     uint32
 	AttackMax     uint32
 	InjuryMin     uint32
 	InjuryMax     uint32
-	Balance       uint32
-	Critical      uint32
+	Balance       int32
+	Critical      int32
 	// Colors are the six dye slots A-F (Bin80 @8/12/16/24/28/32, low 24 bits
 	// = 0xRRGGBB).
 	Colors [6]uint32
 	// Metalware is the metalware ability list (kind-7 40-byte records).
 	Metalware []MetalwareEntry
+	// Awakening is the echo stone awakening list (kind-8 records).
+	Awakening []Awakening
 	// Effect-line actual values (40-byte records): kind-0 prefix / kind-1
 	// suffix / kind-10 bless / kind-11 relic.
 	PrefixEffects []EnchantEffect
 	SuffixEffects []EnchantEffect
 	BlessEffects  []EnchantEffect
 	RelicEffects  []EnchantEffect
+	// Kind-6 artisan upgrade / kind-3 upgrade / kind-5 holy fire lines.
+	ArtisanEffects []EnchantEffect
+	UpgradeEffects []EnchantEffect
+	FireEffects    []EnchantEffect
+	// Special is nil when the item has no special upgrade.
+	Special *SpecialUpgrade
 	// Metadata is the raw MetaData1 KV string (MDEF/MPROT/OWNER/IMRBV/HOWA...);
 	// the frontend interprets known keys, kept for forward compatibility.
 	Metadata string
@@ -84,10 +120,9 @@ func parseExtEnchants(ext []byte) (prefix, suffix uint32) {
 	return uint32(le.Uint16(ext[60:])), uint32(le.Uint16(ext[62:]))
 }
 
-// parseExtStats reads item stats from the ext Bin: durability u32@16,
-// durability max u32@20 (both x1000), attack min/max u16@28/@30, injury
-// min/max u16@32/@34, balance u8@36, critical u8@37, defense u32@40,
-// protection u32@44.
+// parseExtStats reads item stats from the ext Bin(144): durability u32@16/@20 (x1000),
+// attack u16@28/@30, injury u16@32/@34, balance i8@36, critical i8@37, defense u32@40,
+// protection i16@44 (@46 is the effective range, not read).
 func parseExtStats(ext []byte, it *InventoryItem) {
 	if len(ext) < 48 {
 		return
@@ -99,42 +134,76 @@ func parseExtStats(ext []byte, it *InventoryItem) {
 	it.AttackMax = uint32(le.Uint16(ext[30:]))
 	it.InjuryMin = uint32(le.Uint16(ext[32:]))
 	it.InjuryMax = uint32(le.Uint16(ext[34:]))
-	it.Balance = uint32(ext[36])
-	it.Critical = uint32(ext[37])
+	it.Balance = int32(int8(ext[36]))
+	it.Critical = int32(int8(ext[37]))
 	it.Defense = le.Uint32(ext[40:])
-	it.Protection = le.Uint32(ext[44:])
+	it.Protection = int32(int16(le.Uint16(ext[44:])))
 }
 
 // parseMetalwareBin parses a 40-byte record trailing an item; when kind
-// (u32@0) is 7 it is a metalware ability: level u16@14, ability id u32@36.
-// Other kinds return false.
+// (u32@0) is 7 it is a metalware ability: level u16@14, ability id u32@36
+// (FuncCode u16@8 = 27 has no id). Other kinds return false.
 func parseMetalwareBin(b []byte) (MetalwareEntry, bool) {
 	if len(b) < 40 || le.Uint32(b[0:]) != 7 {
 		return MetalwareEntry{}, false
 	}
-	return MetalwareEntry{
+	m := MetalwareEntry{
 		AbilityID: le.Uint32(b[36:]),
 		Level:     uint32(le.Uint16(b[14:])),
-	}, true
+	}
+	if le.Uint16(b[8:]) == 27 {
+		e := parseSkillEffect(b)
+		m.SkillEffect = &e
+	}
+	return m, true
 }
 
-// parseEffectBin parses a kind=0/1/10/11 40-byte record (equipment effect
-// line actual value): param code u16@12, value i16@14, condition skill
-// u16@36, condition rank u8@39. Returns kind for caller routing (0=prefix,
-// 1=suffix, 10=bless, 11=relic).
+// parseSkillEffect reads code u8@12, skill u16@16 and variable i16@18.
+func parseSkillEffect(b []byte) SkillEffect {
+	return SkillEffect{
+		Code:  uint32(b[12]),
+		Skill: uint32(le.Uint16(b[16:])),
+		Var:   int32(int16(le.Uint16(b[18:]))),
+	}
+}
+
+// parseAwakeningBin parses a kind-8 40-byte record (echo stone awakening).
+func parseAwakeningBin(b []byte) (Awakening, bool) {
+	if len(b) < 40 || le.Uint32(b[0:]) != 8 {
+		return Awakening{}, false
+	}
+	e := parseSkillEffect(b)
+	return Awakening{Code: e.Code, Level: uint32(le.Uint16(b[14:])), Skill: e.Skill, Var: e.Var}, true
+}
+
+// parseEffectBin parses a 40-byte effect line: param code u16@12, value i16@14,
+// condition function u8@32, its parameters u16@36 and @38. Returns kind for
+// caller routing (0=prefix, 1=suffix, 3=upgrade, 5=fire, 6=artisan, 10=bless, 11=relic).
 func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 	if len(b) < 40 {
 		return 0, EnchantEffect{}, false
 	}
 	kind = le.Uint32(b[0:])
-	if kind != 0 && kind != 1 && kind != 10 && kind != 11 {
+	var code uint32
+	switch kind {
+	case 0, 1, 10, 11:
+		code = uint32(le.Uint16(b[12:]))
+	case 3, 5, 6:
+		// The code is u8@12; 254 escapes to the u32@20.
+		if code = uint32(b[12]); code == 254 {
+			code = le.Uint32(b[20:])
+		}
+	default:
 		return kind, EnchantEffect{}, false
 	}
 	e = EnchantEffect{
-		Code:      uint32(le.Uint16(b[12:])),
+		Code:      code,
 		Value:     int32(int16(le.Uint16(b[14:]))),
 		CondSkill: uint32(le.Uint16(b[36:])),
 		CondRank:  uint32(b[39]),
+		Func:      b[32],
+		A:         le.Uint16(b[36:]),
+		B:         le.Uint16(b[38:]),
 	}
 	// All-zero record (padding / unknown) is not an effect line.
 	if e.Code == 0 && e.Value == 0 && e.CondSkill == 0 {
@@ -215,9 +284,9 @@ func containerFromRecType(rec uint32) string {
 	}
 }
 
-// parseItemInfo parses 80-byte Item.Info: pocket@0, ItemId@4, Qty@36,
-// PosX@44, PosY@48 (all uint32 LE), dye slots A-F @8/12/16/24/28/32 (high
-// byte is a dye flag; take low 24 bits = 0xRRGGBB).
+// parseItemInfo parses 80-byte Item.Info: pocket@0, ItemId@4, dye slots A-F @8/12/16/24/28/32
+// (low 24 bits = 0xRRGGBB), Qty@36, PosX@44, PosY@48 (uint32 LE), and special upgrade
+// level u32@68 and type u16@72 when long enough.
 func parseItemInfo(info []byte) (InventoryItem, error) {
 	if len(info) < 52 {
 		return InventoryItem{}, fmt.Errorf("item info too short: %d", len(info))
@@ -233,6 +302,11 @@ func parseItemInfo(info []byte) (InventoryItem, error) {
 	}
 	for i, off := range [6]int{8, 12, 16, 24, 28, 32} {
 		it.Colors[i] = le.Uint32(info[off:]) & 0x00ffffff
+	}
+	if len(info) >= 74 {
+		if level := le.Uint32(info[68:]); level != 0 {
+			it.Special = &SpecialUpgrade{Type: uint32(le.Uint16(info[72:])), Level: level}
+		}
 	}
 	return it, nil
 }

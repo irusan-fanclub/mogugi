@@ -4,7 +4,7 @@ import {
     type ExcludeEntry, type Holder,
 } from './itemIndex';
 import {
-    buildTip, displayName, effectColumnText, pocketName, type Tip, type TooltipDeps,
+    buildTip, displayName, effectColumnText, metalwareAbility, metalwareName, pocketName, type Tip, type TooltipDeps,
 } from './itemTooltip';
 
 // A type alias (not interface) so rows fit sortRows' Record<string, unknown>.
@@ -91,7 +91,7 @@ export const storageText = (h: Holder): string => STORAGE_NAMES[h.storage] ?? h.
 // Metalware summary: "name level" joined by " / ".
 export function metalwareText(h: Holder, deps: TooltipDeps): string {
     return (h.metalware ?? [])
-        .map(m => `${deps.metalwareMap[m.id]?.name ?? `#${m.id}`} ${m.level}`)
+        .map(m => `${metalwareName(m, metalwareAbility(m, deps.metalwareMap))} ${m.level}`)
         .join(' / ');
 }
 

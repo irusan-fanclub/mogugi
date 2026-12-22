@@ -1,0 +1,63 @@
+// The metadata keys the page reads. mogugi uses this file to leave everything else out of a code, so nothing that
+// could tell who someone is gets shared: a key added here must reach mogugi too, and older codes will lack it.
+// parseMeta() drops unlisted keys, so a key cannot be used without being listed.
+
+/** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
+export const SET_ROLLS = {
+  dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
+  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
+  // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
+  continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
+};
+
+/** metadata of items. MIESBG is only shown; the rest is used in calculations.
+ * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
+ * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust. */
+export const ITEM_KEYS = new RegExp(`^(?:${[
+  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI',
+  'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
+  'EHLV', 'EHTY', 'MIESBG',
+].join('|')})$`);
+
+/**
+ * Effect lists of an item, not metadata: { code, value } and cond when the line has one. A list is left out when empty.
+ * artisanEffects: artisan upgrades, record kind 6; codes seen 1, 5, 10, 11, 14, 15, 16, 22, 113.
+ * upgradeEffects: kind 3; one code may come several times and adds up. Seen 1, 3, 5, 94 to 97, 113, 179, 181, 184, 185, 224 to 226, 242, 243, 281, 282.
+ * fireEffects: holy fire, kind 5; seen 10, 12, 13, 16.
+ * Codes are those of PARAM in sources.js; one without a stat column is listed as not counted.
+ */
+export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
+
+/** metadata of totems */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG)|IMITAAD|IMITBD|IMITCD|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+
+/** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
+export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
+
+/** params of conditions, by condition id. Other conditions are only looked up by id. */
+export const CONDITION_KEYS = { 1175: /^\d+$/ };
+
+const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
+const NUMBERS = /^[\d,]*$/;
+
+// Type codes of the game. 8 is 64 bits wide and often an entity id, and s is any text: only pet slots, whose value is not kept, may have
+// them, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
+const TYPES = /^[1248fsb]$/;
+const PLAIN_TYPES = /^[124fb]$/;
+
+/** The value a code may hold for a key, or null. A pet slot only says whether it is taken. */
+function allowed(key, type, value) {
+  if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
+  if (key === 'MIESUI') return type === 's' && NUMBERS.test(value) ? value : null;
+  return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
+}
+
+/** `KEY:type:value;…` with only the listed keys and values of the right form. */
+export function trimMeta(text, keys) {
+  if (typeof text !== 'string') return '';
+  return text.split(';').map((token) => {
+    const [key, type, ...rest] = token.split(':');
+    const value = rest.length && keys.test(key) ? allowed(key, type, rest.join(':')) : null;
+    return value === null ? '' : `${key}:${type}:${value};`;
+  }).join('');
+}

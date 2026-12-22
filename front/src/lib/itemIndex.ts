@@ -1,15 +1,28 @@
-export interface IndexMetalware { id: number; level: number }
-export interface IndexEnchantEffect { code: number; value: number; condSkill?: number; condRank?: number }
+// code/skill/var are set only on old-style entries (id 0).
+export interface IndexMetalware { id: number; level: number; code?: number; skill?: number; var?: number }
+export interface IndexAwakening { code: number; level: number; skill: number; var: number }
+export interface IndexEnchantEffect {
+    code: number; value: number; condSkill?: number; condRank?: number;
+    /** The condition as read (func 14 = skill a at rank b >> 8); only on live items that have one. */
+    cond?: { func: number; a: number; b: number };
+}
 interface ItemExtra {
     enchantPrefix?: number; enchantSuffix?: number;
     durability?: number; durabilityMax?: number; defense?: number; protection?: number;
     attackMin?: number; attackMax?: number;
     injuryMin?: number; injuryMax?: number; balance?: number; critical?: number;
     metalware?: IndexMetalware[];
+    awakening?: IndexAwakening[];
     prefixEffects?: IndexEnchantEffect[];
     suffixEffects?: IndexEnchantEffect[];
     blessEffects?: IndexEnchantEffect[];
     relicEffects?: IndexEnchantEffect[];
+    /** Artisan upgrade, upgrade and holy fire lines; only on live items, the store does not keep them. */
+    artisanEffects?: IndexEnchantEffect[];
+    upgradeEffects?: IndexEnchantEffect[];
+    fireEffects?: IndexEnchantEffect[];
+    /** Special upgrade (type 256 N, 512 S, 1024 R); only on live items that have one. */
+    special?: { type: number; level: number };
     bagItemId?: number;  // 所在袋子的 item id（0/undefined = 非袋內）
     bagName?: string;    // display name for named containers such as bank tabs
     pocket?: number;     // 原始 pocket id

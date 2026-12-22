@@ -5,7 +5,7 @@ import EquipSlot from './EquipSlot.vue';
 import type { BoardCell } from '@/lib/equipBoard';
 
 const cell = (id: number, name: string): BoardCell => ({
-    region: 'main', pocket: 3, label: '頭', tall: false, empty: false,
+    pocket: 3, label: '頭', tall: false, empty: false,
     entry: { item: { id }, name, brief: '' } as unknown as BoardCell['entry'],
 });
 
@@ -22,5 +22,16 @@ describe('EquipSlot', () => {
         await w.get('img.ico').trigger('error');
         await w.setProps({ cell: cell(2, 'b') });
         expect(w.get('img.ico').attributes('src')).toBe('/icons/item/2.png');
+    });
+
+    it('is a button that reports its selection', async () => {
+        const w = mount(EquipSlot, { props: { cell: cell(1, 'a'), selected: false } });
+        const button = w.get('button');
+        expect(button.attributes('aria-pressed')).toBe('false');
+        expect(button.attributes('data-source')).toBe('p:3');
+        await button.trigger('click');
+        expect(w.emitted('select')).toHaveLength(1);
+        await w.setProps({ selected: true });
+        expect(button.attributes('aria-pressed')).toBe('true');
     });
 });

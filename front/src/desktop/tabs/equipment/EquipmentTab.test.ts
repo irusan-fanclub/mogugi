@@ -1,164 +1,849 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { defineComponent, h, nextTick } from 'vue';
-import { mount, VueWrapper } from '@vue/test-utils';
+import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
+import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
 import EquipmentTab from './EquipmentTab.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
-import { db, itemNameMap, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats } from '@/store';
-import { loadManual, saveManual, defaultManual } from '@/lib/musicAnalysis';
+import { useToast } from '../../ui/useToast';
+import {
+    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+} from '@/store';
+import { encodeGear } from '@/lib/gearCode';
+import { gearModel } from '@/lib/gearModel';
 import { resetSettingsForTest, settingsStorage } from '@/lib/settingsStorage';
+import { TABLES } from '@/vendor/gear/data.js';
+import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
+
+// The tab's database is a computed of the store, so the tables come from a source the test sets.
+const gear = vi.hoisted(() => ({ source: null as unknown }));
+vi.mock('@/lib/gearModel', async importOriginal => {
+    const real = await importOriginal<typeof import('@/lib/gearModel')>();
+    return { ...real, gearModel: vi.fn(real.gearModel), loadGearTables: () => real.loadGearTables(gear.source as never) };
+});
+vi.mock('@/lib/gearCode', async importOriginal => {
+    const real = await importOriginal<typeof import('@/lib/gearCode')>();
+    return { ...real, encodeGear: vi.fn(real.encodeGear) };
+});
+const realEncode = (await vi.importActual<typeof import('@/lib/gearCode')>('@/lib/gearCode')).encodeGear;
 
 const worn = (pocket: number, id: number, over: Record<string, unknown> = {}) =>
-    ({ pocket, eid: pocket, item: { id, defense: 7, protection: 3, ...over } }) as never;
-const panel = (over: Record<string, unknown> = {}) => ({
-    level: 10, combatPower: 1, abilityPoints: 0, life: 1, lifeMax: 2, mana: 1, manaMax: 2, stamina: 1, staminaMax: 2,
-    str: 5, strMod: 3, dex: 0, dexMod: 0, int: 0, intMod: 0, will: 0, willMod: 0, luck: 0, luckMod: 0,
-    attackMin: 0, attackMax: 0, offAttackMin: 0, offAttackMax: 0, injuryMin: 0, injuryMax: 0, critical: 0, balance: 0,
-    defenseMod: 0, protectionMod: 0, magicAttackMod: 0, magicDefenseMod: 0, magicProtectionMod: 0, dualWield: false,
-    ...over,
-}) as never;
+    ({ pocket, eid: `e${pocket}`, item: { id, defense: 7, protection: 3, ...over } }) as never;
+const totem = (eid: string, id: number, metadata: string) => ({ pocket: 2, eid, item: { id, metadata } }) as never;
+const panel = (over: Record<string, unknown> = {}) => ({ level: 200, cumulatedLevel: 100, charType: 8002, ...over }) as never;
+const profile = (over: Record<string, unknown> = {}) => ({ titles: null, talent: null, multiClass: null, ...over }) as never;
+const arcana = (currentClassId: number) => ({ currentClassId, classes: [{ classId: currentClassId, exp: 0, arcanaLevel: 1 }] });
+
+type Tables = Record<string, Record<string, unknown>[]>;
+const BASE: Tables = JSON.parse(fixtureTables);
+/** A fresh table source per use (a complete load is cached per object). Tables without a fixture get a dummy row. */
+function useDb(over: Tables = {}, missing: string[] = []) {
+    const getGearTable = vi.fn(async (name: string) => {
+        if (missing.includes(name)) throw new Error(`no such table: gd_${name}`);
+        return over[name] ?? BASE[name] ?? [{ unused: 1 }];
+    });
+    gear.source = { getGearTable, getGameVersion: async () => '175' };
+    return getGearTable;
+}
 
 let w: VueWrapper | null = null;
-function mountTab() {
+/** Without flushing, the tables are still loading. */
+function mountNow() {
     w = mount(defineComponent({ setup: () => () => [h(EquipmentTab), h(DContextMenu)] }), { attachTo: document.body });
+}
+async function mountTab() {
+    mountNow();
+    await flushPromises();
 }
 beforeEach(() => {
     resetSettingsForTest();
-    saveManual(defaultManual());
+    vi.mocked(encodeGear).mockReset().mockImplementation(realEncode);
     vi.spyOn(db.value, 'getItemDescriptions').mockResolvedValue({});
-    itemNameMap.value = { 1: '頭盔 1', 2: '長劍 2', 3: '短劍 3' };
+    useDb();
+    itemNameMap.value = { 1: '頭盔 1', 2: '長劍 2', 3: '短劍 3', 4: '遺物甲', 5: '圖騰甲' };
+    useToast().items.length = 0;
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerEquipment.value = []; ownerStats.value = null; ownerProfile.value = null; ownerCharacterName.value = '';
+    ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
+    ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {}; ownerConditions.value = null;
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
 const qa = (s: string) => Array.from(document.querySelectorAll<HTMLElement>(s));
 const slot = (pocket: number) => q(`[data-pocket="${pocket}"]`);
+const source = (id: string) => q(`[data-source="${id}"]`);
+const select = async (id: string) => { source(id).click(); await nextTick(); };
+const title = () => q('[data-detail-title]').textContent!.trim();
+const detail = () => q('[data-detail]').textContent!;
 const menu = () => qa('[role="menuitem"]').map(e => e.textContent!.trim());
-async function selectView(index: number) {
-    q('[data-view] [role="combobox"]').click(); await nextTick();
-    qa('[role="option"]')[index].click(); await nextTick();
-}
+const toasts = () => useToast().items.map(t => t.text);
+const code = () => q('[data-gear-code] input') as HTMLInputElement;
+const copyButton = () => q('[data-gear-copy]') as HTMLButtonElement;
+const hasCode = () => vi.waitFor(() => expect(code().value).toMatch(/^mogugi-gear:1:./));
+const weaponSet = async (i: 0 | 1) => { qa('[data-set-switch] [role="radio"]')[i].click(); await nextTick(); };
 const ev = () => new MouseEvent('contextmenu', { bubbles: true, cancelable: true });
+const stubClipboard = (writeText: unknown) => vi.stubGlobal('navigator', { clipboard: { writeText } });
 
 describe('EquipmentTab', () => {
-    it('shows the empty hint and "無" cells without a snapshot', () => {
-        mountTab();
-        expect(document.body.textContent).toContain('尚未收到角色快照');
-        expect(slot(8).textContent).toContain('無');
-        expect(document.body.textContent).toContain('尚未收到角色數值');
-    });
-    it('shows a 開發中 notice in the top bar', () => {
-        mountTab();
-        expect(document.querySelector('.toolbar [data-wip]')!.textContent).toBe('開發中');
+    it('has the five blocks and none of the analysis views', async () => {
+        await mountTab();
+        expect(qa('[data-block-title]').map(e => e.textContent!.trim())).toEqual(
+            ['基本資訊', '素質資訊', '素質來源', '明細', '素質來源總表']);
+        for (const gone of ['分析', '音樂分析', '逐件貢獻']) expect(document.body.textContent).not.toContain(gone);
+        expect(q('.toolbar [data-wip]').textContent).toBe('開發中');
     });
 
-    it('renders worn items with a brief line', () => {
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        expect(slot(8).textContent).toContain('頭盔');
-        expect(slot(8).textContent).toContain('防禦 7 保護 3');
-        expect(document.body.textContent).not.toContain('尚未收到角色快照');
+    describe('gear code', () => {
+        it('is disabled until a character snapshot arrives', async () => {
+            ownerEquipment.value = [worn(8, 1)];
+            await mountTab();
+            expect(copyButton().disabled).toBe(true);
+            expect(code().disabled).toBe(true);
+            expect(code().placeholder).toBe('換頻後會出現');
+            expect(encodeGear).not.toHaveBeenCalled();
+            ownerProfile.value = profile();
+            await hasCode();
+            expect(code().readOnly).toBe(true);
+            expect(copyButton().disabled).toBe(false);
+        });
+        it('encodes what the page shows, and copies the same string', async () => {
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            stubClipboard(writeText);
+            ownerProfile.value = profile();
+            ownerEquipment.value = [worn(8, 1)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            ownerCharacterName.value = '示範甲';
+            ownerFarm.value = { recorded: true, count: 0, at: 0, items: [] };
+            await mountTab();
+            await hasCode();
+            expect(vi.mocked(encodeGear).mock.lastCall![0]).toMatchObject({
+                name: '示範甲', equipment: ownerEquipment.value, totems: ownerTotems.value, farm: ownerFarm.value,
+            });
+            copyButton().click();
+            await vi.waitFor(() => expect(toasts()).toEqual(['已複製']));
+            expect(writeText).toHaveBeenCalledWith(code().value);
+        });
+        it('does not re-encode when only current life, mana or stamina changed', async () => {
+            const stats = (over: Record<string, unknown> = {}) => panel({ life: 1, mana: 1, stamina: 1, str: 5, ...over });
+            ownerProfile.value = profile();
+            ownerStats.value = stats();
+            await mountTab();
+            await hasCode();
+            const calls = () => vi.mocked(encodeGear).mock.calls.length;
+            const before = calls();
+            for (const over of [{ life: 2 }, { mana: 2 }, { stamina: 2 }]) {
+                ownerStats.value = stats(over); await nextTick();
+            }
+            expect(calls()).toBe(before);
+            ownerStats.value = stats({ life: 3, str: 6 }); await nextTick();
+            expect(calls()).toBe(before + 1);
+            expect(vi.mocked(encodeGear).mock.lastCall![0].panel).toMatchObject({ life: 3, str: 6 });
+            ownerStats.value = null; await nextTick();
+            expect(calls()).toBe(before + 2);
+        });
+        it('says so when copying fails', async () => {
+            stubClipboard(vi.fn().mockRejectedValue(new Error('no')));
+            ownerProfile.value = profile();
+            await mountTab();
+            await hasCode();
+            copyButton().click();
+            await vi.waitFor(() => expect(toasts()).toEqual(['複製失敗']));
+        });
+        it('keeps the newer code when an earlier encode finishes later', async () => {
+            const done: ((s: string) => void)[] = [];
+            vi.mocked(encodeGear).mockImplementation(() => new Promise(r => done.push(r)));
+            ownerProfile.value = profile();
+            await mountTab();
+            ownerEquipment.value = [worn(8, 1)]; await nextTick();
+            ownerEquipment.value = [worn(8, 2)]; await nextTick();
+            expect(done).toHaveLength(3);
+            done[2]('mogugi-gear:1:new'); done[1]('mogugi-gear:1:old'); done[0]('mogugi-gear:1:first');
+            await new Promise(r => setTimeout(r));
+            expect(code().value).toBe('mogugi-gear:1:new');
+        });
+        it('follows the conditions in the model and the code together, and nothing else', async () => {
+            ownerProfile.value = profile();
+            ownerEquipment.value = [worn(32, 4)];
+            await mountTab();
+            await hasCode();
+            const descriptions = vi.mocked(db.value.getItemDescriptions).mock.calls.length;
+            const conditions = [{ id: 7, params: '' }];
+            ownerConditions.value = conditions;
+            await nextTick();
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual(conditions);
+            await vi.waitFor(() => expect(vi.mocked(encodeGear).mock.lastCall![0].conditions).toEqual(conditions));
+            expect(vi.mocked(db.value.getItemDescriptions).mock.calls.length).toBe(descriptions);
+        });
+        it('is cleared and cannot be copied when encoding fails', async () => {
+            vi.spyOn(console, 'warn').mockImplementation(() => {});
+            ownerProfile.value = profile();
+            await mountTab();
+            await hasCode();
+            vi.mocked(encodeGear).mockRejectedValueOnce(new Error('no'));
+            ownerEquipment.value = [worn(8, 1)];
+            await vi.waitFor(() => expect(code().value).toBe(''));
+            expect(copyButton().disabled).toBe(true);
+        });
     });
-    it('freezes when auto-update is off; refresh pulls the current store; key kept', async () => {
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        q('[role="switch"]').click(); await nextTick();
-        expect(settingsStorage.getItem('equipmentAutoFetch')).toBe('false');
-        ownerEquipment.value = [worn(8, 2)]; await nextTick();
-        expect(slot(8).textContent).toContain('頭盔');
-        expect(q('[data-refresh]').hasAttribute('disabled')).toBe(false);
-        q('[data-refresh]').click(); await nextTick();
-        expect(slot(8).textContent).toContain('長劍');
+
+    describe('auto-update off', () => {
+        it('freezes equipment, totems, stats, profile, farm, name and the code until refresh', async () => {
+            ownerProfile.value = profile({ skillRanks: {} });
+            ownerStats.value = panel({ level: 100 });
+            ownerEquipment.value = [worn(8, 1)];
+            ownerCharacterName.value = '甲';
+            ownerConditions.value = [{ id: 1, params: '' }];
+            await mountTab();
+            await hasCode();
+            q('[role="switch"]').click(); await nextTick();
+            expect(settingsStorage.getItem('equipmentAutoFetch')).toBe('false');
+            await new Promise(r => setTimeout(r));
+            const frozen = code().value;
+            const calls = vi.mocked(encodeGear).mock.calls.length;
+
+            ownerEquipment.value = [worn(8, 2)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            ownerStats.value = panel({ level: 101 });
+            ownerProfile.value = profile({ multiClass: arcana(3) });
+            ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
+            ownerCharacterName.value = '乙';
+            ownerConditions.value = [{ id: 2, params: '' }];
+            await new Promise(r => setTimeout(r));
+            expect(slot(8).textContent).toContain('頭盔');
+            expect(document.querySelector('[data-source="totem:t1"]')).toBeNull();
+            expect(q('[data-character-info]').textContent).toContain('甲');
+            expect(q('[data-character-info]').textContent).toContain('100/200');
+            expect(source('farm').textContent).not.toContain('未記錄');
+            expect(q('[data-character-info]').textContent).not.toContain('縛魂者');
+            expect(vi.mocked(encodeGear).mock.calls.length).toBe(calls);
+            expect(code().value).toBe(frozen);
+            await weaponSet(1);
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual([{ id: 1, params: '' }]);
+            await weaponSet(0);
+
+            q('[data-refresh]').click(); await nextTick();
+            expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual([{ id: 2, params: '' }]);
+            expect(slot(8).textContent).toContain('長劍');
+            expect(source('totem:t1').textContent).toContain('圖騰甲');
+            expect(q('[data-character-info]').textContent).toContain('乙');
+            expect(source('farm').textContent).toContain('未記錄');
+            await vi.waitFor(() => expect(code().value).not.toBe(frozen));
+        });
+        it('starts frozen on an unread snapshot when stored off', async () => {
+            settingsStorage.setItem('equipmentAutoFetch', 'false');
+            ownerEquipment.value = [worn(8, 1)];
+            await mountTab();
+            expect(slot(8).textContent).toContain('—');
+        });
     });
-    it('starts frozen on an empty snapshot when auto-update is stored off', () => {
-        settingsStorage.setItem('equipmentAutoFetch', 'false');
-        ownerEquipment.value = [worn(8, 1)];
-        mountTab();
-        expect(slot(8).textContent).toContain('無');
+
+    describe('sources and detail', () => {
+        it('shows the main hand by default and the clicked slot after', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(32, 4)];
+            await mountTab();
+            expect(title()).toBe('長劍');
+            expect(source('p:10').getAttribute('aria-pressed')).toBe('true');
+            await select('p:32');
+            expect(title()).toBe('遺物甲');
+            expect(source('p:32').getAttribute('aria-pressed')).toBe('true');
+            expect(source('p:10').getAttribute('aria-pressed')).toBe('false');
+            expect(source('p:32').tagName).toBe('BUTTON');
+            await select('p:8');
+            expect(title()).toBe('頭部');
+            expect(detail()).toContain('無');
+        });
+        it('tells unread slots from empty ones', async () => {
+            await mountTab();
+            const texts = () => [slot(10), slot(8), slot(32), q('[data-detail]')].map(e => e.textContent!);
+            for (const t of texts()) { expect(t).toContain('—'); expect(t).not.toContain('無'); }
+            ownerProfile.value = profile(); await nextTick();
+            for (const t of texts()) { expect(t).toContain('無'); expect(t).not.toContain('—'); }
+            ownerProfile.value = null;
+            ownerEquipment.value = [worn(5, 1)]; await nextTick();
+            for (const t of texts()) expect(t).toContain('無');
+        });
+        it('puts accessories either side of the head on the top row', async () => {
+            await mountTab();
+            expect(qa('.main [data-pocket]').slice(0, 3).map(e => e.dataset.pocket)).toEqual(['16', '8', '17']);
+        });
+        it('switches both hands with one I/II control, not remembered', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(11, 3), worn(13, 1), worn(14, 4)];
+            await mountTab();
+            await select('p:14');
+            await weaponSet(1);
+            expect(document.querySelector('[data-pocket="10"]')).toBeNull();
+            expect(slot(11).textContent).toContain('短劍');
+            expect(slot(13).textContent).toContain('頭盔');
+            expect(title()).toBe('短劍');
+            await weaponSet(0);
+            expect(title()).toBe('長劍');
+            await weaponSet(1);
+            w!.unmount(); document.body.innerHTML = '';
+            await mountTab();
+            expect(document.querySelector('[data-pocket="10"]')).not.toBeNull();
+        });
+        it('farm: not recorded, with how to record it', async () => {
+            ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
+            await mountTab();
+            await select('farm');
+            for (const text of ['未記錄', '進一次自己的農場就會記錄']) {
+                expect(source('farm').textContent).toContain(text);
+                expect(detail()).toContain(text);
+            }
+        });
+        it('farm: unread is a dash; recorded lists each model with its stats', async () => {
+            useDb({ farm_facility: [{ facility_id: 1217, kit_item_id: 54131, additional_bonus_id: 1 }] });
+            await mountTab();
+            await select('farm');
+            expect(source('farm').textContent).toContain('—');
+            ownerProfile.value = profile();
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 1217, metadata: 'EST:1:5;' }] };
+            await nextTick();
+            for (const text of ['已記錄 1 件', '魯艾利模型', '力量 7', '意志 6']) expect(detail()).toContain(text);
+            expect(detail()).not.toContain('1217');
+        });
+        it('ogham: five slots, unread is a dash and empty is 無', async () => {
+            useDb({ ogham_script: [{ ogham_script_id: 1, short_name: '貝斯' }] });
+            ownerProfile.value = profile();
+            await mountTab();
+            const slots = () => [1, 2, 3, 4, 5].map(n => source(`ogham:${n}`).textContent!);
+            for (const t of slots()) { expect(t).toContain('—'); expect(t).not.toContain('無'); }
+            ownerProfile.value = profile({ ogham: [{ kind: 1, level: 3, options: [10, 23], slot: 2 }] });
+            await nextTick();
+            expect(slots()[1]).toContain('貝斯');
+            expect(slots()[1]).toContain('等級 3');
+            expect(slots()[0]).toContain('無');
+            await select('ogham:2');
+            expect(title()).toBe('貝斯');
+            expect(detail()).toContain('等級 3');
+            expect(detail()).toContain('2 個選項');
+        });
+        it('skills: the rows already in the base, and the ranks of the current arcana', async () => {
+            useDb({ skill_rank: [{ skill_id: 59120, race: 'base', skill_level: 1, bonus_str: 3 }] });
+            skillNameMap.value = { 59120: '示範射擊', 59040: '別的秘法技' };
+            ownerProfile.value = profile({ multiClass: arcana(7) });
+            await mountTab();
+            await select('skill');
+            expect(source('skill').textContent).toContain('—');
+            expect(detail()).toContain('—');
+            ownerProfile.value = profile({ multiClass: arcana(7), skillRanks: { 59120: 18, 59121: 0, 59040: 5 } });
+            await nextTick();
+            const rows = qa('[data-detail] [data-skill]').map(e => Array.from(e.children, c => c.textContent));
+            expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
+            expect(source('skill').textContent).toContain('已含在基礎素質');
+            expect(q('[data-detail-note]').textContent).toBe('已含在基礎素質');
+            expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringContaining('力量 3')]);
+        });
+        it('title detail lists each title with its stats, leaving out what formats as 0', async () => {
+            useDb({ title: [
+                { title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Str, +34); : : SetParamOnEquip(Dex, +0.4);' },
+                { title_id: 2, local_name: '示範第二', effect: ': : SetParamOnEquip(AttMax, +72);' },
+            ] });
+            ownerProfile.value = profile({ titles: { titleId: 1, optionTitleId: 2 } });
+            await mountTab();
+            await select('title');
+            expect(title()).toBe('稱號');
+            const rows = qa('[data-detail] [data-source-row]').map(e => e.textContent!);
+            expect(rows).toHaveLength(2);
+            expect(rows[0]).toContain('示範稱號');
+            expect(rows[0]).toContain('力量 34');
+            expect(rows[0]).not.toContain('敏捷');
+            expect(rows[1]).toContain('示範第二');
+            expect(rows[1]).toContain('最大傷害 72');
+            expect(source('title').textContent).toContain('最大傷害 72、力量 34');
+        });
+        it('talent and arcana details list their rows', async () => {
+            useDb({
+                arcana_class_level: [{ level: 9, exp: 100 }, { level: 10, exp: 0 }],
+                arcana_class_level_bonus: [{ class_id: 1, level: 10, stat_bonus: '0|0|0|11|0|0|0|0' }],
+            });
+            ownerStats.value = panel({ charType: 10001 });
+            ownerProfile.value = profile({
+                talent: { ownedTitleIds: [10116] },
+                multiClass: { currentClassId: 1, classes: [{ classId: 1, exp: 6000, arcanaLevel: 10 }] },
+            });
+            await mountTab();
+            await select('talent');
+            expect(detail()).toContain('近距離戰鬥');
+            expect(detail()).toContain('力量 130');
+            expect(source('talent').textContent).toContain('…');
+            await select('arcana');
+            expect(detail()).toContain('元素騎士');
+            expect(detail()).toContain('Lv.10');
+            expect(detail()).toContain('力量 11');
+            expect(source('arcana').textContent).toContain('已含在基礎素質');
+        });
+        it('lists the other bonuses under the names of the module', async () => {
+            await mountTab();
+            const ids = ['title', 'skill', 'passive', 'talent', 'arcana', 'mastery', 'eweca'];
+            expect(ids.map(id => source(id).querySelector('span')!.textContent)).toEqual(
+                ['稱號', '技能加成', '技能被動', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡']);
+            for (const id of ids) expect(source(id).textContent).toContain('—');
+        });
+        it('lists the event and blessing bonuses among the others only while there are any', async () => {
+            const others = () => qa('.sources > [data-source]').map(e => e.dataset.source)
+                .filter(id => ['passive', 'condition', 'blessing', 'talent'].includes(id!));
+            useDb({ character_condition: [{ condition_id: 1175, local_name: '示範活動' }] });
+            ownerEquipment.value = [worn(10, 2)];
+            await mountTab();
+            expect(others()).toEqual(['passive', 'talent']);
+            ownerProfile.value = profile({ blessing: 2 });
+            ownerConditions.value = [{ id: 1175, params: '6:f:36;' }];
+            await nextTick();
+            expect(others()).toEqual(['passive', 'condition', 'blessing', 'talent']);
+            expect(source('condition').textContent).toContain('活動增益');
+            await select('condition');
+            expect(title()).toBe('活動增益');
+            expect(detail()).toContain('示範活動');
+            expect(detail()).toContain('力量 36');
+            expect(q('[data-detail-note]').textContent).toBe('目前的狀態，到期就沒有');
+            ownerConditions.value = []; await nextTick();
+            expect(title()).toBe('長劍');
+            await select('blessing');
+            expect(detail()).toContain('第 2 階');
+        });
+        it('tells under an item which enchant conditions are assumed or not met', async () => {
+            useDb({ optionset: [{
+                optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',
+            }] });
+            const line = (value: number, func: number) => ({ code: 10, value, cond: { func, a: 5, b: 0 } });
+            ownerEquipment.value = [worn(10, 2, { enchantPrefix: 9, prefixEffects: [line(5, 99), line(7, 16)] })];
+            ownerConditions.value = [];
+            await mountTab();
+            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(
+                ['假設條件成立：示範甲時力量+5', '條件不符，未計入：示範乙時力量+7']);
+            expect(q('[data-assumed]').textContent).toBe('有 1 項效果條件無法判斷，當作成立');
+            ownerEquipment.value = [worn(10, 2)]; await nextTick();
+            expect(qa('[data-condition]')).toEqual([]);
+            expect(document.querySelector('[data-assumed]')).toBeNull();
+        });
+        it('shows an unmet condition without words as not counted, with no text after it', async () => {
+            useDb({ optionset: [{
+                optionset_id: 9, local_name: '示範賦予', description: '',
+                option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +5);',
+            }] });
+            ownerProfile.value = profile({ supportRace: 1 });
+            ownerEquipment.value = [worn(10, 2, { enchantPrefix: 9, prefixEffects: [{ code: 10, value: 5, condSkill: 2 }] })];
+            await mountTab();
+            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(['條件不符，未計入']);
+        });
+        it('Eweca: dashes until the character is read, then the values from the packet', async () => {
+            await mountTab();
+            await select('eweca');
+            expect(source('eweca').textContent).toContain('—');
+            expect(detail()).toContain('—');
+            const six = (eweca: number) => [0, 0, 0, 0, eweca, 0];
+            ownerStats.value = panel({ parts: { str: six(447), int: six(0), dex: six(3), will: six(4), luck: six(5) } });
+            await nextTick();
+            expect(source('eweca').textContent).toContain('力量 447、敏捷 3、意志 4…');
+            expect(q('[data-detail-note]').textContent).toBe('由封包帶入');
+            for (const text of ['力量 447', '敏捷 3', '意志 4', '幸運 5']) expect(detail()).toContain(text);
+            expect(detail()).not.toContain('智力');
+        });
+        it('shows the off hand of set I from pocket 12 when 14 is empty', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(12, 3)];
+            await mountTab();
+            expect(document.querySelector('[data-pocket="14"]')).toBeNull();
+            expect(slot(12).textContent).toContain('副手');
+            expect(slot(12).textContent).toContain('短劍');
+            await select('p:12');
+            expect(title()).toBe('短劍');
+            expect(source('p:12').getAttribute('aria-pressed')).toBe('true');
+            ownerEquipment.value = [worn(10, 2)]; await nextTick();
+            expect(title()).toBe('長劍');
+            expect(slot(14).textContent).toContain('無');
+        });
+        it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 1, '')];
+            ownerProfile.value = profile();
+            await mountTab();
+            expect(q('[data-totems]').textContent).toContain('圖騰（1）');
+            await select('totem:t1');
+            expect(title()).toBe('圖騰甲');
+            expect(detail()).toContain('力量 4');
+            ownerTotems.value = []; await nextTick();
+            expect(title()).toBe('長劍');
+            expect(q('[data-totems]').textContent).toContain('圖騰（0）');
+            expect(q('[data-totems]').textContent).toContain('無');
+        });
+        it('totems are a dash before the snapshot', async () => {
+            await mountTab();
+            expect(q('[data-totems]').textContent).toContain('—');
+            expect(q('[data-totems]').textContent).not.toContain('無');
+        });
+        it('totems an old recording did not carry are a dash, and left out of the code', async () => {
+            ownerProfile.value = profile();
+            ownerTotems.value = null;
+            await mountTab();
+            expect(q('[data-totems]').textContent).toContain('—');
+            expect(q('[data-totems]').textContent).not.toContain('無');
+            expect(q('[data-totems]').textContent).not.toContain('（0）');
+            await hasCode();
+        });
+        it('renders item names as text, never as HTML', async () => {
+            itemNameMap.value = { 1: '<b data-evil>甲</b>' };
+            ownerEquipment.value = [worn(10, 1)];
+            await mountTab();
+            expect(document.querySelector('[data-evil]')).toBeNull();
+            expect(title()).toBe('<b data-evil>甲</b>');
+        });
     });
-    it('puts accessories either side of the head on the top row', () => {
-        mountTab();
-        const areas = qa('.main > [data-pocket]').slice(0, 3).map(e => e.dataset.pocket);
-        expect(areas).toEqual(['16', '8', '17']);
-    });
-    it('character info: waiting text, then rows coloured by cap', async () => {
-        mountTab();
-        expect(q('[data-character-info]').textContent).toContain('換頻後會出現');
-        ownerCharacterName.value = '地獄哞菇';
-        ownerStats.value = panel({ level: 200, cumulatedLevel: 100, charType: 8002 });
-        ownerProfile.value = {
-            titles: { titleId: 10700, optionTitleId: 9180 },
-            talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
-            multiClass: null,
+
+    describe('stats', () => {
+        const value = (key: string) => q(`[data-stat="${key}"] [data-value]`).textContent!.trim();
+        const big = () => qa('[data-big] [data-stat]').map(e => e.dataset.stat);
+        const parts = {
+            str: [100.04], int: [0], dex: [0], will: [0], luck: [0], balance: [50], attackMin: [0], attackMax: [0],
+            base: { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 },
         };
-        await nextTick();
-        const info = qa('[data-character-info] [data-info-row]');
-        expect(info).toHaveLength(12);
-        expect(info[0].textContent).toContain('地獄哞菇');
-        expect(info[2].textContent).toContain('戰場的序曲大師');
-        const state = (label: string) => info.find(r => r.textContent!.includes(label))!.querySelector('.val')!.getAttribute('data-state');
-        expect(state('當前等級')).toBe('ok');
-        expect(state('累積等級')).toBe('short');
-        expect(q('[data-info-missing]').textContent).toContain('近戰');
+        it('adds base and sources, drops decimals, marks percents and dashes unknowns', async () => {
+            ownerStats.value = panel({ parts: { ...parts, str: [100.5] } });
+            ownerProfile.value = profile();
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            await mountTab();
+            expect(value('str')).toBe('104');
+            expect(value('balance')).toBe('50%');
+            expect(value('critDamage')).toBe('—');
+        });
+        it('says where the values come from, with the game data version', async () => {
+            await mountTab();
+            expect(q('[data-stat-note]').textContent!.trim())
+                .toBe('由基礎素質與讀得到的來源相加，遊戲改版後可能失真。遊戲資料 v175。');
+        });
+        it('shows what a value does not include beside it', async () => {
+            ownerEquipment.value = [worn(8, 1)];
+            await mountTab();
+            expect(q('[data-stat="attackMax"]').textContent).toContain('未含素質換算');
+            expect(q('[data-stat="str"]').textContent).not.toContain('未含');
+        });
+        it('shows the attack stats of the current arcana large', async () => {
+            await mountTab();
+            expect(big()).toEqual(['attackMax', 'attackMin']);
+            ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
+            expect(big()).toEqual(['magicAttack']);
+            ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
+            expect(big()).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
+        });
+        it('says the caps are unknown only when a value may be over one', async () => {
+            const note = () => q('[data-stat-note]').textContent!;
+            const over = { ...parts, str: [2000] };
+            await mountTab();
+            expect(note()).not.toContain('上限未知');
+            ownerStats.value = panel({ parts: over }); await nextTick();
+            expect(note()).toContain('上限未知');
+            ownerStats.value = panel({ parts: over, limits: { str: 0, int: 0, dex: 0, will: 0, luck: 0, balance: 0 } });
+            await nextTick();
+            expect(note()).not.toContain('上限未知');
+        });
+        it('copies "label value" from the context menu', async () => {
+            const writeText = vi.fn().mockResolvedValue(undefined);
+            stubClipboard(writeText);
+            ownerStats.value = panel({ parts });
+            await mountTab();
+            q('[data-stat="str"]').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual(['複製數值']);
+            qa('[role="menuitem"]')[0].click(); await nextTick();
+            expect(writeText).toHaveBeenCalledWith('力量 100');
+        });
     });
-    it('character info freezes with auto-update off', async () => {
-        ownerCharacterName.value = '甲';
-        ownerStats.value = panel({ level: 200 });
-        mountTab();
-        q('[role="switch"]').click(); await nextTick();
-        ownerCharacterName.value = '乙'; await nextTick();
-        expect(q('[data-character-info]').textContent).toContain('甲');
-        q('[data-refresh]').click(); await nextTick();
-        expect(q('[data-character-info]').textContent).toContain('乙');
+
+    describe('source table', () => {
+        const groupRows = () => qa('[data-table] [data-group-row]');
+        const itemRows = () => qa('[data-table] [data-item-row]');
+        const names = () => itemRows().map(r => r.querySelector('th')!.textContent!);
+        const expandAll = async () => { q('[data-expand-all]').click(); await nextTick(); };
+
+        it('starts with the sixteen groups; expanding all lists every slot', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            await mountTab();
+            expect(groupRows()).toHaveLength(16);
+            expect(itemRows()).toHaveLength(0);
+            expect(qa('[data-table] thead th')).toHaveLength(24);
+            await expandAll();
+            expect(itemRows().length).toBeGreaterThan(20);
+            expect(names().join()).toContain('長劍');
+            expect(q('[data-expand-all]').textContent).toContain('全部收合');
+            await expandAll();
+            expect(itemRows()).toHaveLength(0);
+        });
+        it('expands one group with its own button', async () => {
+            await mountTab();
+            const button = groupRows()[0].querySelector('button')!;
+            expect(button.getAttribute('aria-expanded')).toBe('false');
+            button.click(); await nextTick();
+            expect(button.getAttribute('aria-expanded')).toBe('true');
+            expect(itemRows()).toHaveLength(2);
+        });
+        it('lists set II weapons after the switch', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(11, 3), worn(13, 1), worn(14, 4)];
+            await mountTab();
+            await expandAll();
+            await weaponSet(1);
+            expect(names().slice(0, 2).join()).toContain('短劍');
+            expect(names().slice(0, 2).join()).toContain('頭盔');
+            expect(names().join()).not.toContain('長劍');
+        });
+        it('labels a group that is all in the base, else the rows that are, and adds the notes', async () => {
+            useDb({
+                skill_rank: [{ skill_id: 100, race: 'base', skill_level: 1, bonus_str: 3 }],
+                arcana_class_level: [{ level: 9, exp: 100 }, { level: 10, exp: 0 }],
+                arcana_class_level_bonus: [{ class_id: 1, level: 10, stat_bonus: '0|0|0|11|0|0|0|0' }],
+                arcana_awakening_level: [{ awakening_level: 1, exp: 0 }],
+                arcana_awakening_bonus: [{ class_id: 1, awakening_level: 1, attack_min: 6 }],
+            });
+            ownerProfile.value = profile({
+                skillRanks: { 100: 1 },
+                multiClass: { currentClassId: 1, classes: [{ classId: 1, exp: 6000, arcanaLevel: 1, awakeningExp: 5 }] },
+            });
+            await mountTab();
+            const head = (label: string) => groupRows().find(r => r.textContent!.includes(label))!.querySelector('th')!.textContent!;
+            expect(head('技能加成')).toContain('（已含在基礎素質）');
+            expect(head('秘法等級加成')).not.toContain('已含在基礎素質');
+            expect(head('艾維卡')).toContain('（由封包帶入）');
+            await expandAll();
+            const inBase = (text: string) => itemRows().find(r => r.textContent!.includes(text))!.textContent!.includes('已含在基礎素質');
+            expect(inBase('Lv.10')).toBe(true);
+            expect(inBase('覺醒')).toBe(false);
+        });
+        it('dims a farm row that gives nothing', async () => {
+            useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 602, metadata: 'PHSLOT1:8:1;' }] };
+            await mountTab();
+            await expandAll();
+            const row = (text: string) => itemRows().find(r => r.textContent!.includes(text))!;
+            expect(row('第 1 格').classList).not.toContain('dim');
+            expect(row('第 2 格').classList).toContain('dim');
+        });
+        it('shows a farm row by its name and short state, not by the label of the module', async () => {
+            useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 602, metadata: 'PHSLOT1:8:1;' }] };
+            await mountTab();
+            await expandAll();
+            const head = (text: string) => names().find(n => n.includes(text))!;
+            expect(head('第 1 格')).not.toContain('寵物小屋（');
+            expect(head('第 1 格')).not.toContain('沒有寵物');
+            expect(head('第 2 格')).toContain('沒有寵物');
+            expect(head('第 2 格')).not.toContain('寵物小屋（');
+        });
+        it('counts the lines that have no column beside the name', async () => {
+            useDb({ title: [{ title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Hurry, +2);' }] });
+            ownerProfile.value = profile({ titles: { titleId: 1 } });
+            await mountTab();
+            await expandAll();
+            expect(names().find(n => n.includes('示範稱號'))).toContain('另有 1 項未計入');
+        });
+        it('offers the item name only on rows that are items', async () => {
+            useDb({ ogham_script: [{ ogham_script_id: 1, short_name: '貝斯' }] });
+            ownerEquipment.value = [worn(10, 2)];
+            ownerProfile.value = profile({ ogham: [{ kind: 1, level: 3, options: [], slot: 1 }] });
+            await mountTab();
+            await expandAll();
+            const row = (text: string) => itemRows().find(r => r.textContent!.includes(text))!;
+            row('貝斯').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual([]);
+            row('長劍').dispatchEvent(ev()); await nextTick();
+            expect(menu()).toEqual(['複製物品名']);
+        });
+        it('puts the unsorted remainder above the stat row without adding it', async () => {
+            const zero = { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 };
+            ownerStats.value = panel({
+                parts: {
+                    str: [100, 0, -7, 0, 0, 0], int: [0], dex: [0], will: [0], luck: [0],
+                    attackMin: [0], attackMax: [0], balance: [0], base: zero, defense: [0, 0, 7],
+                },
+            });
+            ownerEquipment.value = [worn(8, 1)];
+            await mountTab();
+            const column = (label: string) => qa('[data-table] thead th').findIndex(c => c.textContent === label) - 1;
+            const cell = (row: Element, label: string) => row.querySelectorAll('td')[column(label)].textContent!.trim();
+            const row = q('[data-unsorted-row]');
+            expect(row.querySelector('th')!.textContent!.trim()).toBe('未歸類');
+            expect(row.querySelector('button')).toBeNull();
+            expect(cell(row, '力量')).toBe('-7');
+            expect(cell(row, '防禦')).toBe('0');
+            expect(cell(row, '暴擊傷害')).toBe('—');
+            const rows = qa('[data-table] tr');
+            expect(rows.indexOf(row)).toBe(rows.length - 2);
+            const total = q('[data-table] tfoot tr');
+            expect(cell(total, '力量')).toBe('100');
+            // 7 from the hat and 9 that strength gives.
+            expect(cell(total, '防禦')).toBe('16');
+            await expandAll();
+            expect(qa('[data-table] tr').indexOf(q('[data-unsorted-row]'))).toBe(qa('[data-table] tr').length - 2);
+            expect(document.body.textContent).toContain('未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。');
+            expect(document.body.textContent).not.toContain('尚未計入');
+        });
+        it('shows a dash for no data and ends with the stat row', async () => {
+            ownerEquipment.value = [worn(8, 1)];
+            await mountTab();
+            const cells = (row: Element) => Array.from(row.querySelectorAll('td')).map(c => c.textContent!.trim());
+            const defense = qa('[data-table] thead th').findIndex(c => c.textContent === '防禦') - 1;
+            expect(cells(groupRows()[1])[defense]).toBe('7');
+            expect(cells(groupRows()[0])[defense]).toBe('—');
+            expect(cells(q('[data-table] tfoot tr'))[defense]).toBe('—');
+        });
     });
-    it('weapon I/II toggle switches the left weapon pocket (10 -> 11), not remembered', async () => {
-        ownerEquipment.value = [worn(10, 2, { attackMin: 1, attackMax: 2 }), worn(11, 3)];
-        mountTab();
-        expect(slot(10).textContent).toContain('長劍');
-        qa('[data-pocket="10"] [data-set]')[1].click(); await nextTick();
-        expect(document.querySelector('[data-pocket="10"]')).toBeNull();
-        expect(slot(11).textContent).toContain('短劍');
-        w!.unmount(); document.body.innerHTML = '';
-        mountTab();
-        expect(document.querySelector('[data-pocket="10"]')).not.toBeNull();
+
+    describe('unread sources', () => {
+        const unread = () => qa('[data-gear-unread]').map(e => e.textContent!.trim());
+        const all = profile({
+            titles: { titleId: 0, optionTitleId: 0 }, talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
+            multiClass: arcana(0), ogham: [], skillRanks: {}, egoWeapons: [], blessing: 0,
+        }) as Record<string, unknown>;
+        function readAll() {
+            ownerProfile.value = all as never;
+            ownerTotems.value = [];
+            ownerConditions.value = [];
+            ownerFarm.value = { recorded: true, count: 0, at: 0, items: [] };
+        }
+
+        it('says which are missing from the numbers, once a snapshot exists', async () => {
+            await mountTab();
+            expect(unread()).toEqual([]);
+            readAll(); await nextTick();
+            expect(unread()).toEqual([]);
+            ownerProfile.value = { ...all, talent: null } as never;
+            ownerFarm.value = null; await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品、才能，素質會少算']);
+        });
+        it('says nothing while the tables load', async () => {
+            ownerProfile.value = profile();
+            mountNow();
+            expect(unread()).toEqual([]);
+            await flushPromises();
+            expect(unread()).toHaveLength(1);
+        });
+        it('judges the frozen input while auto-update is off', async () => {
+            settingsStorage.setItem('equipmentAutoFetch', 'false');
+            readAll();
+            ownerFarm.value = null;
+            await mountTab();
+            q('[data-refresh]').click(); await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
+            readAll(); await nextTick();
+            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
+            q('[data-refresh]').click(); await nextTick();
+            expect(unread()).toEqual([]);
+        });
     });
-    it('view select lists the four analyses, and placeholders show 施工中', async () => {
-        mountTab();
-        q('[data-view] [role="combobox"]').click(); await nextTick();
-        expect(qa('[role="option"]').map(o => o.textContent!.trim())).toEqual(
-            ['素質', '音樂分析（施工中）', '元素騎士（施工中）', '幻變槍手（施工中）']);
-        qa('[role="option"]')[2].click(); await nextTick();
-        expect(document.body.textContent).toContain('施工中，下一版提供。');
+
+    describe('game data', () => {
+        const values = () => qa('[data-stat] [data-value]').map(e => e.textContent!.trim());
+        const warnings = () => qa('[data-gear-warning]').map(e => e.textContent!.trim());
+        const str = () => q('[data-stat="str"] [data-value]').textContent!.trim();
+
+        it('is read once, however often the character changes', async () => {
+            const read = useDb();
+            ownerProfile.value = profile();
+            await mountTab();
+            for (const n of [1, 2, 3]) {
+                ownerStats.value = panel({ parts: { str: [100 + n] } });
+                ownerEquipment.value = [worn(8, n)];
+                await nextTick();
+            }
+            await weaponSet(1);
+            expect(str()).toBe('103');
+            expect(read).toHaveBeenCalledTimes(TABLES.length);
+        });
+        it('opens with a warning when the database has no gear tables', async () => {
+            useDb({}, TABLES);
+            ownerEquipment.value = [worn(10, 2)];
+            await mountTab();
+            expect(title()).toBe('長劍');
+            const text = '缺少計算素質用的遊戲資料，素質會少算很多，請把 gamedata 資料夾一起更新';
+            expect(warnings()).toEqual([text, text]);
+        });
+        it('names only the tables that are missing', async () => {
+            useDb({}, ['title', 'skill']);
+            await mountTab();
+            expect(warnings()[0]).toBe('遊戲資料不完整，素質會少算：title、skill');
+        });
+        it('reads the missing tables again when the tab is opened again', async () => {
+            useDb({}, ['title']);
+            ownerStats.value = panel({ parts: { str: [100] } });
+            const shown = ref(true);
+            w = mount(defineComponent({ setup: () => () => h(KeepAlive, () => (shown.value ? h(EquipmentTab) : null)) }),
+                { attachTo: document.body });
+            await flushPromises();
+            expect(warnings()).not.toEqual([]);
+            const read = useDb();
+            shown.value = false; await nextTick();
+            shown.value = true; await flushPromises();
+            expect(read).toHaveBeenCalledTimes(TABLES.length);
+            expect(warnings()).toEqual([]);
+            expect(str()).toBe('100');
+            shown.value = false; await nextTick();
+            shown.value = true; await flushPromises();
+            expect(read).toHaveBeenCalledTimes(TABLES.length);
+        });
+        it('shows only dashes when equipment arrived without a snapshot', async () => {
+            ownerEquipment.value = [worn(8, 1), worn(10, 2)];
+            await mountTab();
+            expect(new Set(values().flatMap(v => v.split('／')))).toEqual(new Set(['—']));
+            expect(warnings()).toEqual([]);
+        });
+        it('computes from the frozen data while auto-update is off', async () => {
+            ownerStats.value = panel({ parts: { str: [100] } });
+            await mountTab();
+            q('[role="switch"]').click(); await nextTick();
+            ownerStats.value = panel({ parts: { str: [200] } }); await nextTick();
+            await weaponSet(1);
+            expect(str()).toBe('100');
+            q('[data-refresh]').click(); await nextTick();
+            expect(str()).toBe('200');
+        });
+        it('goes back to the main hand when the selected source is gone', async () => {
+            ownerEquipment.value = [worn(10, 2)];
+            ownerProfile.value = profile();
+            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            await mountTab();
+            await select('totem:t1');
+            ownerProfile.value = profile();
+            ownerTotems.value = [totem('t2', 5, 'ISBSTR:2:4;')];
+            await nextTick();
+            expect(title()).toBe('長劍');
+            expect(source('p:10').getAttribute('aria-pressed')).toBe('true');
+        });
+        it('shows dashes and says so while loading, without a warning', async () => {
+            useDb().mockReturnValue(new Promise(() => {}));
+            ownerStats.value = panel({ parts: { str: [100] } });
+            ownerEquipment.value = [worn(10, 2)];
+            mountNow();
+            expect(str()).toBe('—');
+            expect(document.body.textContent).toContain('讀取遊戲資料中');
+            expect(warnings()).toEqual([]);
+            expect(title()).toBe('長劍');
+        });
+        it('shows a rune without a name as a dash while loading, by its kind when the table is missing', async () => {
+            ownerProfile.value = profile({ ogham: [{ kind: 7, level: 3, options: [], slot: 1 }] });
+            useDb().mockReturnValue(new Promise(() => {}));
+            mountNow();
+            const rune = () => source('ogham:1').querySelectorAll('span')[1]!.textContent;
+            expect(rune()).toBe('—');
+            w!.unmount(); document.body.innerHTML = '';
+            useDb({}, ['ogham_script']);
+            await mountTab();
+            expect(rune()).toBe('#7');
+        });
+        it('may be left before the tables arrive', async () => {
+            const done: (() => void)[] = [];
+            useDb().mockImplementation(() => new Promise(r => done.push(() => r([{}]))));
+            const error = vi.spyOn(console, 'error');
+            mountNow();
+            w!.unmount(); w = null;
+            done.forEach(d => d());
+            await flushPromises();
+            expect(error).not.toHaveBeenCalled();
+        });
     });
-    it('stats: base-unknown warning when level is missing', () => {
-        ownerStats.value = panel({ level: 0 });
-        mountTab();
-        expect(document.body.textContent).toContain('基礎值未知');
-        expect(qa('[data-prow]').length).toBeGreaterThan(10);
-    });
-    it('contribution table: red diff only when the diff is not zero', () => {
-        ownerEquipment.value = [worn(8, 1)];
-        // defense: sum 7 == server 7 (zero diff); strMod: sum 0 vs server 3 (non-zero).
-        ownerStats.value = panel({ strMod: 3, defenseMod: 7 });
-        mountTab();
-        const rows = qa('[data-crow]');
-        const diffCell = (label: string) =>
-            rows.find(r => r.querySelector('td')!.textContent === label)!.querySelector('[data-diff]')!;
-        expect(diffCell('力量').classList.contains('diff')).toBe(true);
-        expect(diffCell('力量').textContent!.trim()).toBe('3');
-        expect(diffCell('防禦力').classList.contains('diff')).toBe(false);
-        expect(diffCell('防禦力').textContent!.trim()).toBe('');
-        expect(qa('[data-contrib] thead th')[1].textContent).toContain('頭');
-    });
+
     it('slot context menu copies name, id and tooltip text; weapon cell also toggles I/II', async () => {
         const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
-        ownerEquipment.value = [worn(8, 1), worn(10, 2, { attackMin: 1, attackMax: 2 })];
-        mountTab();
+        stubClipboard(writeText);
+        ownerEquipment.value = [worn(8, 1), worn(10, 2)];
+        await mountTab();
         slot(8).dispatchEvent(ev()); await nextTick();
         expect(menu()).toEqual(['複製物品名', '複製物品 ID', '複製提示文字']);
         qa('[role="menuitem"]')[1].click(); await nextTick();
@@ -167,36 +852,5 @@ describe('EquipmentTab', () => {
         expect(menu()).toEqual(['複製物品名', '複製物品 ID', '複製提示文字', '切換 I／II']);
         qa('[role="menuitem"]')[3].click(); await nextTick();
         expect(document.querySelector('[data-pocket="11"]')).not.toBeNull();
-    });
-    it('panel row context menu copies "label value"', async () => {
-        const writeText = vi.fn().mockResolvedValue(undefined);
-        vi.stubGlobal('navigator', { clipboard: { writeText } });
-        ownerStats.value = panel();
-        mountTab();
-        const row = qa('[data-prow]').find(r => r.textContent!.includes('力量'))!;
-        row.dispatchEvent(ev()); await nextTick();
-        qa('[role="menuitem"]')[0].click(); await nextTick();
-        expect(writeText).toHaveBeenCalledWith('力量 5 + 3');
-    });
-    it('music view renders the analysis and keeps the manual input for the session', async () => {
-        mountTab();
-        await selectView(1);
-        expect(qa('[data-song]').length).toBeGreaterThan(0);
-        expect(document.body.textContent).toContain('普洛貓 !music');
-        // Open the title group and type into the first manual number field.
-        qa('.grp-hd').find(b => b.textContent!.includes('角色稱號效果'))!.click(); await nextTick();
-        const field = qa('[data-num]').find(e => e.closest('[data-group]')!.textContent!.includes('角色稱號效果'))!;
-        const input = (field.tagName === 'INPUT' ? field : field.querySelector('input')) as HTMLInputElement;
-        input.value = '8'; input.dispatchEvent(new Event('input')); input.dispatchEvent(new Event('blur')); await nextTick();
-        expect(loadManual().titleBattle).toBe(8);
-    });
-    it('music reset clears manual input back to defaults', async () => {
-        saveManual({ ...defaultManual(), titleBattle: 8, arcana: true });
-        mountTab();
-        await selectView(1);
-        q('[data-reset]').click(); await nextTick();
-        const saved = loadManual();
-        expect(saved.titleBattle).toBe(0);
-        expect(saved.arcana).toBe(false);
     });
 });

@@ -39,6 +39,14 @@ function makeDeps(overrides: Partial<TooltipDeps> = {}): TooltipDeps {
 }
 
 describe('buildTip', () => {
+    it('takes the special upgrade from the item before the metadata', () => {
+        const special = (h: Partial<Holder>) => buildTip(holder(h), makeDeps())?.special;
+        expect(special({ special: { type: 1024, level: 7 } })).toBe('特殊改造 R (7階段)');
+        expect(special({ special: { type: 512, level: 6 }, metadata: 'EHLV:4:3;' })).toBe('特殊改造 S (6階段)');
+        expect(special({ metadata: 'EHTY:4:1024;EHLV:4:5;' })).toBe('特殊改造 R (5階段)');
+        expect(special({ special: { type: 256, level: 3 } })).toBeUndefined();
+    });
+
     it('(a) 附加賦予的裝備：接頭/接尾效果值內嵌成「N (min~max)」範圍文字', () => {
         const h = holder({
             enchantPrefix: 100,
@@ -78,6 +86,22 @@ describe('buildTip', () => {
         expect(tip!.metalware[0].level).toBe(3);
         // (10 + (3-1)*5) * 1 = 20 → 「20 % 增加」
         expect(tip!.metalware[0].value).toBe('20 % 增加');
+    });
+
+    it('舊式細工：以 skill * 100 + var 查表，查無則顯示「未知細工」', () => {
+        const h = holder({ metalware: [
+            { id: 0, level: 20, code: 155, skill: 54306, var: 2 },
+            { id: 0, level: 4, code: 93, skill: 54306, var: 2 },
+            { id: 0, level: 1, code: 155, skill: 20011, var: 1 },
+        ] });
+        const deps = makeDeps({
+            metalwareMap: {
+                5430602: { name: '衝射', init: 1, per: 1, max: 20, standard: 1, isFloat: false, subDesc: '增加' },
+            },
+        });
+        const tip = buildTip(h, deps)!;
+        expect(tip.metalware.map(m => m.name)).toEqual(['衝射', '未知細工', '未知細工']);
+        expect(tip.metalware[0].value).toBe('20 增加');
     });
 
     it('(c) 遺物：kind-11 RelicEffects 行 + relicDesc（pocket 在 32-35）', () => {
@@ -243,6 +267,7 @@ describe('effectColumnText', () => {
 describe('pocketName', () => {
     it('names the fixed system pockets after iruneko pocket-id.csv', () => {
         expect(pocketName(5)).toBe('主裝備－衣服');
+        expect([12, 13, 14].map(pocketName)).toEqual(['主裝備－用途未定', '主裝備－背後副手', '主裝備－副手']);
         expect(pocketName(32)).toBe('遺物欄位1');
         expect(pocketName(61)).toBe('點數物品欄');
         expect(pocketName(66)).toBe('地下城物品裝備欄');

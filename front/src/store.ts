@@ -3,7 +3,8 @@ import { MabiDB } from '@/mabidb';
 import { ActorManager } from '@/eventActor';
 import { DamageCollectorManager } from '@/actionCollector';
 import type { TuairimReading } from '@/lib/tuairim';
-import type { ownerEquipmentItem, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
+import type { FarmRecord } from '@/lib/characterInfo';
+import type { ownerCondition, ownerEquipmentItem, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
 import { effectiveBossRaces, addBossRace, removeBossRace, hasBossRaceOverrides, type BossRaceOverrides } from '@/lib/bossRaces';
 import { settingsStorage } from '@/lib/settingsStorage';
 import { isTargetSort, type TargetSort } from '@/lib/targets';
@@ -66,8 +67,14 @@ export const captureStatus = ref<CaptureStatus | null>(null);
 // Equipment-analysis tab: the local character's worn set and stat panel, fed over the
 // socket (App.vue). Empty/null until the first 0x5209 snapshot.
 export const ownerEquipment = ref<ownerEquipmentItem[]>([]);
+/** Null until read; empty means read and none. */
+export const ownerTotems = ref<ownerEquipmentItem[] | null>(null);
 export const ownerStats = ref<ownerPanel | null>(null);
 export const ownerProfile = ref<OwnerProfile | null>(null);
+/** Null until received; empty means read and none. */
+export const ownerConditions = ref<ownerCondition[] | null>(null);
+/** Whether the local character's farm is on record; null until the first snapshot. */
+export const ownerFarm = ref<FarmRecord | null>(null);
 /** The local character's latest 信念值 reading; null until the server sends one. */
 export const tuairim = ref<TuairimReading | null>(null);
 export const ownerCharacterName = ref('');

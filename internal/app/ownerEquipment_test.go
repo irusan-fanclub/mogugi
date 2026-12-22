@@ -1,8 +1,11 @@
 package app
 
 import (
+	"bytes"
 	"encoding/hex"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -66,10 +69,10 @@ func TestIndexItemFromInventory_MatchesStore(t *testing.T) {
 		Balance: 60, Critical: 30, BagItemID: 5500008,
 		Colors:        [6]uint32{0xB3946E},
 		Metalware:     []packet.MetalwareEntry{{AbilityID: 4300106, Level: 8}},
-		PrefixEffects: []packet.EnchantEffect{{Code: 1, Value: 20, CondSkill: 21001, CondRank: 6}},
-		SuffixEffects: []packet.EnchantEffect{{Code: 16, Value: 5}},
-		BlessEffects:  []packet.EnchantEffect{{Code: 3, Value: 15}},
-		RelicEffects:  []packet.EnchantEffect{{Code: 178, Value: 7}},
+		PrefixEffects: []packet.EnchantEffect{{Code: 1, Value: 20, CondSkill: 21001, CondRank: 6, Func: 10}},
+		SuffixEffects: []packet.EnchantEffect{{Code: 16, Value: 5, Func: 10}},
+		BlessEffects:  []packet.EnchantEffect{{Code: 3, Value: 15, Func: 10}},
+		RelicEffects:  []packet.EnchantEffect{{Code: 178, Value: 7, Func: 10}},
 		Metadata:      "MDEF:f:3.5;MPROT:f:1.2;",
 	}
 	meta := entityMeta{Id: 7, Name: "測試角色", RaceId: 10002}
@@ -86,10 +89,13 @@ func TestIndexItemFromInventory_MatchesStore(t *testing.T) {
 	}
 }
 
-// TestEquipPockets_ExactSet pins the worn-slot set to the spec's 20 pockets;
-// a swapped/added/dropped id here silently changes what the 裝備分析 tab shows.
+// TestEquipPockets_ExactSet pins the worn-slot set; a swapped/added/dropped
+// id here silently changes what the gear tab receives.
 func TestEquipPockets_ExactSet(t *testing.T) {
-	want := []uint32{5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 32, 33, 34, 35, 51, 54, 62, 63, 64}
+	want := []uint32{
+		5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 32, 33, 34, 35,
+		43, 44, 45, 46, 47, 48, 51, 54, 62, 63, 64, 90, 91, 92,
+	}
 	if len(equipPockets) != len(want) {
 		t.Fatalf("equipPockets has %d keys, want %d", len(equipPockets), len(want))
 	}
@@ -98,7 +104,7 @@ func TestEquipPockets_ExactSet(t *testing.T) {
 			t.Fatalf("pocket %d missing from equipPockets", k)
 		}
 	}
-	for _, absent := range []uint32{14, 48, 90, 2, 2000} {
+	for _, absent := range []uint32{2, 2000} {
 		if equipPockets[absent] {
 			t.Fatalf("pocket %d must not be in equipPockets", absent)
 		}
@@ -584,7 +590,7 @@ func TestHandleStatTable_ThrottlesCurrentValuesOnly(t *testing.T) {
 
 func TestPanel_LifeMaxMod(t *testing.T) {
 	st := packet.StatTable{packet.StatLifeMaxBase: 100, packet.StatLifeMaxMod: 25}
-	pn := st.Panel()
+	pn := st.Panel(nil)
 	if pn.LifeMax != 125 || pn.LifeMaxMod != 25 {
 		t.Fatalf("LifeMax=%v LifeMaxMod=%v want 125 / 25", pn.LifeMax, pn.LifeMaxMod)
 	}
@@ -603,5 +609,214 @@ func TestSnapshotEvents_IncludesOwnerStats(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("initial batch lacks EventOwnerStats")
+	}
+}
+
+func statLimitsPacket(id uint64, str uint16) *packet.GamePacket {
+	msg := packet.Message{packet.NewMessageElemInt(10)}
+	for _, v := range []uint16{2375, 2375, 2375, str, 950, 950, 950, 950, 14, 4} {
+		msg = append(msg, packet.NewMessageElemShort(v))
+	}
+	return &packet.GamePacket{At: time.Unix(1000, 0), Op: packet.OpcodeMultiClassTotalBonus, Id: id, Msg: msg}
+}
+
+func TestStatLimits_LogsUnrecognisedOwnerBody(t *testing.T) {
+	var buf bytes.Buffer
+	old := logger.Writer()
+	logger.SetOutput(&buf)
+	defer logger.SetOutput(old)
+
+	p := newTestPublisher()
+	p.ownerId = 42
+	bad := statLimitsPacket(7, 950)
+	bad.Msg = bad.Msg[:3]
+	p.handlePacket(bad)
+	if buf.Len() != 0 {
+		t.Fatalf("foreign body logged: %q", buf.String())
+	}
+	bad.Id = 42
+	p.handlePacket(bad)
+	if !strings.Contains(buf.String(), "unrecognised stat limits body elems=3") {
+		t.Fatalf("log=%q", buf.String())
+	}
+}
+
+func TestStatLimits_OpcodeOfClientV175(t *testing.T) {
+	if packet.OpcodeMultiClassTotalBonus != 0xAF5A {
+		t.Fatalf("opcode = 0x%X, want 0xAF5A", uint32(packet.OpcodeMultiClassTotalBonus))
+	}
+}
+
+func TestStatLimits_RepublishOwnerPanel(t *testing.T) {
+	p := newTestPublisher()
+	p.ownerId = 42
+	delta := statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200)
+	delta.At = time.Unix(1000, 0)
+	p.handleStatTable(delta)
+
+	p.handlePacket(statLimitsPacket(7, 1))
+	if n := len(ownerStatsEvents(p)); n != 1 {
+		t.Fatalf("foreign limits published: %d events, want 1", n)
+	}
+	p.handlePacket(statLimitsPacket(42, 950))
+	evs := ownerStatsEvents(p)
+	if len(evs) != 2 || evs[1].Panel.Limits == nil || evs[1].Panel.Limits.Str != 950 {
+		t.Fatalf("events=%d, want a second one carrying the limits", len(evs))
+	}
+	// Equal parts and limits behind new pointers must still dedupe.
+	p.handlePacket(statLimitsPacket(42, 950))
+	p.handleStatTable(delta)
+	if n := len(ownerStatsEvents(p)); n != 2 {
+		t.Fatalf("unchanged panel republished: %d events, want 2", n)
+	}
+	// A current-value change stays throttled with pointer fields present.
+	life := statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLife), 60)
+	life.At = time.Unix(1000, 0)
+	p.handleStatTable(life)
+	if n := len(ownerStatsEvents(p)); n != 2 {
+		t.Fatalf("Life change in the same second republished: %d events, want 2", n)
+	}
+}
+
+func TestStatLimits_BeforeStatsAndOwnerChange(t *testing.T) {
+	p := newTestPublisher()
+	p.ownerId = 42
+	p.handlePacket(statLimitsPacket(42, 950))
+	if n := len(ownerStatsEvents(p)); n != 0 {
+		t.Fatalf("published without a stat table: %d", n)
+	}
+	p.handleStatTable(statPacket(42, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200))
+	evs := ownerStatsEvents(p)
+	if len(evs) != 1 || evs[0].Panel.Limits == nil {
+		t.Fatalf("limits received before the table are missing: %d events", len(evs))
+	}
+
+	p.setOwnerCharacter(43, "b")
+	p.handleStatTable(statPacket(43, packet.OpcodeStatUpdatePrivate, uint32(packet.StatLevel), 200))
+	evs = ownerStatsEvents(p)
+	if got := evs[len(evs)-1].Panel.Limits; got != nil {
+		t.Fatalf("limits kept across characters: %+v", got)
+	}
+}
+
+func totemEIDs(e *event.EventOwnerEquipment) []string {
+	out := []string{}
+	for _, it := range e.Totems {
+		out = append(out, it.EID)
+	}
+	return out
+}
+
+func TestOwnerTotems_ActivatedOnlySortedByEID(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerItemsLocked([]packet.InventoryItem{
+		{EID: 3, ItemID: 100, Pocket: 126, Metadata: "ITOTLV:4:1;ITOTACT:b:true;"},
+		{EID: 1, ItemID: 101, Pocket: 115, Metadata: "ITOTACT:b:true;"},
+		{EID: 2, ItemID: 102, Pocket: 115, Metadata: "ITOTACT:b:false;"},
+		{EID: 4, ItemID: 103, Pocket: 115},
+		{EID: 5, ItemID: 104, Pocket: 115, Metadata: "XITOTACT:b:true;"},
+	})
+	e := p.ownerEquipmentEventLocked(1)
+	if got := totemEIDs(e); !reflect.DeepEqual(got, []string{"1", "3"}) {
+		t.Fatalf("totems=%v want [1 3]", got)
+	}
+	if got := e.Totems[0]; got.Pocket != 115 || got.Item.(IndexItem).ID != 101 {
+		t.Fatalf("totem=%+v", got)
+	}
+}
+
+func TestOwnerTotems_NoneSerialisesAsEmptyArray(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerItemsLocked(nil)
+	b, err := json.Marshal(p.ownerEquipmentEventLocked(1))
+	if err != nil || !strings.Contains(string(b), `"Totems":[]`) {
+		t.Fatalf("json=%s err=%v", b, err)
+	}
+}
+
+// Activation and deactivation resend the item (0x5BD4) without touching the
+// worn set; each must still publish.
+func TestOwnerTotems_ToggleRepublishes(t *testing.T) {
+	const owner, eid = 4503599630022047, 22518904156276046
+	bin80 := make([]byte, 80)
+	le.PutUint32(bin80[0:], 115)
+	le.PutUint32(bin80[4:], 5110001)
+	record := func(metadata string) *packet.GamePacket {
+		return ownerItemRecordPacket(packet.OpcodeItemRecordSingle, owner, eid, bin80, make([]byte, 144), metadata)
+	}
+	p := newTestPublisher()
+	p.ownerId = owner
+	p.setOwnerItemsLocked(nil)
+
+	p.handleOwnerItemRecord(record("ITOTACT:b:true;"))
+	p.handleOwnerItemRecord(record("ITOTACT:b:true;")) // resend: deduped
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 1 || len(evs[0].Totems) != 1 {
+		t.Fatalf("after activation: %d events %+v", len(evs), evs)
+	}
+
+	p.handleOwnerItemRecord(record("ITOTACT:b:false;"))
+	evs = ownerEquipmentEvents(p)
+	if len(evs) != 2 || len(evs[1].Totems) != 0 {
+		t.Fatalf("after deactivation: %d events %+v", len(evs), evs)
+	}
+}
+
+func TestOwnerTotems_MoveWithinBagRepublishes(t *testing.T) {
+	const owner = 4503599630022047
+	p := newTestPublisher()
+	p.ownerId = owner
+	p.setOwnerItemsLocked([]packet.InventoryItem{{EID: 7, ItemID: 100, Pocket: 115, Metadata: "ITOTACT:b:true;"}})
+	p.publishOwnerEquipment(1)
+
+	p.handleOwnerItemMove(ownerItemMovePacket(owner, 7, 115, 126, 0, 0))
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 2 || len(evs[1].Totems) != 1 || evs[1].Totems[0].Pocket != 126 {
+		t.Fatalf("after move: %d events %+v", len(evs), evs)
+	}
+}
+
+// A source change drops the stat table, so a later delta cannot resurrect the
+// other source's base values.
+func TestSwitchReaderDropsStatTables(t *testing.T) {
+	_, pub, _ := sourceFixture(t)
+	pub.Lock()
+	pub.ownerId = 42
+	pub.statTables = map[uint64]packet.StatTable{42: {packet.StatStr: 999}}
+	pub.statLimits = &packet.StatLimits{Str: 950}
+	pub.Unlock()
+
+	pub.switchReader(nil, "live", true)
+
+	pub.Lock()
+	defer pub.Unlock()
+	if pub.statLimits != nil {
+		t.Errorf("limits kept: %+v", pub.statLimits)
+	}
+	if st, ok := pub.statTables[42]; ok {
+		t.Errorf("stat table kept: %v", st)
+	}
+}
+
+// Unread totems are null; read and none is [].
+func TestOwnerEquipmentTotemsNullUntilRead(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerCharacter(2, "b")
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 1 || evs[0].Totems != nil {
+		t.Fatalf("before a snapshot: %+v, want null totems", evs)
+	}
+
+	p.Lock()
+	p.setOwnerItemsLocked([]packet.InventoryItem{{EID: 9, Pocket: 6}})
+	p.Unlock()
+	p.publishOwnerEquipment(1)
+	evs = ownerEquipmentEvents(p)
+	raw, err := json.Marshal(evs[len(evs)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"Totems":[]`) {
+		t.Errorf("read without totems = %s", raw)
 	}
 }

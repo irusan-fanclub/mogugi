@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Generates src/lib/characterInfo.gen.ts: title names, talent names, the
-// grandmaster title per talent, and the arcana exp -> level thresholds.
+// Generates src/lib/characterInfo.gen.ts (title and talent names, grandmaster
+// titles, arcana exp thresholds).
 //
-// Regenerate: node front/scripts/gen-character-info.mjs [dataDir]
+// Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 //
-// dataDir defaults to a client extraction's `data/` folder; it must hold
+// arcanaDir (default dataDir) supplies the awakening thresholds: db/MultiClassCommon.xml.
+// dataDir is a client extraction's `data/` folder; it must hold
 // db/Title.xml, db/talenttitle.xml, db/MultiClassCommon.xml (UTF-16) and
 // local/xml/Title.taiwan.txt, local/xml/talenttitle.taiwan.txt (UTF-8 BOM).
 
@@ -12,7 +13,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const DEFAULT_DATA = 'D:/Projects/MabinogiProjects/mabi_it_workspace/tw169_extracted/data';
+const COMMAND = 'node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]';
 const OUT_PATH = path.resolve(import.meta.dirname, '..', 'src', 'lib', 'characterInfo.gen.ts');
 
 const utf16 = buf => {
@@ -73,19 +74,28 @@ export function parseGrandmasters(xml, loc) {
 // ClassLevelTable: row `level` holds the exp needed to reach level+1 (the
 // last row, level 50, is 0). Returns the thresholds for levels 1..49.
 export function parseClassLevels(xml) {
-    const rows = [...xml.matchAll(/<ClassLevelTable\s+level="(\d+)"\s+exp="(\d+)"/g)]
+    return expThresholds(xml, /<ClassLevelTable\s+level="(\d+)"\s+exp="(\d+)"/g);
+}
+
+// Same convention as ClassLevelTable, for the awakening levels.
+export function parseAwakeningLevels(xml) {
+    return expThresholds(xml, /<ArcanaAwakeningExpInfo\s+awakeningLevel="(\d+)"\s+exp="(\d+)"/g);
+}
+
+function expThresholds(xml, re) {
+    const rows = [...xml.matchAll(re)]
         .map(m => [Number(m[1]), Number(m[2])]).sort((a, b) => a[0] - b[0]);
     return rows.filter(([, exp]) => exp > 0).map(([, exp]) => exp);
 }
 
-function render({ titles, grandmasters, levels }) {
+function render({ titles, grandmasters, levels, awakening }) {
     const titleBody = [...titles].sort((a, b) => a[0] - b[0])
         .map(([id, name]) => `    ${id}: ${JSON.stringify(name)},`).join('\n');
     const gm = [...grandmasters].sort((a, b) => a[0] - b[0]);
     const gmNames = gm.map(([id, v]) => `    ${id}: ${JSON.stringify(v.name)},`).join('\n');
     const gmTitles = gm.map(([id, v]) => `    ${id}: ${v.title},`).join('\n');
     return `// GENERATED FILE - DO NOT EDIT.
-// Regenerate: node front/scripts/gen-character-info.mjs
+// Regenerate: ${COMMAND}
 // Source: Title.xml, talenttitle.xml, MultiClassCommon.xml + their taiwan locale files.
 
 /** Title id -> name (Title.xml). */
@@ -105,18 +115,38 @@ ${gmTitles}
 
 /** Arcana exp needed to reach level n+1, for n = 1..49 (ClassLevelList). */
 export const CLASS_LEVEL_EXP: number[] = [${levels.join(', ')}];
+
+/** Awakening exp needed to reach level n+1 (ArcanaAwakeningExpList). */
+export const AWAKENING_LEVEL_EXP: number[] = [${awakening.join(', ')}];
 `;
 }
 
+export function resolveDirs([dir, arcanaDir = dir], exists = fs.existsSync) {
+    if (!dir) throw new Error(`usage: ${COMMAND}`);
+    for (const d of [dir, arcanaDir]) if (!exists(d)) throw new Error(`folder not found: ${d}`);
+    return { dir, arcanaDir };
+}
+
 function main() {
-    const dir = process.argv[2] ?? DEFAULT_DATA;
+    const { dir, arcanaDir } = resolveDirs(process.argv.slice(2));
     const read = p => fs.readFileSync(path.join(dir, p));
     const titles = parseTitles(utf16(read('db/Title.xml')), parseLocale(read('local/xml/Title.taiwan.txt')));
     const grandmasters = parseGrandmasters(utf16(read('db/talenttitle.xml')), parseLocale(read('local/xml/talenttitle.taiwan.txt')));
     const levels = parseClassLevels(utf16(read('db/MultiClassCommon.xml')));
-    fs.writeFileSync(OUT_PATH, render({ titles, grandmasters, levels }));
-    console.log(`[gen-character-info] ${titles.size} titles, ${grandmasters.size} talents, ${levels.length} level thresholds -> ${OUT_PATH}`);
+    const readArcana = p => fs.readFileSync(path.join(arcanaDir, p));
+    const awakening = parseAwakeningLevels(utf16(readArcana('db/MultiClassCommon.xml')));
+    if (!awakening.length) throw new Error(`no awakening thresholds in ${arcanaDir}`);
+    fs.writeFileSync(OUT_PATH, render({ titles, grandmasters, levels, awakening }));
+    console.log(`[gen-character-info] ${titles.size} titles, ${grandmasters.size} talents, ${levels.length} level thresholds, `
+        + `${awakening.length} awakening thresholds -> ${OUT_PATH}`);
 }
 
 const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);
-if (isDirectRun) main();
+if (isDirectRun) {
+    try {
+        main();
+    } catch (e) {
+        console.error(`[gen-character-info] ${e.message}`);
+        process.exit(1);
+    }
+}

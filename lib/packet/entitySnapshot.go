@@ -142,9 +142,8 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 			}
 			end = j + 1
 		}
-		// After the two strings: Byte(count) + count x Bin(40)
-		// (Aura upgradeEffect): kind=7 metalware, kind=0 prefix effect
-		// line, kind=1 suffix effect line, kind=10 bless effect.
+		// After the two strings: Byte(count) + count x Bin(40) (Aura
+		// upgradeEffect); parseEffectBin and the parsers beside it list the kinds.
 		if j+3 < len(msg) && msg[j+2].Type() == MessageElemTypeString && msg[j+3].Type() == MessageElemTypeByte {
 			if cnt, ok := msg[j+3].Data().(uint8); ok {
 				end = j + 3
@@ -161,6 +160,10 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 						it.Metalware = append(it.Metalware, mw)
 						continue
 					}
+					if aw, ok := parseAwakeningBin(b); ok {
+						it.Awakening = append(it.Awakening, aw)
+						continue
+					}
 					if kind, eff, ok := parseEffectBin(b); ok {
 						switch kind {
 						case 0:
@@ -171,6 +174,12 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 							it.BlessEffects = append(it.BlessEffects, eff)
 						case 11:
 							it.RelicEffects = append(it.RelicEffects, eff)
+						case 6:
+							it.ArtisanEffects = append(it.ArtisanEffects, eff)
+						case 3:
+							it.UpgradeEffects = append(it.UpgradeEffects, eff)
+						case 5:
+							it.FireEffects = append(it.FireEffects, eff)
 						}
 					}
 				}

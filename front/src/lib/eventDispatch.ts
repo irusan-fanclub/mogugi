@@ -1,13 +1,16 @@
 import * as p from '@/protocols';
+import type { FarmRecord } from '@/lib/characterInfo';
 import type { TuairimReading } from '@/lib/tuairim';
 
 export interface EventSink {
     messageBox(text: string): void;
     ownerName(name: string): void;
     captureStatus(e: p.eventCaptureStatus): void;
-    ownerEquipment(items: p.eventOwnerEquipment['Items']): void;
+    ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[] | null): void;
     ownerStats(panel: p.eventOwnerStats['Panel']): void;
     ownerProfile(profile: p.ownerProfile): void;
+    ownerConditions(conditions: p.ownerCondition[] | null): void;
+    ownerFarm(farm: FarmRecord): void;
     tuairim(r: TuairimReading): void;
     sessionReset(reason: string): void;
     configChanged(cfg: Record<string, unknown>): void;
@@ -66,15 +69,25 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             case p.eventIdPartyChest:
                 sink.partyChest(event as p.eventPartyChest);
                 break;
-            case p.eventIdOwnerEquipment:
-                sink.ownerEquipment((event as p.eventOwnerEquipment).Items);
+            case p.eventIdOwnerEquipment: {
+                const e = event as p.eventOwnerEquipment;
+                sink.ownerEquipment(e.Items, e.Totems ?? null);
                 continue;
+            }
             case p.eventIdOwnerStats:
                 sink.ownerStats((event as p.eventOwnerStats).Panel);
                 continue;
             case p.eventIdOwnerProfile:
                 sink.ownerProfile((event as p.eventOwnerProfile).Profile);
                 continue;
+            case p.eventIdOwnerConditions:
+                sink.ownerConditions((event as p.eventOwnerConditions).conditions);
+                continue;
+            case p.eventIdOwnerFarm: {
+                const e = event as p.eventOwnerFarm;
+                sink.ownerFarm({ recorded: e.Recorded, count: e.Count, at: e.RecordedAt, items: e.Items ?? [] });
+                continue;
+            }
             case p.eventIdTuairim: {
                 const e = event as p.eventTuairim;
                 sink.tuairim({ value: e.Value, max: e.Max, at: e.At });

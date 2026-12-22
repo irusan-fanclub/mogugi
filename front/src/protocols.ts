@@ -45,6 +45,8 @@ export const eventIdSourceChanged = -4;
 export const eventIdHistoryEvicted = -5;
 export const eventIdBattleBoundary = -6;
 export const eventIdZone = -7;
+export const eventIdOwnerFarm = -8;
+export const eventIdOwnerConditions = -9;
 
 export type eventBase = {
     EventId: eventId;
@@ -250,10 +252,12 @@ export type eventCaptureStatus = eventBase & {
 /** One worn item of the local character; item is the /api/item-index shape. */
 export type ownerEquipmentItem = { pocket: number; eid: string; item: IndexItem };
 
-/** The local character's whole worn set; replaces, never patches. */
+/** The local character's whole worn set and activated totems; replaces, never patches. */
 export type eventOwnerEquipment = eventBase & {
     EventId: 23;
     Items: ownerEquipmentItem[];
+    /** Activated totems from any pocket; null when unread, missing from older recordings. */
+    Totems?: ownerEquipmentItem[] | null;
 }
 
 /** packet.Panel: what the wire determines of the character window. */
@@ -263,6 +267,8 @@ export type ownerPanel = {
     mana: number; manaMax: number; manaMaxMod: number;
     stamina: number; staminaMax: number; staminaMaxMod: number;
     level: number; cumulatedLevel: number; charType: number; abilityPoints: number;
+    /** Exploration level; missing from older recordings. */
+    exploLevel?: number;
     str: number; dex: number; int: number; will: number; luck: number;
     strMod: number; dexMod: number; intMod: number; willMod: number; luckMod: number;
     dualWield: boolean;
@@ -270,6 +276,39 @@ export type ownerPanel = {
     injuryMin: number; injuryMax: number; critical: number; balance: number;
     magicAttackMod: number; defenseMod: number; protectionMod: number;
     magicDefenseMod: number; magicProtectionMod: number;
+    /** Null before a snapshot; both are missing from older recordings. */
+    parts?: panelParts | null;
+    /** Null until the 0xAF5A arrives. */
+    limits?: statLimits | null;
+}
+
+/** Raw signed stat components; the orders follow packet.PanelParts. */
+export type panelParts = {
+    /** [*Base, *Mod, *BaseMod, melee *BaseMod] */
+    attackMin: number[]; attackMax: number[];
+    /** [*Base, *Mod, *BaseMod] */
+    balance: number[];
+    /** [*Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*] */
+    str: number[]; int: number[]; dex: number[]; will: number[]; luck: number[];
+    /** [*Base, *Mod, *BaseMod]; these four and armorPierce are missing from older recordings. */
+    defense?: number[]; protection?: number[];
+    /** [*Mod, *BaseMod] */
+    magicDefense?: number[]; magicProtection?: number[];
+    /** [*Mod] */
+    armorPierce?: number[];
+    base: { life: number; mana: number; stamina: number; defense: number; protection: number };
+    /** [min, max] per weapon type. */
+    weaponAttack: {
+        melee: number[]; range: number[]; dualGun: number[]; shuriken: number[];
+        combatTalent: number[]; archeryTalent: number[]; chainBlade: number[]; knuckle: number[];
+    };
+}
+
+/** How much the arcana total level raises each cap. */
+export type statLimits = {
+    life: number; mana: number; stamina: number;
+    str: number; int: number; dex: number; will: number; luck: number;
+    critical: number; balance: number;
 }
 
 export type eventOwnerStats = eventBase & {
@@ -283,11 +322,31 @@ export type ownerProfile = {
     talent: { grandmasterTalentId: number; ownedTitleIds: number[] } | null;
     multiClass: {
         currentClassId: number;
-        classes: { classId: number; exp: number; arcanaLevel: number }[];
+        /** awakeningExp is missing before client v175 and from older recordings. */
+        classes: { classId: number; exp: number; arcanaLevel: number; awakeningExp?: number }[];
     } | null;
+    /** Runes equipped on the current arcana; missing from older recordings. */
+    ogham?: { kind: number; level: number; options: number[]; slot: number }[] | null;
+    /** Skill id to raw rank; missing from older recordings. */
+    skillRanks?: Record<string, number> | null;
+    /** eid matches ownerEquipmentItem.eid; missing from older recordings. */
+    egoWeapons?: { eid: string; type: number; options: string }[] | null;
+    /** Stage 1..4 of 布蘿妮的祝福, 0 for none; missing from older recordings. */
+    blessing?: number | null;
+    /** 1 elf, 2 giant, 0 none or undecided; missing from older recordings. */
+    supportRace?: number | null;
 }
 
-/** The local character's titles, grandmaster talent and arcana; replaces, never patches. */
+/** One active condition of the local character; params are KEY:TYPE:VALUE; entries. */
+export type ownerCondition = { id: number; params: string };
+
+/** The local character's unexpired conditions, by id; replaces. Null when unread. */
+export type eventOwnerConditions = eventBase & {
+    EventId: -9;
+    conditions: ownerCondition[] | null;
+}
+
+/** The local character's titles, grandmaster talent, arcana, ogham runes, skill ranks and ego weapons; replaces, never patches. */
 export type eventOwnerProfile = eventBase & {
     EventId: 30;
     Profile: ownerProfile;
@@ -389,4 +448,14 @@ export type eventBattleBoundary = eventBase & {
 export type eventZone = eventBase & {
     EventId: -7;
     InDungeon: boolean;
+}
+
+/** Whether the local character's farm facilities are on record; RecordedAt is unix seconds. */
+export type eventOwnerFarm = eventBase & {
+    EventId: -8;
+    Recorded: boolean;
+    Count: number;
+    RecordedAt: number;
+    /** Missing from older recordings. */
+    Items?: { facilityId: number; metadata: string }[] | null;
 }

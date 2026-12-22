@@ -11,12 +11,14 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
+import { writeGearTables } from './gear-tables.mjs';
 
-const BUILD_VERSION = 9;
+const BUILD_VERSION = 11;
 
 const REGION = 'tw';
-const VER = 'v174';
-const TAG = `${REGION}-${VER}`;
+const VER = 'v175';
+// The release tag has a revision suffix that the asset name does not.
+const TAG = `${REGION}-${VER}.2`;
 const REPO = 'irusan-fanclub/mabitsequal-builds';
 const ASSET = `mabi_${REGION}_${VER}.sqlite`;
 const SHA_ASSET = `${ASSET}.sha256`;
@@ -311,6 +313,8 @@ function buildLeanTables(src, dst, sha) {
         tx();
         console.log(`[build-data] wrote ${rows.length} ${dstTable} rows.`);
     }
+
+    writeGearTables(src, dst);
 }
 
 async function writeManifest() {
@@ -344,9 +348,10 @@ async function verifyManifest() {
 
 async function main() {
     const { sha, path: srcPath } = await ensureSourceSqlite();
-    // Hash this script into the key too, so a schema/extraction change that
+    // Hash the extraction scripts into the key too, so a schema change that
     // forgets to bump BUILD_VERSION still invalidates the cached outputs.
-    const scriptSha = (await sha256File(new URL(import.meta.url))).slice(0, 12);
+    const scriptSha = (await Promise.all(['./build-data.mjs', './gear-tables.mjs']
+        .map(async f => (await sha256File(new URL(f, import.meta.url))).slice(0, 12)))).join('-');
     const arcanaFiles = await listArcanaFiles();
     if (arcanaFiles.length === 0) {
         throw new Error(`arcana icons: no icon_arcana_*.png found under ${ARCANA_ICON_SRC}`);

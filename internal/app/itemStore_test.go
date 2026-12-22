@@ -101,6 +101,18 @@ func TestReplaceBankTabScope(t *testing.T) {
 	}
 }
 
+func TestItemStore_SignedStats(t *testing.T) {
+	s := testStore(t)
+	if err := s.ReplaceStorage(entityMeta{Id: 1, Name: "a"}, "inventory", signedStatItems()); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := s.ReadIndex()
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkSignedStats(t, idx[0].Items)
+}
+
 func TestSetAccount(t *testing.T) {
 	s := testStore(t)
 	_ = s.ReplaceStorage(entityMeta{Id: 1, Name: "角色A"}, "inventory", storeItems(1))

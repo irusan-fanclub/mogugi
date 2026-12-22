@@ -1,7 +1,7 @@
 // itemTooltip: 純函式（無框架、無反應式依賴）組出遊戲風 tooltip 的領域邏輯。
 // buildTip / displayName 皆以 deps 物件注入所需的名稱對照表與 helper，
 // 由 itemIndex.vue 傳入反應式 map 的 .value。
-import { parseItemMetadata, type Holder, type IndexEnchantEffect } from './itemIndex';
+import { parseItemMetadata, type Holder, type IndexEnchantEffect, type IndexMetalware } from './itemIndex';
 import type { EnchantInfo, ItemUpgrade, ManualForm, MetalwareAbility } from '@/store';
 import { MAGIC_CIRCLE_ABILITIES } from './magicCircleAbilities.gen';
 
@@ -93,7 +93,7 @@ export function isRelicPocket(pocket?: number): boolean {
 const POCKET_NAMES: Record<number, string> = {
     1: '游標／手上', 2: '普通物品欄', 3: '外觀－臉型', 4: '外觀－髮型',
     5: '主裝備－衣服', 6: '主裝備－手部', 7: '主裝備－腳部', 8: '主裝備－頭部', 9: '主裝備－長袍',
-    10: '主裝備－主手', 11: '主裝備－背後主手', 12: '主裝備－背後副手', 13: '主裝備－副手',
+    10: '主裝備－主手', 11: '主裝備－背後主手', 12: '主裝備－用途未定', 13: '主裝備－背後副手', 14: '主裝備－副手',
     16: '主裝備－左邊飾品', 17: '主裝備－右邊飾品',
     23: '任務欄', 24: '失物招領中心', 31: '塔拉拍賣得標存放處',
     32: '遺物欄位1', 33: '遺物欄位2', 34: '遺物欄位3', 35: '遺物欄位4',
@@ -147,6 +147,17 @@ export interface Tip {
     metalware: TipMetalware[];
     colorGroups: { label: string; colors: string[] }[];
 }
+
+// Old-style metalware (id 0) of code 155 is keyed by skill * 100 + var.
+export function metalwareAbility(
+    m: IndexMetalware, map: Record<number, MetalwareAbility>,
+): MetalwareAbility | undefined {
+    if (m.id) return map[m.id];
+    return m.code === 155 ? map[m.skill! * 100 + m.var!] : undefined;
+}
+
+export const metalwareName = (m: IndexMetalware, a?: MetalwareAbility): string =>
+    a?.name ?? (m.id ? `#${m.id}` : '未知細工');
 
 // displayName: 仿遊戲命名——
 //   卷軸/魔法粉（給予賦予）：「魔力賦予卷軸 - 生命」（物品名 - 賦予名）
@@ -262,9 +273,10 @@ export function buildTip(h: Holder, deps: TooltipDeps): Tip | null {
         const vals = f.slice(2).map(v => (Number(v) > 0 ? `+${v}` : v)).join(', ');
         upgrades.push(`${deps.itemUpgradeMap[upId]?.name ?? `改造#${upId}`}（${vals}）`);
     }
-    // 特殊改造（EHTY 1024=R / 512=S 🟡，EHLV=階段）與聚能（IMEEL/IMEEML）。
-    const special = meta.EHLV
-        ? `特殊改造 ${meta.EHTY === '1024' ? 'R' : meta.EHTY === '512' ? 'S' : ''} (${meta.EHLV}階段)`
+    // Special upgrade (type 1024 = R, 512 = S, 256 = none): some items have a level but no EHTY/EHLV. Erg is IMEEL/IMEEML.
+    const up = h.special ?? { type: Number(meta.EHTY), level: meta.EHLV };
+    const special = up.level && up.type !== 256
+        ? `特殊改造 ${up.type === 1024 ? 'R' : up.type === 512 ? 'S' : ''} (${up.level}階段)`
         : null;
     const energy = meta.IMEEL
         ? `聚能 等級 ${meta.IMEEL}/${meta.IMEEML ?? '?'}`
@@ -290,14 +302,14 @@ export function buildTip(h: Holder, deps: TooltipDeps): Tip | null {
     // 細緻工匠：顯示值 = (init + (level-1) × per) × standard，
     // IsFloat 補兩位小數，後綴 SubDesc（"m 增加" / "% 增加"）。
     const metalware: TipMetalware[] = (h.metalware ?? []).map(m => {
-        const a = deps.metalwareMap[m.id];
+        const a = metalwareAbility(m, deps.metalwareMap);
         let text: string | null = null;
         if (a) {
             const v = (a.init + (m.level - 1) * a.per) * (a.standard || 1);
             text = `${a.isFloat ? v.toFixed(2) : Math.round(v)} ${a.subDesc}`;
         }
         return {
-            name: a?.name ?? `#${m.id}`,
+            name: metalwareName(m, a),
             level: m.level,
             max: a?.max || 20,
             value: text,

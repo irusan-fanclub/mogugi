@@ -1,0 +1,62 @@
+// Types of the vendored total.js.
+import type { GearStatKey } from '@/lib/gearStats';
+import type { GearData } from './data.js';
+import type { StatTotal } from './info.js';
+import type { Gear } from './normalize.js';
+import type { Effect } from './sources.js';
+
+/** A stat without a value has no key. */
+export type Stats = Partial<Record<GearStatKey, number>>;
+
+export type GroupId =
+    | 'weapon' | 'armour' | 'title' | 'relic' | 'echo' | 'ogham' | 'aura'
+    | 'farm' | 'totem' | 'skill' | 'passive' | 'condition' | 'blessing' | 'talent' | 'arcana' | 'mastery' | 'eweca' | 'converted';
+
+/** Which fields a row has depends on its group. */
+export interface SourceRow {
+    label: string;
+    /** Undefined for a title whose table row has no name. */
+    name: string | null | undefined;
+    stats: Stats;
+    pocket?: number;
+    /** Ogham rune slot, 1-5. */
+    slot?: number;
+    itemId?: number | null;
+    /** Farm rows only. */
+    key?: string;
+    /** Farm rows only: a better model of its kind gives more, so this one counts for nothing. */
+    covered?: boolean;
+    /** Ogham rows only. */
+    kind?: number;
+    text?: string | null;
+    /** Already counted in the character base, so not added. */
+    inBase?: true;
+    /** Lines that have no stat column. */
+    unmapped?: number;
+    /** Item rows only: enchant conditions that cannot be told and are counted as met. */
+    assumed?: number;
+    /** Arcana skill rates of the reforges. */
+    rates?: { name: string; value: number | null }[];
+}
+
+export interface SourceGroup {
+    id: GroupId;
+    name: string;
+    note?: string;
+    rows: SourceRow[];
+    sum: Stats;
+    /** True when any row is inBase. */
+    inBase: boolean;
+}
+
+export interface SourceTable {
+    groups: SourceGroup[];
+    totals: Record<GearStatKey, StatTotal>;
+    /** Server sum that no source explains; null when it cannot be told. */
+    unclassified: Record<GearStatKey, number | null>;
+}
+
+export function sourceTable(gear: Gear, data: GearData, options?: {
+    weaponSet?: 'I' | 'II';
+    manualFarm?: { name: string | null; effects: Effect[] }[];
+}): SourceTable;

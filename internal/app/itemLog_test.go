@@ -1,8 +1,10 @@
 package app
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -103,9 +105,56 @@ func TestWriteAndReadItemIndex_MetalwareAndStats(t *testing.T) {
 	if it.Durability != 8000 || it.DurabilityMax != 8000 || it.Defense != 1 || it.AttackMin != 1 || it.AttackMax != 7 {
 		t.Fatalf("stats=%+v", it)
 	}
-	if len(it.Metalware) != 2 || it.Metalware[0] != (IndexMetalware{4300106, 8}) || it.Metalware[1] != (IndexMetalware{3501002, 13}) {
+	if len(it.Metalware) != 2 || it.Metalware[0] != (IndexMetalware{ID: 4300106, Level: 8}) || it.Metalware[1] != (IndexMetalware{ID: 3501002, Level: 13}) {
 		t.Fatalf("metalware=%+v", it.Metalware)
 	}
+}
+
+// signedStatItems covers negative stats and values stored by older builds:
+// protection with the effective range on top, unsigned balance and critical.
+func signedStatItems() []packet.InventoryItem {
+	return []packet.InventoryItem{
+		{ItemID: 1, Qty: 1, Container: "bag", PosX: 0, Protection: -3, Balance: -5, Critical: -2},
+		{ItemID: 2, Qty: 1, Container: "bag", PosX: 1, Protection: 800 << 16},
+		{ItemID: 3, Qty: 1, Container: "bag", PosX: 2, Protection: 800<<16 | 34},
+		{ItemID: 4, Qty: 1, Container: "bag", PosX: 3, Protection: 800<<16 | 0xfffd},
+		{ItemID: 5, Qty: 1, Container: "bag", PosX: 4, Balance: 251, Critical: 254},
+	}
+}
+
+func checkSignedStats(t *testing.T, items []IndexItem) {
+	t.Helper()
+	got := map[uint32][3]int32{}
+	for _, it := range items {
+		got[it.ID] = [3]int32{it.Protection, it.Balance, it.Critical}
+	}
+	want := map[uint32][3]int32{1: {-3, -5, -2}, 2: {0, 0, 0}, 3: {34, 0, 0}, 4: {-3, 0, 0}, 5: {0, -5, -2}}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("protection/balance/critical = %v, want %v", got, want)
+	}
+}
+
+func TestItemLog_SignedStats(t *testing.T) {
+	dir := t.TempDir()
+	if err := writeEntityCSVTo(dir, &packet.EntitySnapshot{Name: "a", Items: signedStatItems()}); err != nil {
+		t.Fatal(err)
+	}
+	idx, err := readItemIndexFrom(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkSignedStats(t, idx[0].Items)
+
+	// The export written from the index reads back the same.
+	exported := t.TempDir()
+	if err := writeIndexEntityCSV(exported, idx[0]); err != nil {
+		t.Fatal(err)
+	}
+	again, err := readItemIndexFrom(exported)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkSignedStats(t, again[0].Items)
 }
 
 func TestWriteAndReadItemIndex_AllColumns(t *testing.T) {
@@ -286,5 +335,35 @@ func TestWriteEntitySnapshot_UsesItemsLogDir(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(dir, "汪汪.csv")); err != nil {
 		t.Fatalf("csv not written: %v", err)
+	}
+}
+
+func TestIndexItemFromInventory_OldMetalwareAndAwakening(t *testing.T) {
+	got, err := json.Marshal(indexItemFromInventory(packet.InventoryItem{
+		ItemID: 17872,
+		Metalware: []packet.MetalwareEntry{
+			{Level: 20, SkillEffect: &packet.SkillEffect{Code: 155, Skill: 54306, Var: 2}},
+			{Level: 4, SkillEffect: &packet.SkillEffect{Code: 93}},
+			{AbilityID: 4300106, Level: 8},
+		},
+		Awakening: []packet.Awakening{{Code: 155, Level: 20, Skill: 54307}},
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"metalware":[{"id":0,"level":20,"code":155,"skill":54306,"var":2},{"id":0,"level":4,"code":93,"skill":0,"var":0},{"id":4300106,"level":8}]`,
+		`"awakening":[{"code":155,"level":20,"skill":54307,"var":0}]`,
+	} {
+		if !strings.Contains(string(got), want) {
+			t.Fatalf("json=%s missing %s", got, want)
+		}
+	}
+	plain, err := json.Marshal(indexItemFromInventory(packet.InventoryItem{ItemID: 1}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(plain), "awakening") || strings.Contains(string(plain), "metalware") {
+		t.Fatalf("json=%s", plain)
 	}
 }

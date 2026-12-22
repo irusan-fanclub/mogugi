@@ -1,0 +1,100 @@
+// A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
+// finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
+// the page shows as "not read".
+import { EFFECT_LISTS } from './keys.js';
+import { isPacked, unpackRanks } from './ranks.js';
+
+const MAX_RANK = 100; // skills end at 18; loops run up to the rank
+
+const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
+const isNumber = Number.isFinite;
+
+/** Only the numbers and booleans directly in an object. */
+const scalars = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => isNumber(v) || typeof v === 'boolean'));
+
+/** Sets out[key] to what make() accepts, or removes it: scalars() may have copied a number that belongs to a list. */
+function take(out, from, key, make) {
+  const v = make(from[key]);
+  if (v !== undefined && v !== null) out[key] = v; else delete out[key];
+}
+const text = (v) => (typeof v === 'string' ? v : undefined);
+const object = (make) => (v) => (isObject(v) ? make(v) : undefined);
+const listOf = (make) => (v) => (Array.isArray(v) ? v.map(make).filter((x) => x !== undefined) : undefined);
+const numbers = listOf((v) => (isNumber(v) ? v : undefined));
+/** Positions matter here, so an unread number stays as null. */
+const positions = (v) => (Array.isArray(v) ? v.map((n) => (isNumber(n) ? n : null)) : undefined);
+/** Rows of plain numbers that must have all of `needed`. */
+const rows = (...needed) => listOf((v) => (isObject(v) && needed.every((k) => isNumber(v[k])) ? scalars(v) : undefined));
+
+const panel = object((v) => {
+  const out = scalars(v);
+  take(out, v, 'limits', object(scalars));
+  take(out, v, 'parts', object((parts) => {
+    const p = {};
+    for (const key of Object.keys(parts)) take(p, parts, key, (x) => (Array.isArray(x) ? positions(x) : undefined));
+    take(p, parts, 'base', object(scalars));
+    take(p, parts, 'weaponAttack', object((w) => {
+      const kinds = {};
+      for (const key of Object.keys(w)) take(kinds, w, key, positions);
+      return kinds;
+    }));
+    return p;
+  }));
+  return out;
+});
+
+const profile = object((v) => {
+  const out = {};
+  take(out, v, 'supportRace', (n) => (isNumber(n) ? n : undefined));
+  take(out, v, 'titles', object(scalars));
+  take(out, v, 'talent', object((t) => {
+    const talent = scalars(t);
+    take(talent, t, 'ownedTitleIds', numbers);
+    return talent;
+  }));
+  take(out, v, 'multiClass', object((m) => {
+    const multi = scalars(m);
+    take(multi, m, 'classes', rows('classId'));
+    return multi;
+  }));
+  return out;
+});
+
+/** Effect lines; cond is kept only whole. */
+const effects = listOf((v) => {
+  if (!isObject(v) || !isNumber(v.code) || !isNumber(v.value)) return undefined;
+  const out = scalars(v);
+  take(out, v, 'cond', object(({ func, a, b }) => ([func, a, b].every(isNumber) ? { func, a, b } : undefined)));
+  return out;
+});
+
+const item = (v) => {
+  const out = scalars(v);
+  for (const key of EFFECT_LISTS) take(out, v, key, effects);
+  take(out, v, 'metalware', rows('id', 'level'));
+  take(out, v, 'awakening', rows('code', 'level'));
+  take(out, v, 'metadata', text);
+  take(out, v, 'special', object(({ type, level }) => (isNumber(type) && isNumber(level) ? { type, level } : undefined)));
+  return out;
+};
+const entries = listOf((v) => (isObject(v) && isNumber(v.pocket) && isObject(v.item) && isNumber(v.item.id) ? { ...scalars(v), item: item(v.item) } : undefined));
+
+const ranks = object((v) => (isPacked(v) ? unpackRanks(v) : Object.fromEntries(Object.entries(v)
+  .filter(([id, rank]) => /^\d+$/.test(id) && Number.isInteger(rank) && rank >= 0 && rank <= MAX_RANK))));
+
+const farm = listOf((v) => (isObject(v) && isNumber(v.facility) ? { ...scalars(v), text: text(v.text) ?? '' } : undefined));
+const conditions = listOf((v) => (isObject(v) && isNumber(v.id) ? { ...scalars(v), params: text(v.params) ?? '' } : undefined));
+const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined);
+const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
+const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
+
+/** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
+export function normalizeGear(gear) {
+  const out = {};
+  const fields = {
+    v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing,
+  };
+  for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
+  return out;
+}

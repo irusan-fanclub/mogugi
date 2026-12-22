@@ -79,8 +79,11 @@ type eventPublisher struct {
 	ownerItems       map[uint64]packet.InventoryItem // local character's items by ItemEID (0x5209 + equip changes); nil until a snapshot
 	lastOwnerPanel   *packet.Panel                   // last EventOwnerStats payload, for dedupe
 	lastOwnerStatsAt int64                           // unix-second of lastOwnerPanel's publish, for the current-value throttle
+	statLimits       *packet.StatLimits              // owner's 0xAF5A cap bonuses; nil until received
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
+	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
+	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
 	preparingSkill   uint16                          // skillId from the last 0x6984; consumed and cleared by 0x698B
 	// Last published skill use, for collapsing the server's double-send of
@@ -106,6 +109,15 @@ type eventPublisher struct {
 	hist eventHistory
 	// inWhitelistRun is true while inside a whitelisted dungeon run.
 	inWhitelistRun atomic.Bool
+
+	// The owner's conditions (guarded by the mutex); see ownerConditions.go.
+	ownerConds map[uint32]packet.OwnerCondition        // by id; nil until a snapshot reads them
+	condSent   []packet.OwnerCondition                 // last published list; nil if none or null
+	condForce  bool                                    // publish the next list even if it equals condSent
+	condStop   func() bool                             // stops the armed publish timer, else nil
+	condGen    int                                     // outdates timers that Stop was too late for
+	condAt     int64                                   // packet time of the last change
+	condAfter  func(time.Duration, func()) func() bool // test hook for time.AfterFunc
 }
 
 // dynRegion is the static region a dynamic dungeon instance was cloned from.
@@ -407,8 +419,13 @@ drainLoop:
 	t.ownerItems = nil
 	t.lastOwnerPanel = nil
 	t.lastOwnerStatsAt = 0
+	t.statTables = nil // another source's base values must not take its deltas
+	t.statLimits = nil
 	t.lastOwnerEquip = nil
+	t.lastOwnerTotems = nil
 	t.ownerProfile = nil
+	t.ownerFarm = nil
+	t.dropOwnerConditionsLocked()
 	t.lastTuairim = nil
 	t.clock = serverClock{}
 	t.bardsongBuffs = nil
@@ -943,6 +960,12 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeEquipTitleReply:
 		t.handleEquipTitleReply(p)
 
+	case packet.OpcodePrivateFarm:
+		t.handlePrivateFarm(p)
+
+	case packet.OpcodeMultiClassTotalBonus:
+		t.handleStatLimits(p)
+
 	case packet.OpcodeBeautyRoomList:
 		t.handleBeautyRoom(p)
 
@@ -975,6 +998,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 			t.publish(stats)
 		}
 		t.publishOwnerProfile(p)
+		t.publishOwnerFarm(snap.Id, p.At.Unix())
 		// An empty snapshot keeps the previous set, like the item store does.
 		if len(snap.Items) > 0 {
 			t.Lock()
@@ -1161,8 +1185,12 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.ownerItems = nil // a different character: its items are gone
 		t.lastOwnerPanel = nil
 		t.lastOwnerStatsAt = 0
+		t.statLimits = nil
 		t.lastOwnerEquip = nil
+		t.lastOwnerTotems = nil
 		t.ownerProfile = nil
+		t.ownerFarm = nil
+		t.dropOwnerConditionsLocked()
 		t.lastTuairim = nil
 	}
 	t.ownerId = id
@@ -1668,6 +1696,7 @@ func (t *eventPublisher) handleConditionUpdate(p *packet.GamePacket) {
 		logger.Println("ParseCharacterConditionPacket failed:", err)
 		return
 	}
+	t.updateOwnerCondition(p, cond)
 
 	t.Lock()
 	// Only a fresh cast gives a usable sample; updates of an active buff keep
@@ -2169,7 +2198,7 @@ func (t *eventPublisher) panelOf(id uint64) (packet.Panel, bool) {
 	if !ok {
 		return packet.Panel{}, false
 	}
-	return st.Panel(), true
+	return st.Panel(nil), true
 }
 
 // mapChangeLine composes the map-change log line. base and mission are the
@@ -2747,19 +2776,7 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 	if t.ownerId != 0 {
 		initial = append(initial, t.partyEventLocked(t.ownerId))
 	}
-	if len(t.ownerItems) > 0 {
-		initial = append(initial, t.ownerEquipmentEventLocked(now))
-	}
-	if ownerStats := t.ownerStatsLocked(now); ownerStats != nil {
-		initial = append(initial, ownerStats)
-	}
-	if t.ownerProfile != nil {
-		initial = append(initial, t.ownerProfileEventLocked(now))
-	}
-	// Keeps its own At: the client extrapolates the gauge from it.
-	if t.lastTuairim != nil {
-		initial = append(initial, t.lastTuairim)
-	}
+	initial = append(initial, t.ownerStateLocked(now)...)
 
 	// Seed a late-attaching client with the current capture status; live
 	// publishes only fire on change (mirrors the maxLifeSeen ride-along above).
@@ -2771,6 +2788,34 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 	}
 	if z := t.zoneEvt.Load(); z != nil && !playersOnly {
 		initial = append(initial, z)
+	}
+	return initial
+}
+
+// ownerStateLocked is the cached gear, stats, profile, farm and gauge of the
+// current owner. Caller holds the lock.
+func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
+	var initial []event.IEvent
+	if len(t.ownerItems) > 0 {
+		initial = append(initial, t.ownerEquipmentEventLocked(now))
+	}
+	if ownerStats := t.ownerStatsLocked(now); ownerStats != nil {
+		initial = append(initial, ownerStats)
+	}
+	if t.ownerProfile != nil {
+		initial = append(initial, t.ownerProfileEventLocked(now))
+	}
+	if t.ownerFarm != nil {
+		initial = append(initial, t.ownerFarm)
+	}
+	if t.ownerConds != nil {
+		initial = append(initial, t.ownerConditionsEventLocked(now))
+		// This client may be ahead of the others: let the next change through.
+		t.condForce = true
+	}
+	// Keeps its own At: the client extrapolates the gauge from it.
+	if t.lastTuairim != nil {
+		initial = append(initial, t.lastTuairim)
 	}
 	return initial
 }
@@ -2844,6 +2889,10 @@ func (t *eventPublisher) addClientWithHistory(ctx context.Context, ch chan []eve
 		}
 	}
 	backlog = append(backlog, chunks...)
+	// The owner changes in the history make a client drop the lead's state.
+	if state := t.ownerStateLocked(time.Now().Unix()); len(state) > 0 {
+		backlog = append(backlog, state)
+	}
 	if o.filter != nil {
 		kept := backlog[:0:0]
 		for _, b := range backlog {

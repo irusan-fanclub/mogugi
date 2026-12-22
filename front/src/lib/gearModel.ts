@@ -1,0 +1,237 @@
+// gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
+import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
+import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
+import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
+import { itemEffects, totemList } from '@/vendor/gear/sources.js';
+import { artisanEffects, upgradeEffects } from '@/vendor/gear/bonuses.js';
+import { WEAPON_POCKETS } from './equipBoard';
+import { buildGear, type GearInput } from './gearCode';
+import type { GearStatKey } from './gearStats';
+
+export const IN_BASE_LABEL = '已含在基礎素質';
+/** The groups the source board lists under 其他加成. */
+export const OTHER_SOURCES: GroupId[] = [
+    'title', 'skill', 'passive', 'condition', 'blessing', 'talent', 'arcana', 'mastery', 'eweca',
+];
+
+export interface GearTotal {
+    value: number | null;
+    partial?: string;
+    capUnknown?: boolean;
+}
+
+export interface GearRow {
+    /** Unique and stable within a model. */
+    key: string;
+    label: string;
+    name: string | null;
+    pocket?: number;
+    slot?: number;
+    itemId?: number;
+    /** Already counted in the character base, so not added. */
+    inBase: boolean;
+    stats: Stats;
+    /** Lines that have no stat column. */
+    unmapped: number;
+    /** A farm model that a better one overrides, so it gives nothing. */
+    covered: boolean;
+    /** A pet house slot among the farm rows. */
+    pet: boolean;
+    /** Why a farm row gives nothing, in short. */
+    state?: string;
+    /** Texts of enchant conditions that cannot be told, so their lines are counted. */
+    open?: string[];
+    /** Texts of enchant lines whose condition is not met. */
+    inactive?: string[];
+}
+
+/** The module tells a slot without a pet only in its label; the key `pet:…` marks a slot. */
+function farmState({ key, label, covered }: SourceRow): string | undefined {
+    if (key?.startsWith('pet:') && label.includes('沒有寵物')) return '沒有寵物';
+    return covered ? '有更高的，未生效' : undefined;
+}
+
+/**
+ * Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet).
+ * A pet whose effect has no stat column is still at work.
+ */
+export const isDimmed = (group: GroupId, row: GearRow) =>
+    row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped));
+
+export interface GearGroup {
+    id: GroupId;
+    label: string;
+    note?: string;
+    /** It has rows and all of them are in the base. */
+    inBase: boolean;
+    rows: GearRow[];
+    sum: Stats;
+}
+
+export interface GearModel {
+    groups: GearGroup[];
+    totals: Record<GearStatKey, GearTotal>;
+    /** Server sum that no source explains; null when it cannot be told. */
+    unclassified: Record<GearStatKey, number | null>;
+}
+
+export interface GearTables {
+    data: GearData;
+    failed: string[];
+    version: string | null;
+}
+
+export interface GearTableSource {
+    getGearTable(name: string): Promise<Row[]>;
+    getGameVersion(): Promise<string | null>;
+}
+
+const loads = new WeakMap<GearTableSource, Promise<GearTables>>();
+
+/** Never rejects. Only a load without failed tables is kept; otherwise the next call reads again. */
+export function loadGearTables(db: GearTableSource): Promise<GearTables> {
+    let load = loads.get(db);
+    if (!load) {
+        load = Promise.all([
+            loadGearData(name => db.getGearTable(name)),
+            db.getGameVersion().catch(() => null),
+        ]).then(([{ data, failed }, version]) => {
+            if (failed.length) loads.delete(db);
+            return { data, failed, version };
+        }).catch(() => {
+            // Building the data can throw on rows of an unexpected shape.
+            loads.delete(db);
+            return { data: buildGearData({}), failed: [...TABLES], version: null };
+        });
+        loads.set(db, load);
+    }
+    return load;
+}
+
+// The module's texts assume a pasted code; here the values come from the packets.
+export const REWORDED: Record<string, string> = {
+    由代碼帶入: '由封包帶入',
+    '代碼沒有這一項，當作 0': '沒讀到，當作 0',
+    '輸出代碼當下的狀態，到期就沒有': '目前的狀態，到期就沒有',
+};
+const reword = (text: string) => REWORDED[text] ?? text;
+
+/**
+ * A row on a pocket is keyed by it; a second one there (the ego weapon) gets a suffix.
+ * emptyPockets: the module gives an empty slot none, by row index. totemIds: eids in row order.
+ */
+export function adaptRows(group: SourceGroup, pockets: Map<number, number>, emptyPockets: number[], totemIds: string[]): GearRow[] {
+    return group.rows.map((r: SourceRow, index) => {
+        const pocket = r.pocket ?? emptyPockets[index];
+        let key = r.slot !== undefined ? `ogham:${r.slot}` : `${group.id}:${index}`;
+        if (group.id === 'totem') key = `totem:${totemIds[index]}`;
+        if (pocket !== undefined) {
+            const n = (pockets.get(pocket) ?? 0) + 1;
+            pockets.set(pocket, n);
+            key = n === 1 ? `p:${pocket}` : `p:${pocket}:${n}`;
+        }
+        const row: GearRow = {
+            key, label: reword(r.label), name: r.name ? reword(r.name) : null,
+            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
+            pet: !!r.key?.startsWith('pet:'),
+        };
+        if (pocket !== undefined) row.pocket = pocket;
+        if (r.slot !== undefined) row.slot = r.slot;
+        if (r.itemId != null) row.itemId = r.itemId;
+        const state = group.id === 'farm' ? farmState(r) : undefined;
+        if (state) row.state = state;
+        return row;
+    });
+}
+
+/** The groups whose rows are worn items, so their effect lines have conditions to tell. */
+const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
+
+/** '' for a condition the module has no words for: a clause in ASCII, or its own 條件不明. */
+const conditionText = ({ text }: { text: string }) => (/^([\x20-\x7e]*|條件不明)$/.test(text) ? '' : text);
+
+/**
+ * The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing.
+ * artisan: the module counts those lines on weapons and armour only, in rows of their own.
+ */
+function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean, artisan: boolean) {
+    const entry = gear.items?.find(e => e.pocket === row.pocket);
+    if (!entry) return;
+    const where = { pocket: entry.pocket };
+    const own = [itemEffects(entry, gear, { optionsets: data.optionsets }), upgradeEffects(entry.item, gear, where)];
+    const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
+    const open = [...(assumed ? own : []), ...extra].flatMap(c => c.open);
+    const inactive = [...own, ...extra].flatMap(c => c.inactive);
+    if (open.length) row.open = open.map(c => conditionText(c) || '條件不明');
+    if (inactive.length) row.inactive = inactive.map(conditionText);
+}
+
+/** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
+export function unreadSources(
+    { profile, totems, farm, conditions }: Pick<GearInput, 'profile' | 'totems' | 'farm' | 'conditions'>,
+): string[] {
+    if (!profile) return [];
+    const sources: [string, unknown][] = [
+        ['農場物品', farm?.recorded ? farm : null],
+        ['稱號', profile.titles],
+        ['才能', profile.talent],
+        ['秘法', profile.multiClass],
+        ['技能段位', profile.skillRanks],
+        ['歐甘符文', profile.ogham],
+        ['精靈武器', profile.egoWeapons],
+        ['圖騰', totems],
+        ['布蘿妮的祝福', profile.blessing],
+        ['活動增益', conditions],
+    ];
+    return sources.filter(([, value]) => value == null).map(([name]) => name);
+}
+
+/** set: 0 = weapon set I, 1 = II. */
+export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, set: 0 | 1): GearModel {
+    const gear = normalizeGear(buildGear(input));
+    const table = sourceTable(gear, tables.data, { weaponSet: set ? 'II' : 'I' });
+    const pockets = new Map<number, number>();
+    const emptyPockets: Partial<Record<GroupId, number[]>> = {
+        weapon: [WEAPON_POCKETS.wl[set], WEAPON_POCKETS.wr[set]],
+        armour: [8, 5, 6, 7, 9, 16, 17],
+        aura: [51, 54],
+    };
+    // Asked one by one with the module's own rule, so that each row keeps its totem.
+    const totemIds = (input.totems ?? [])
+        .filter(({ pocket, item }) => totemList(normalizeGear({ totems: [{ pocket, item }] }), tables.data.names).length)
+        .map(t => t.eid);
+    const groups = table.groups.map(g => {
+        const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
+        rows.forEach((row, i) => {
+            if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
+                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed, g.id === 'weapon' || g.id === 'armour');
+            }
+        });
+        const group: GearGroup = {
+            id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
+        };
+        if (g.note) group.note = reword(g.note);
+        return group;
+    });
+    const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
+        const total: GearTotal = { value };
+        if (partial) total.partial = partial;
+        if (capUnknown) total.capUnknown = true;
+        return [key, total];
+    })) as GearModel['totals'];
+    return { groups, totals, unclassified: table.unclassified };
+}
+
+/** The same sources and rows with every number unknown, for the time the tables are loading. */
+export function blankModel({ groups, totals, unclassified }: GearModel): GearModel {
+    const each = <T, U>(record: Record<string, T>, value: () => U) =>
+        Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
+    return {
+        groups: groups.map(g => ({
+            ...g, sum: {},
+            rows: g.rows.map(({ open: _open, inactive: _inactive, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        })),
+        totals: each(totals, () => ({ value: null })),
+        unclassified: each(unclassified, () => null),
+    };
+}

@@ -24,6 +24,23 @@ var itemsLogDirPath = DataPath("items_log")
 type IndexMetalware struct {
 	ID    uint32 `json:"id"`
 	Level uint32 `json:"level"`
+	// Set only for old-style entries; nil omits code, skill and var.
+	*IndexSkillEffect
+}
+
+// IndexSkillEffect identifies an old-style metalware entry (for JSON).
+type IndexSkillEffect struct {
+	Code  uint32 `json:"code"`
+	Skill uint32 `json:"skill"`
+	Var   int32  `json:"var"`
+}
+
+// IndexAwakening is one echo stone awakening line (for JSON).
+type IndexAwakening struct {
+	Code  uint32 `json:"code"`
+	Level uint32 `json:"level"`
+	Skill uint32 `json:"skill"`
+	Var   int32  `json:"var"`
 }
 
 // IndexEnchantEffect is one effect-line actual value (for JSON).
@@ -32,6 +49,33 @@ type IndexEnchantEffect struct {
 	Value     int32  `json:"value"`
 	CondSkill uint32 `json:"condSkill,omitempty"`
 	CondRank  uint32 `json:"condRank,omitempty"`
+	// Cond is only known for live items; the store does not keep it.
+	Cond *IndexEffectCond `json:"cond,omitempty"`
+}
+
+// IndexEffectCond is packet.EnchantEffect's condition, as read.
+type IndexEffectCond struct {
+	Func uint8  `json:"func"`
+	A    uint16 `json:"a"`
+	B    uint16 `json:"b"`
+}
+
+// liveEffects is the stored form of the lines plus their conditions.
+func liveEffects(list []packet.EnchantEffect) []IndexEnchantEffect {
+	// The text form round-trips every line, so the indexes match.
+	out := decodeEffects(encodeEffects(list))
+	for i, e := range list {
+		if e.Func != 10 { // 10 is "no condition"
+			out[i].Cond = &IndexEffectCond{Func: e.Func, A: e.A, B: e.B}
+		}
+	}
+	return out
+}
+
+// IndexSpecialUpgrade is packet.SpecialUpgrade.
+type IndexSpecialUpgrade struct {
+	Type  uint32 `json:"type"`
+	Level uint32 `json:"level"`
 }
 
 type IndexItem struct {
@@ -47,23 +91,29 @@ type IndexItem struct {
 	DurabilityMax uint32               `json:"durabilityMax,omitempty"`
 	Defense       uint32               `json:"defense,omitempty"`
 	AttackMin     uint32               `json:"attackMin,omitempty"`
-	Protection    uint32               `json:"protection,omitempty"`
+	Protection    int32                `json:"protection,omitempty"`
 	InjuryMin     uint32               `json:"injuryMin,omitempty"`
 	InjuryMax     uint32               `json:"injuryMax,omitempty"`
-	Balance       uint32               `json:"balance,omitempty"`
-	Critical      uint32               `json:"critical,omitempty"`
+	Balance       int32                `json:"balance,omitempty"`
+	Critical      int32                `json:"critical,omitempty"`
 	BagItemID     uint32               `json:"bagItemId,omitempty"`
 	Pocket        uint32               `json:"pocket,omitempty"`
 	BagPocket     uint32               `json:"bagPocket,omitempty"`
 	BagName       string               `json:"bagName,omitempty"`
 	AttackMax     uint32               `json:"attackMax,omitempty"`
 	Metalware     []IndexMetalware     `json:"metalware,omitempty"`
+	Awakening     []IndexAwakening     `json:"awakening,omitempty"`
 	PrefixEffects []IndexEnchantEffect `json:"prefixEffects,omitempty"`
 	SuffixEffects []IndexEnchantEffect `json:"suffixEffects,omitempty"`
 	BlessEffects  []IndexEnchantEffect `json:"blessEffects,omitempty"`
 	RelicEffects  []IndexEnchantEffect `json:"relicEffects,omitempty"`
-	Colors        []string             `json:"colors,omitempty"`   // six 0xRRGGBB hex colors (omitted if all 0)
-	Metadata      string               `json:"metadata,omitempty"` // raw MetaData1 KV
+	// Only known for live items; the store does not keep these four.
+	Special        *IndexSpecialUpgrade `json:"special,omitempty"`
+	ArtisanEffects []IndexEnchantEffect `json:"artisanEffects,omitempty"`
+	UpgradeEffects []IndexEnchantEffect `json:"upgradeEffects,omitempty"`
+	FireEffects    []IndexEnchantEffect `json:"fireEffects,omitempty"`
+	Colors         []string             `json:"colors,omitempty"`   // six 0xRRGGBB hex colors (omitted if all 0)
+	Metadata       string               `json:"metadata,omitempty"` // raw MetaData1 KV
 }
 
 // indexItemFromInventory converts a parsed item to the /api/item-index JSON
@@ -81,18 +131,47 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		InjuryMin: it.InjuryMin, InjuryMax: it.InjuryMax,
 		Balance: it.Balance, Critical: it.Critical,
 		BagItemID: it.BagItemID, Pocket: it.Pocket, BagPocket: it.BagPocket,
-		Colors:        decodeColors(encodeColors(it.Colors)),
-		Metalware:     decodeMetalware(encodeMetalware(it.Metalware)),
-		PrefixEffects: decodeEffects(encodeEffects(it.PrefixEffects)),
-		SuffixEffects: decodeEffects(encodeEffects(it.SuffixEffects)),
-		BlessEffects:  decodeEffects(encodeEffects(it.BlessEffects)),
-		RelicEffects:  decodeEffects(encodeEffects(it.RelicEffects)),
-		Metadata:      it.Metadata,
+		Colors:         decodeColors(encodeColors(it.Colors)),
+		Metalware:      indexMetalware(it.Metalware),
+		Awakening:      indexAwakening(it.Awakening),
+		PrefixEffects:  liveEffects(it.PrefixEffects),
+		SuffixEffects:  liveEffects(it.SuffixEffects),
+		BlessEffects:   liveEffects(it.BlessEffects),
+		RelicEffects:   liveEffects(it.RelicEffects),
+		ArtisanEffects: liveEffects(it.ArtisanEffects),
+		UpgradeEffects: liveEffects(it.UpgradeEffects),
+		FireEffects:    liveEffects(it.FireEffects),
+		Special:        (*IndexSpecialUpgrade)(it.Special),
+		Metadata:       it.Metadata,
 	}
 }
 
+// storedProtection keeps the low half of values written by older builds,
+// which had the effective range in the upper 16 bits.
+func storedProtection(v int64) int32 { return int32(int16(v)) }
+
+// storedSignedByte reads balance and critical, which older builds stored
+// unsigned: -5 as 251. The wire field is a signed byte, so this is exact.
+func storedSignedByte(v int64) int32 { return int32(int8(v)) }
+
+func indexMetalware(list []packet.MetalwareEntry) []IndexMetalware {
+	var out []IndexMetalware
+	for _, m := range list {
+		out = append(out, IndexMetalware{m.AbilityID, m.Level, (*IndexSkillEffect)(m.SkillEffect)})
+	}
+	return out
+}
+
+func indexAwakening(list []packet.Awakening) []IndexAwakening {
+	var out []IndexAwakening
+	for _, a := range list {
+		out = append(out, IndexAwakening(a))
+	}
+	return out
+}
+
 // encodeMetalware / decodeMetalware store metalware in one CSV column as
-// "id:lv|id:lv".
+// "id:lv|id:lv". CSV and items.db keep only id and level.
 func encodeMetalware(list []packet.MetalwareEntry) string {
 	parts := make([]string, 0, len(list))
 	for _, m := range list {
@@ -307,13 +386,13 @@ func writeEntityCSVTo(dir string, snap *packet.EntitySnapshot) error {
 			encodeEffects(it.SuffixEffects),
 			encodeEffects(it.PrefixEffects),
 			encodeEffects(it.BlessEffects),
-			strconv.FormatUint(uint64(it.Protection), 10),
+			strconv.FormatInt(int64(it.Protection), 10),
 			encodeColors(it.Colors),
 			it.Metadata,
 			strconv.FormatUint(uint64(it.InjuryMin), 10),
 			strconv.FormatUint(uint64(it.InjuryMax), 10),
-			strconv.FormatUint(uint64(it.Balance), 10),
-			strconv.FormatUint(uint64(it.Critical), 10),
+			strconv.FormatInt(int64(it.Balance), 10),
+			strconv.FormatInt(int64(it.Critical), 10),
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeEffects(it.RelicEffects),
@@ -370,13 +449,13 @@ func writeIndexEntityCSV(dir string, ent IndexEntity) error {
 			encodeIndexEffects(it.SuffixEffects),
 			encodeIndexEffects(it.PrefixEffects),
 			encodeIndexEffects(it.BlessEffects),
-			strconv.FormatUint(uint64(it.Protection), 10),
+			strconv.FormatInt(int64(it.Protection), 10),
 			strings.Join(it.Colors, "|"),
 			it.Metadata,
 			strconv.FormatUint(uint64(it.InjuryMin), 10),
 			strconv.FormatUint(uint64(it.InjuryMax), 10),
-			strconv.FormatUint(uint64(it.Balance), 10),
-			strconv.FormatUint(uint64(it.Critical), 10),
+			strconv.FormatInt(int64(it.Balance), 10),
+			strconv.FormatInt(int64(it.Critical), 10),
 			strconv.FormatUint(uint64(it.BagItemID), 10),
 			strconv.FormatUint(uint64(it.Pocket), 10),
 			encodeIndexEffects(it.RelicEffects),
@@ -491,20 +570,20 @@ func readOneEntityCSV(path string) (IndexEntity, error) {
 		if len(row) >= 19 {
 			item.PrefixEffects = decodeEffects(row[14])
 			item.BlessEffects = decodeEffects(row[15])
-			prot, _ := strconv.ParseUint(row[16], 10, 32)
-			item.Protection = uint32(prot)
+			prot, _ := strconv.ParseInt(row[16], 10, 64)
+			item.Protection = storedProtection(prot)
 			item.Colors = decodeColors(row[17])
 			item.Metadata = row[18]
 		}
 		if len(row) >= 23 {
 			imin, _ := strconv.ParseUint(row[19], 10, 32)
 			imax, _ := strconv.ParseUint(row[20], 10, 32)
-			bal, _ := strconv.ParseUint(row[21], 10, 32)
-			crit, _ := strconv.ParseUint(row[22], 10, 32)
+			bal, _ := strconv.ParseInt(row[21], 10, 32)
+			crit, _ := strconv.ParseInt(row[22], 10, 32)
 			item.InjuryMin = uint32(imin)
 			item.InjuryMax = uint32(imax)
-			item.Balance = uint32(bal)
-			item.Critical = uint32(crit)
+			item.Balance = storedSignedByte(bal)
+			item.Critical = storedSignedByte(crit)
 		}
 		if len(row) >= 24 {
 			bid, _ := strconv.ParseUint(row[23], 10, 32)

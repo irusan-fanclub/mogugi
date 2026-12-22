@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/irusan-fanclub/mogugi/lib/packet"
 	"golang.org/x/net/websocket"
 )
 
@@ -322,5 +323,45 @@ func TestWsHistoryParam(t *testing.T) {
 	}
 	if got := firstFrame("/"); len(got) != 0 {
 		t.Fatalf("plain /ws frame has %d damages, want 0", len(got))
+	}
+}
+
+// History holds older owner changes, which make a client drop the owner state
+// of the lead snapshot; the state is sent again after them.
+func TestAddClientWithHistoryResendsOwnerStateLast(t *testing.T) {
+	_, pub, _ := sourceFixture(t)
+	pub.setOwnerCharacter(41, "A")
+	pub.setOwnerCharacter(42, "B")
+	pub.Lock()
+	pub.ownerProfile = &packet.OwnerProfile{}
+	pub.ownerFarm = &event.EventOwnerFarm{EventBase: event.EventBase{EventId: event.EventIdOwnerFarm, Id: "42"}}
+	pub.statTables = map[uint64]packet.StatTable{42: {packet.StatLevel: 200}}
+	pub.Unlock()
+	pub.flushNow()
+
+	ch := make(chan []event.IEvent, 100)
+	pub.addClientWithHistory(context.Background(), ch, historyOpts{})
+
+	lastName := -1
+	after := map[event.EventId]int{}
+	var all []event.IEvent
+	for _, b := range drainAll(ch) {
+		all = append(all, b...)
+	}
+	for i, e := range all {
+		if _, ok := e.(*event.EventOwnerCharacter); ok {
+			lastName = i
+			clear(after)
+			continue
+		}
+		after[e.GetEventId()] = i
+	}
+	if lastName < 0 {
+		t.Fatal("no owner event")
+	}
+	for _, id := range []event.EventId{event.EventIdOwnerStats, event.EventIdOwnerProfile, event.EventIdOwnerFarm} {
+		if _, ok := after[id]; !ok {
+			t.Errorf("event %d does not follow the last owner change", id)
+		}
 	}
 }

@@ -8,7 +8,7 @@ import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import { onChestOpened, onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
-    captureStatus, liveParty, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats, timeRangeMin, tuairim,
+    captureStatus, liveParty, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, timeRangeMin, tuairim,
 } from '@/store';
 
 export interface BackendSession {
@@ -67,6 +67,17 @@ export function createBackendSession(opts: {
     const inDungeon = ref(false);
     let noticeId = 0;
 
+    // Everything known about one character; the backend sends it after the name.
+    const clearOwnerData = () => {
+        ownerEquipment.value = [];
+        ownerTotems.value = null;
+        ownerStats.value = null;
+        ownerProfile.value = null;
+        ownerConditions.value = null;
+        ownerFarm.value = null;
+        tuairim.value = null;
+    };
+
     // True while a saved battle record is on screen; live eviction must not touch it.
     let recordLoaded = false;
 
@@ -107,7 +118,7 @@ export function createBackendSession(opts: {
     socket.onEvent = (events) => dispatchEvents(events, {
         messageBox: (text) => { messageBox.value = (messageBox.value ?? '') + `${text}\n`; },
         ownerName: (name) => {
-            if (name !== ownerName.value) tuairim.value = null; // another character's gauge
+            if (name !== ownerName.value) clearOwnerData();
             ownerName.value = name; ownerCharacterName.value = name;
         },
         captureStatus: (e) => {
@@ -119,16 +130,15 @@ export function createBackendSession(opts: {
             };
         },
         party: (members) => { liveParty.value = members; },
-        ownerEquipment: (items) => { ownerEquipment.value = items; },
+        ownerEquipment: (items, totems) => { ownerEquipment.value = items; ownerTotems.value = totems; },
         ownerStats: (panel) => { ownerStats.value = panel; },
         ownerProfile: (profile) => { ownerProfile.value = profile; },
+        ownerConditions: (conditions) => { ownerConditions.value = conditions; },
+        ownerFarm: (farm) => { ownerFarm.value = farm; },
         tuairim: (r) => { tuairim.value = r; },
         sessionReset: (reason) => {
             notice.value = { id: ++noticeId, text: noticeText(reason) };
-            ownerEquipment.value = [];
-            ownerStats.value = null;
-            ownerProfile.value = null;
-            tuairim.value = null;
+            clearOwnerData();
         },
         configChanged: () => { /* callers read config on demand */ },
         sourceChanged: (state) => {
