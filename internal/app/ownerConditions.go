@@ -29,7 +29,12 @@ func (t *eventPublisher) setOwnerConditions(list []packet.OwnerCondition, at int
 		}
 	}
 	t.condAt = at
-	t.publishConditionsAndUnlock()
+	queued := t.queueConditionsLocked()
+	sendNow := queued && (len(t.pendingEvents) >= _maxPendingEvents || time.Since(t.lastSentAt) >= _eventFlushInterval)
+	t.Unlock()
+	if sendNow {
+		t.flushNow()
+	}
 }
 
 // updateOwnerCondition applies the owner's 0xA028. It is ignored before the
@@ -71,31 +76,28 @@ func (t *eventPublisher) updateOwnerCondition(p *packet.GamePacket, cond *packet
 	t.condStop = after(ownerConditionsInterval, func() { t.flushOwnerConditions(gen) })
 }
 
+// flushOwnerConditions runs on the timer's goroutine, so it only queues:
+// flushing here could reorder the dungeon log's batches with loop()'s.
 func (t *eventPublisher) flushOwnerConditions(gen int) {
 	t.Lock()
+	defer t.Unlock()
 	if gen != t.condGen || (t.ctx != nil && t.ctx.Err() != nil) {
-		t.Unlock()
 		return
 	}
 	t.condStop = nil
-	t.publishConditionsAndUnlock()
+	t.queueConditionsLocked()
 }
 
-// publishConditionsAndUnlock queues the event under the same lock that read the
-// state, so a reset cannot get in between; it sends after unlocking.
-func (t *eventPublisher) publishConditionsAndUnlock() {
+// queueConditionsLocked queues the list if it differs from the last one, under
+// the lock that read the state so that a reset cannot get in between.
+func (t *eventPublisher) queueConditionsLocked() bool {
 	e := t.ownerConditionsEventLocked(t.condAt)
-	if reflect.DeepEqual(e.Conditions, t.condSent) {
-		t.Unlock()
-		return
+	if !t.condForce && reflect.DeepEqual(e.Conditions, t.condSent) {
+		return false
 	}
-	t.condSent = e.Conditions
+	t.condSent, t.condForce = e.Conditions, false
 	t.pendingEvents = append(t.pendingEvents, e)
-	sendNow := len(t.pendingEvents) >= _maxPendingEvents || time.Since(t.lastSentAt) >= _eventFlushInterval
-	t.Unlock()
-	if sendNow {
-		t.flushNow()
-	}
+	return true
 }
 
 // ownerConditionsEventLocked lists the unexpired conditions by id, without
@@ -137,5 +139,5 @@ func (t *eventPublisher) stopConditionTimerLocked() {
 func (t *eventPublisher) dropOwnerConditionsLocked() {
 	t.stopConditionTimerLocked()
 	t.ownerConds = nil
-	t.condSent = nil
+	t.condSent, t.condForce = nil, false
 }

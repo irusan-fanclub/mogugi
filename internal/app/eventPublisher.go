@@ -113,6 +113,7 @@ type eventPublisher struct {
 	// The owner's conditions (guarded by the mutex); see ownerConditions.go.
 	ownerConds map[uint32]packet.OwnerCondition        // by id; nil until a snapshot reads them
 	condSent   []packet.OwnerCondition                 // last published list; nil if none or null
+	condForce  bool                                    // publish the next list even if it equals condSent
 	condStop   func() bool                             // stops the armed publish timer, else nil
 	condGen    int                                     // outdates timers that Stop was too late for
 	condAt     int64                                   // packet time of the last change
@@ -2810,7 +2811,7 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	if t.ownerConds != nil {
 		initial = append(initial, t.ownerConditionsEventLocked(now))
 		// This client may be ahead of the others: let the next change through.
-		t.condSent = nil
+		t.condForce = true
 	}
 	// Keeps its own At: the client extrapolates the gauge from it.
 	if t.lastTuairim != nil {

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"reflect"
+	"strconv"
 	"testing"
 	"time"
 
@@ -292,20 +293,113 @@ func TestOwnerConditions_FromSnapshotPacketAndUnreadSnapshot(t *testing.T) {
 	}
 }
 
-// Run with -race: the real timer against the packet loop and a reader switch.
-func TestOwnerConditions_RealTimer(t *testing.T) {
+// A client that connects must not make a later "unread" look already sent.
+func TestOwnerConditions_UnreadAfterAClientConnected(t *testing.T) {
 	p, _ := condPublisher()
-	p.condAfter = func(_ time.Duration, f func()) func() bool { return time.AfterFunc(time.Microsecond, f).Stop }
+	p.setOwnerConditions([]packet.OwnerCondition{{Id: 5, Expiry: never}}, time.Now().Unix())
+	p.Lock()
+	p.leadEventsLocked(false)
+	p.Unlock()
+	p.setOwnerConditions(nil, time.Now().Unix())
+	if evs := conditionEvents(p); len(evs) != 2 || evs[1].Conditions != nil {
+		t.Errorf("got %d events, want the list then null", len(evs))
+	}
+}
+
+// Flushing writes the dungeon log after unlocking, so only loop() may do it.
+func TestOwnerConditions_TimerOnlyQueues(t *testing.T) {
+	p, timers := condPublisher()
 	p.setOwnerConditions(conds(), time.Now().Unix())
-	for i := range 200 {
-		p.handlePacket(condAdd(condOwner, uint32(i), never, ""))
-		if i%50 == 49 {
-			p.setOwnerCharacter(condOwner, "me")
-			p.Lock()
-			p.dropOwnerConditionsLocked()
-			p.Unlock()
-			p.setOwnerConditions(conds(), time.Now().Unix())
+	conditionEvents(p)
+	p.handlePacket(condAdd(condOwner, 5, never, ""))
+	p.flushNow()
+	p.lastSentAt = time.Now().Add(-time.Hour)
+	timers.fire()
+	if n := len(condClients[p].ch); n != 1 {
+		t.Fatalf("got %d batches, want only the earlier one", n)
+	}
+	if got := lastConditions(t, p); len(got) != 1 {
+		t.Errorf("after a flush: %+v", got)
+	}
+}
+
+// loopPublisher is a running publisher whose conditions timer is a real, short one.
+func loopPublisher(t *testing.T) (*eventPublisher, chan []event.IEvent) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	p := newEventPublisher(ctx, nil)
+	t.Cleanup(cancel)
+	p.Lock()
+	p.condAfter = func(_ time.Duration, f func()) func() bool { return time.AfterFunc(time.Millisecond, f).Stop }
+	p.Unlock()
+	ch := make(chan []event.IEvent, 10000)
+	p.addClient(ctx, ch)
+	return p, ch
+}
+
+func TestOwnerConditions_LoopDeliversTheTimersEvent(t *testing.T) {
+	p, ch := loopPublisher(t)
+	p.setOwnerCharacter(condOwner, "me")
+	p.setOwnerConditions(conds(), time.Now().Unix())
+	p.handlePacket(condAdd(condOwner, 5, never, ""))
+	deadline := time.After(5 * time.Second)
+	for {
+		select {
+		case batch := <-ch:
+			for _, e := range batch {
+				if ce, ok := e.(*event.EventOwnerConditions); ok && len(ce.Conditions) == 1 {
+					return
+				}
+			}
+		case <-deadline:
+			t.Fatal("the change was never delivered")
 		}
 	}
-	time.Sleep(10 * time.Millisecond)
+}
+
+// Run with -race: real timers against owner and reader switches. Each round's
+// condition ids tell which side of a switch a list comes from.
+func TestOwnerConditions_RealTimerAcrossSwitches(t *testing.T) {
+	const rounds, perRound = 40, 1000
+	p, ch := loopPublisher(t)
+	for round := 1; round <= rounds; round++ {
+		owner := condOwner + uint64(round)
+		p.setOwnerCharacter(owner, strconv.Itoa(round))
+		p.setOwnerConditions(conds(), time.Now().Unix())
+		for i := range 20 {
+			p.handlePacket(condAdd(owner, uint32(round*perRound+i), never, ""))
+			if i%5 == 4 {
+				time.Sleep(time.Duration(round%4) * 500 * time.Microsecond)
+			}
+		}
+		if round%2 == 0 {
+			p.switchReader(nil, "channel_switch", true)
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+
+	current, dropped, fromTimers := 0, false, 0
+	for len(ch) > 0 {
+		for _, e := range <-ch {
+			switch e := e.(type) {
+			case *event.EventOwnerCharacter:
+				current++
+				dropped = false
+			case *event.EventSessionReset:
+				dropped = true
+			case *event.EventOwnerConditions:
+				if len(e.Conditions) > 0 {
+					fromTimers++
+				}
+				for _, c := range e.Conditions {
+					if int(c.Id/perRound) != current || dropped {
+						t.Fatalf("condition %d after round %d's switch (reset=%v)", c.Id, current, dropped)
+					}
+				}
+			}
+		}
+	}
+	if current != rounds || fromTimers == 0 {
+		t.Errorf("saw %d rounds and %d timer lists", current, fromTimers)
+	}
 }
