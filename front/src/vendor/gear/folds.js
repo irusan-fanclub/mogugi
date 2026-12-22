@@ -4,7 +4,7 @@ export const CARDS = ['overview', 'basic', 'stats', 'rates', 'sources', 'detail'
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** Parts inside a card that start folded at every width. */
-export const INNER = ['otherStats', 'critCap', 'otherColumns', 'rateParts', ...FOLDED_LISTS.map(listFold)];
+export const INNER = ['otherStats', 'critCap', 'derivedParts', 'otherColumns', 'rateParts', ...FOLDED_LISTS.map(listFold)];
 const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];
 const KEY = 'mw-gear-folds';
 
