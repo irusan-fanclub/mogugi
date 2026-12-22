@@ -410,7 +410,7 @@ type EquipmentItem struct {
 type EventOwnerEquipment struct {
 	EventBase
 	Items  []EquipmentItem
-	Totems []EquipmentItem // any pocket, ordered by EID; never null
+	Totems []EquipmentItem // any pocket, ordered by EID; null until a snapshot is read
 }
 
 // EventOwnerStats carries the local character's derived stat panel; the

@@ -651,10 +651,10 @@ func TestMapChangeLine(t *testing.T) {
 	}
 }
 
-// statSnapshotPacket builds a 0x5209 whose stat block starts at element 30
-// (stat 26); element [1] is the entity the snapshot belongs to.
+// statSnapshotPacket builds a 0x5209 whose stat block starts at element 32
+// (stat 28); element [1] is the entity the snapshot belongs to.
 func statSnapshotPacket(id uint64, stats ...packet.IMessageElem) *packet.GamePacket {
-	msg := make(packet.Message, 30)
+	msg := make(packet.Message, 32)
 	for i := range msg {
 		msg[i] = packet.NewMessageElemInt(0)
 	}
@@ -679,14 +679,14 @@ func TestPanelMergesSnapshotAndDeltas(t *testing.T) {
 	p := &eventPublisher{entityCache: make(entityCache)}
 	const id = uint64(4503599630022047)
 
-	p.handleStatTable(statSnapshotPacket(id,
-		packet.NewMessageElemInt(89557),     // 26 戰鬥力
-		packet.NewMessageElemShort(11),      // 27
+	snap := statSnapshotPacket(id,
 		packet.NewMessageElemFloat(8018.95), // 28 生命
 		packet.NewMessageElemFloat(13361.9), // 29
 		packet.NewMessageElemFloat(3611),    // 30 生命上限 base
 		packet.NewMessageElemFloat(4407.95), // 31 生命上限 加成
-	))
+	)
+	snap.Msg[25] = packet.NewMessageElemFloat(89557) // 24 戰鬥力, outside the block
+	p.handleStatTable(snap)
 	// Equipment swap: only the mod is resent, the base never is.
 	p.handleStatTable(statDeltaPacket(id,
 		packet.NewMessageElemInt(31), packet.NewMessageElemFloat(4474.96),

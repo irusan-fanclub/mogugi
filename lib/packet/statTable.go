@@ -5,7 +5,7 @@ import "math"
 // Character stats travel in two shapes, both using the same stat ids:
 //
 //	0x7530 / 0x7532  delta — (byte type, int count) then count × (int id, value)
-//	0x5209           full snapshot — positional from element 30 (stat 26) in the
+//	0x5209           full snapshot — positional from element 32 (stat 28) in the
 //	                 order of statSnapshotIds; the only packet carrying the
 //	                 *base* values (a delta never resends an unchanged stat).
 //
@@ -18,7 +18,7 @@ import "math"
 const StatType uint16 = 3
 
 const (
-	StatCombatPower    uint16 = 26
+	StatCombatPower    uint16 = 24
 	StatLife           uint16 = 28
 	StatLifeMaxBase    uint16 = 30
 	StatLifeMaxMod     uint16 = 31
@@ -68,16 +68,18 @@ const (
 	StatTuairimMax uint16 = 199
 )
 
-// statSnapshotFirst is the 0x5209 element index holding the first stat.
+// statSnapshotFirst is the 0x5209 element index holding the first stat of the
+// block; CType and combat power sit before it, at elements of their own.
 const (
-	statSnapshotFirst = 30
-	snapshotTypeElem  = 6
+	statSnapshotFirst  = 32
+	snapshotTypeElem   = 6
+	snapshotCombatElem = 25
 )
 
 // statSnapshotIds is the id order of the positional block; ids between the
 // ranges are not sent, and what follows 214 (a Short first) is not a stat.
 var statSnapshotIds = [...]struct{ first, last uint16 }{
-	{26, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214},
+	{28, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214},
 }
 
 // statFromSnapshot is a reserved key, no real stat id: ParseStatSnapshot sets
@@ -135,6 +137,9 @@ func ParseStatSnapshot(msg Message) StatTable {
 	st[statFromSnapshot] = 1
 	if msg[snapshotTypeElem].Type() == MessageElemTypeInt {
 		st[StatType] = float64(msg[snapshotTypeElem].Data().(uint32))
+	}
+	if v, ok := statValue(msg[snapshotCombatElem]); ok {
+		st[StatCombatPower] = v
 	}
 	i := statSnapshotFirst
 	for _, r := range statSnapshotIds {
@@ -218,6 +223,12 @@ type PanelParts struct {
 	AttackMin [4]float64 `json:"attackMin"` // 66, 67, 109, 119
 	AttackMax [4]float64 `json:"attackMax"` // 68, 69, 110, 120
 	Balance   [3]float64 `json:"balance"`   // 97, 98, 118
+
+	// Item values land in the BaseMod half (113, 114, 116, 117).
+	Defense         [3]float64 `json:"defense"`         // 95, 96, 117
+	Protection      [3]float64 `json:"protection"`      // 93, 94, 116
+	MagicDefense    [2]float64 `json:"magicDefense"`    // 86, 113
+	MagicProtection [2]float64 `json:"magicProtection"` // 87, 114
 
 	// Each is *Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*.
 	Str  [6]float64 `json:"str"`
@@ -303,11 +314,16 @@ func (t StatTable) parts() *PanelParts {
 		AttackMin: [4]float64{t.signed(66), t.signed(67), t.signed(109), t.signed(119)},
 		AttackMax: [4]float64{t.signed(68), t.signed(69), t.signed(110), t.signed(120)},
 		Balance:   [3]float64{t.signed(97), t.signed(98), t.signed(118)},
-		Str:       six(StatStr, StatStrMod, 60, 164, 191, 176),
-		Int:       six(StatInt, StatIntMod, 62, 165, 192, 177),
-		Dex:       six(StatDex, StatDexMod, 61, 166, 193, 178),
-		Will:      six(StatWill, StatWillMod, 63, 167, 194, 179),
-		Luck:      six(StatLuck, StatLuckMod, 64, 168, 195, 180),
+
+		Defense:         [3]float64{t.signed(95), t.signed(96), t.signed(117)},
+		Protection:      [3]float64{t[93], t[94], t[116]},
+		MagicDefense:    [2]float64{t[86], t[113]},
+		MagicProtection: [2]float64{t[87], t[114]},
+		Str:             six(StatStr, StatStrMod, 60, 164, 191, 176),
+		Int:             six(StatInt, StatIntMod, 62, 165, 192, 177),
+		Dex:             six(StatDex, StatDexMod, 61, 166, 193, 178),
+		Will:            six(StatWill, StatWillMod, 63, 167, 194, 179),
+		Luck:            six(StatLuck, StatLuckMod, 64, 168, 195, 180),
 		Base: BaseParts{
 			Life: t[StatLifeMaxBase], Mana: t[StatManaMaxBase], Stamina: t[StatStaminaMaxBse],
 			Defense: t.signed(95), Protection: t[93],
@@ -347,7 +363,7 @@ func (t StatTable) Panel(limits *StatLimits) Panel {
 		Critical: t[StatCritical], Balance: t[StatBalance],
 
 		MagicAttackMod:     t[StatMagicAttackMod],
-		DefenseMod:         t[StatDefenseMod],
+		DefenseMod:         t.signed(StatDefenseMod),
 		ProtectionMod:      t[StatProtectionMod],
 		MagicDefenseMod:    t[StatMagicDefenseMod],
 		MagicProtectionMod: t[StatMagicProtectionMod],

@@ -2,9 +2,8 @@ package packet
 
 import "fmt"
 
-// OwnerProfile is the slice of the 0x5209 owner snapshot that describes the
-// character's titles, grandmaster talent, arcana, ogham runes, skill ranks and
-// ego weapons.
+// OwnerProfile is the slice of the 0x5209 owner snapshot with titles, talent,
+// arcana, ogham runes, skill ranks and ego weapons.
 // A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
@@ -57,8 +56,8 @@ type OwnerClass struct {
 	ClassId     uint16 `json:"classId"`
 	Exp         uint32 `json:"exp"`
 	ArcanaLevel uint16 `json:"arcanaLevel"`
-	// AwakeningExp is only sent by client v175 and later.
-	AwakeningExp uint32 `json:"awakeningExp"`
+	// AwakeningExp is only sent by client v175 and later; nil when unread.
+	AwakeningExp *uint32 `json:"awakeningExp,omitempty"`
 }
 
 // Wire shapes of the CParameter stat blocks (see iruneko character-parameter.md).
@@ -442,7 +441,8 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 		c := OwnerClass{ClassId: w.u16(), Exp: w.u32(), ArcanaLevel: w.u16()}
 		// Client v175 appends an Int; before that a Short or String follows.
 		if w.peekIs(MessageElemTypeInt) {
-			c.AwakeningExp = w.u32()
+			exp := w.u32()
+			c.AwakeningExp = &exp
 		}
 		mc.Classes = append(mc.Classes, c)
 	})

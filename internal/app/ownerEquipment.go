@@ -77,15 +77,19 @@ func equipmentItems(list []packet.InventoryItem) []event.EquipmentItem {
 
 // ownerEquipmentEventLocked builds the worn-set and totem event. Caller holds t.Lock.
 func (t *eventPublisher) ownerEquipmentEventLocked(at int64) *event.EventOwnerEquipment {
-	return &event.EventOwnerEquipment{
+	e := &event.EventOwnerEquipment{
 		EventBase: event.EventBase{
 			EventId: event.EventIdOwnerEquipment,
 			At:      at,
 			Id:      strconv.FormatUint(t.ownerId, 10),
 		},
-		Items:  equipmentItems(t.ownerEquipmentLocked()),
-		Totems: equipmentItems(t.ownerTotemsLocked()),
+		Items: equipmentItems(t.ownerEquipmentLocked()),
 	}
+	// Before a snapshot the totems are unread (null), not absent ([]).
+	if t.ownerItems != nil {
+		e.Totems = equipmentItems(t.ownerTotemsLocked())
+	}
+	return e
 }
 
 // publishOwnerEquipment snapshots worn set and totems under the lock and

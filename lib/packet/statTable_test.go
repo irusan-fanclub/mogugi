@@ -56,10 +56,10 @@ func TestParseStatUpdateStopsAtCount(t *testing.T) {
 	}
 }
 
-// snapshotMsg builds a 0x5209 head (30 elements) plus a positional stat block;
-// element 30 carries stat 26 and the ids run on consecutively up to 148.
+// snapshotMsg builds a 0x5209 head (32 elements) plus a positional stat block;
+// element 32 carries stat 28 and the ids run on consecutively up to 148.
 func snapshotMsg(stats ...IMessageElem) Message {
-	m := make(Message, 30)
+	m := make(Message, 32)
 	for i := range m {
 		m[i] = NewMessageElemInt(0)
 	}
@@ -71,17 +71,39 @@ func snapshotMsg(stats ...IMessageElem) Message {
 // Values from capture 1785411156, character 地域磨菇.
 func TestParseStatSnapshot(t *testing.T) {
 	msg := snapshotMsg(
-		NewMessageElemInt(89557),     // 26 CombatPower
-		NewMessageElemShort(11),      // 27
 		NewMessageElemFloat(8018.95), // 28 Life
 		NewMessageElemFloat(13361.9), // 29
 		NewMessageElemFloat(3611),    // 30 LifeMax base
 		NewMessageElemFloat(4407.95), // 31 LifeMaxMod
 	)
 
+	msg[25] = NewMessageElemFloat(89557) // CombatPower, outside the block
+	msg[30] = NewMessageElemInt(49460)   // cumulated level, not a block element
+	msg[31] = NewMessageElemShort(10)    // age, likewise
+
 	st := ParseStatSnapshot(msg)
 
-	for id, want := range map[uint16]float64{26: 89557, 28: 8018.95, 30: 3611, 31: 4407.95} {
+	for _, id := range []uint16{26, 27} {
+		if v, ok := st[id]; ok {
+			t.Errorf("stat %d = %v, want absent", id, v)
+		}
+	}
+	for id, want := range map[uint16]float64{24: 89557, 28: 8018.95, 30: 3611, 31: 4407.95} {
+		if got := st[id]; !closeTo(got, want) {
+			t.Errorf("stat %d = %v, want %v", id, got, want)
+		}
+	}
+}
+
+// The head of a real snapshot: combat power at element 25, the block at 32.
+func TestParseStatSnapshotFixture(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+
+	st := ParseStatSnapshot(msg)
+
+	for id, want := range map[uint16]float64{
+		StatCombatPower: 7334.25, StatLife: 6232.43, StatLevel: 200, StatCumulatedLevel: 49460,
+	} {
 		if got := st[id]; !closeTo(got, want) {
 			t.Errorf("stat %d = %v, want %v", id, got, want)
 		}
@@ -92,7 +114,7 @@ func TestParseStatSnapshot(t *testing.T) {
 // shift shows. 169 is the last town, a string.
 func TestParseStatSnapshotIdOrder(t *testing.T) {
 	var stats []IMessageElem
-	for _, r := range [][2]int{{26, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214}} {
+	for _, r := range [][2]int{{28, 148}, {162, 162}, {164, 169}, {171, 184}, {191, 214}} {
 		for id := r[0]; id <= r[1]; id++ {
 			if id == 169 {
 				stats = append(stats, NewMessageElemString("Uladh_Dunbarton/x/y"))
@@ -238,7 +260,7 @@ func TestPanelParts(t *testing.T) {
 	st := StatTable{statFromSnapshot: 1}
 	for _, id := range []uint16{
 		30, 33, 36, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64,
-		66, 67, 68, 69, 93, 95, 97, 98, 109, 110, 118, 119, 120, 123, 124, 127, 128,
+		66, 67, 68, 69, 86, 87, 93, 94, 95, 96, 97, 98, 109, 113, 114, 116, 117, 110, 118, 119, 120, 123, 124, 127, 128,
 		131, 132, 135, 136, 137, 138, 164, 165, 166, 167, 168, 176, 177, 178, 179, 180,
 		191, 192, 193, 194, 195, 200, 201, 204, 205,
 	} {
@@ -251,12 +273,18 @@ func TestPanelParts(t *testing.T) {
 		AttackMin: [4]float64{66, 67, 109, 119},
 		AttackMax: [4]float64{68, 69, 110, 120},
 		Balance:   [3]float64{97, 98, 118},
-		Str:       [6]float64{47, 48, 60, 164, 191, 176},
-		Int:       [6]float64{51, 52, 62, 165, 192, 177},
-		Dex:       [6]float64{49, 50, 61, 166, 193, 178},
-		Will:      [6]float64{53, 54, 63, 167, 194, 179},
-		Luck:      [6]float64{55, 56, 64, 168, 195, 180},
-		Base:      BaseParts{Life: 30, Mana: 33, Stamina: 36, Defense: 95, Protection: 93},
+
+		Defense:         [3]float64{95, 96, 117},
+		Protection:      [3]float64{93, 94, 116},
+		MagicDefense:    [2]float64{86, 113},
+		MagicProtection: [2]float64{87, 114},
+
+		Str:  [6]float64{47, 48, 60, 164, 191, 176},
+		Int:  [6]float64{51, 52, 62, 165, 192, 177},
+		Dex:  [6]float64{49, 50, 61, 166, 193, 178},
+		Will: [6]float64{53, 54, 63, 167, 194, 179},
+		Luck: [6]float64{55, 56, 64, 168, 195, 180},
+		Base: BaseParts{Life: 30, Mana: 33, Stamina: 36, Defense: 95, Protection: 93},
 		WeaponAttack: WeaponAttackParts{
 			Melee: [2]float64{119, 120}, Range: [2]float64{123, 124},
 			DualGun: [2]float64{127, 128}, Shuriken: [2]float64{131, 132},
@@ -275,15 +303,19 @@ func TestPanelParts(t *testing.T) {
 // Short stats arrive unsigned on the wire: 65531 is -5.
 func TestPanelPartsSigned(t *testing.T) {
 	st := StatTable{statFromSnapshot: 1}
-	for _, id := range []uint16{66, 69, 95, 98, 109, 120, 205} {
+	for _, id := range []uint16{66, 69, 95, 96, 98, 109, 117, 120, 205} {
 		st[id] = 65531
 	}
 
-	p := st.Panel(nil).Parts
+	panel := st.Panel(nil)
+	p := panel.Parts
+	if panel.DefenseMod != -5 {
+		t.Errorf("defenseMod = %v, want -5", panel.DefenseMod)
+	}
 
 	for name, got := range map[string]float64{
 		"66": p.AttackMin[0], "69": p.AttackMax[1], "95": p.Base.Defense, "98": p.Balance[1],
-		"109": p.AttackMin[2], "120": p.WeaponAttack.Melee[1], "205": p.WeaponAttack.Knuckle[1],
+		"96": p.Defense[1], "117": p.Defense[2], "109": p.AttackMin[2], "120": p.WeaponAttack.Melee[1], "205": p.WeaponAttack.Knuckle[1],
 	} {
 		if got != -5 {
 			t.Errorf("stat %s = %v, want -5", name, got)
@@ -336,7 +368,7 @@ func TestPanelPartsNeedASnapshot(t *testing.T) {
 		t.Fatalf("parts from deltas alone = %+v", p.Parts)
 	}
 
-	stats := make([]IMessageElem, 47-26+1)
+	stats := make([]IMessageElem, 47-28+1)
 	for i := range stats {
 		stats[i] = NewMessageElemFloat(100)
 	}

@@ -410,6 +410,7 @@ drainLoop:
 	t.ownerItems = nil
 	t.lastOwnerPanel = nil
 	t.lastOwnerStatsAt = 0
+	t.statTables = nil // another source's base values must not take its deltas
 	t.statLimits = nil
 	t.lastOwnerEquip = nil
 	t.lastOwnerTotems = nil
@@ -2763,6 +2764,26 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 	if t.ownerId != 0 {
 		initial = append(initial, t.partyEventLocked(t.ownerId))
 	}
+	initial = append(initial, t.ownerStateLocked(now)...)
+
+	// Seed a late-attaching client with the current capture status; live
+	// publishes only fire on change (mirrors the maxLifeSeen ride-along above).
+	if t.captureStatus != nil {
+		initial = append(initial, t.captureStatus)
+	}
+	if src := t.sourceEvt.Load(); src != nil && !playersOnly {
+		initial = append(initial, src)
+	}
+	if z := t.zoneEvt.Load(); z != nil && !playersOnly {
+		initial = append(initial, z)
+	}
+	return initial
+}
+
+// ownerStateLocked is the cached gear, stats, profile, farm and gauge of the
+// current owner. Caller holds the lock.
+func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
+	var initial []event.IEvent
 	if len(t.ownerItems) > 0 {
 		initial = append(initial, t.ownerEquipmentEventLocked(now))
 	}
@@ -2778,18 +2799,6 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 	// Keeps its own At: the client extrapolates the gauge from it.
 	if t.lastTuairim != nil {
 		initial = append(initial, t.lastTuairim)
-	}
-
-	// Seed a late-attaching client with the current capture status; live
-	// publishes only fire on change (mirrors the maxLifeSeen ride-along above).
-	if t.captureStatus != nil {
-		initial = append(initial, t.captureStatus)
-	}
-	if src := t.sourceEvt.Load(); src != nil && !playersOnly {
-		initial = append(initial, src)
-	}
-	if z := t.zoneEvt.Load(); z != nil && !playersOnly {
-		initial = append(initial, z)
 	}
 	return initial
 }
@@ -2863,6 +2872,10 @@ func (t *eventPublisher) addClientWithHistory(ctx context.Context, ch chan []eve
 		}
 	}
 	backlog = append(backlog, chunks...)
+	// The owner changes in the history make a client drop the lead's state.
+	if state := t.ownerStateLocked(time.Now().Unix()); len(state) > 0 {
+		backlog = append(backlog, state)
+	}
 	if o.filter != nil {
 		kept := backlog[:0:0]
 		for _, b := range backlog {

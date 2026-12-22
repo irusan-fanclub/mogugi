@@ -775,3 +775,48 @@ func TestOwnerTotems_MoveWithinBagRepublishes(t *testing.T) {
 		t.Fatalf("after move: %d events %+v", len(evs), evs)
 	}
 }
+
+// A source change drops the stat table, so a later delta cannot resurrect the
+// other source's base values.
+func TestSwitchReaderDropsStatTables(t *testing.T) {
+	_, pub, _ := sourceFixture(t)
+	pub.Lock()
+	pub.ownerId = 42
+	pub.statTables = map[uint64]packet.StatTable{42: {packet.StatStr: 999}}
+	pub.statLimits = &packet.StatLimits{Str: 950}
+	pub.Unlock()
+
+	pub.switchReader(nil, "live", true)
+
+	pub.Lock()
+	defer pub.Unlock()
+	if pub.statLimits != nil {
+		t.Errorf("limits kept: %+v", pub.statLimits)
+	}
+	if st, ok := pub.statTables[42]; ok {
+		t.Errorf("stat table kept: %v", st)
+	}
+}
+
+// Unread totems are null; read and none is [].
+func TestOwnerEquipmentTotemsNullUntilRead(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerCharacter(2, "b")
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 1 || evs[0].Totems != nil {
+		t.Fatalf("before a snapshot: %+v, want null totems", evs)
+	}
+
+	p.Lock()
+	p.setOwnerItemsLocked([]packet.InventoryItem{{EID: 9, Pocket: 6}})
+	p.Unlock()
+	p.publishOwnerEquipment(1)
+	evs = ownerEquipmentEvents(p)
+	raw, err := json.Marshal(evs[len(evs)-1])
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(raw), `"Totems":[]`) {
+		t.Errorf("read without totems = %s", raw)
+	}
+}

@@ -364,3 +364,48 @@ func TestNdjsonOnlyUnknownEventsReturnsLiveWithErr(t *testing.T) {
 		t.Fatalf("err=%q", st.Err)
 	}
 }
+
+func TestDecodeNdjsonOwnerEquipmentProtection(t *testing.T) {
+	line := `{"EventId":23,"At":1,"Id":"7",` +
+		`"Items":[{"pocket":8,"eid":"1","item":{"id":1,"protection":52428800,"defense":7}},` +
+		`{"pocket":9,"eid":"2","item":{"id":2,"protection":-3}},{"pocket":5,"eid":"3","item":{"id":3}}],` +
+		`"Totems":[{"pocket":2,"eid":"4","item":{"id":4,"protection":144179203}}]}`
+	e, err := decodeNdjsonEvent([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := strings.NewReplacer("52428800", "0", "144179203", "3").Replace(line)
+	var a, b any
+	if err := json.Unmarshal(got, &a); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(want), &b); err != nil {
+		t.Fatal(err)
+	}
+	ga, _ := json.Marshal(a)
+	wa, _ := json.Marshal(b)
+	if string(ga) != string(wa) {
+		t.Errorf("decoded =\n%s\nwant\n%s", ga, wa)
+	}
+}
+
+// A recording made before the field existed must not gain a 0.
+func TestDecodeNdjsonOwnerProfileWithoutAwakeningExp(t *testing.T) {
+	line := `{"EventId":30,"At":1,"Id":"7","Profile":{"multiClass":{"currentClassId":10,` +
+		`"classes":[{"classId":10,"exp":1,"arcanaLevel":1}]}}}`
+	e, err := decodeNdjsonEvent([]byte(line))
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := json.Marshal(e)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "awakeningExp") {
+		t.Errorf("re-encoded = %s", raw)
+	}
+}

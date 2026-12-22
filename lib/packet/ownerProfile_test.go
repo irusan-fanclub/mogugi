@@ -222,14 +222,30 @@ func TestParseOwnerProfile_V175AwakeningExp(t *testing.T) {
 	if mc == nil || mc.CurrentClassId != 10 || len(mc.Classes) != 9 {
 		t.Fatalf("multiClass = %+v, want current 10 with 9 classes", mc)
 	}
+	// Present in the packet, so a 0 is a real 0.
 	for _, c := range mc.Classes {
 		want := uint32(0)
 		if c.ClassId == 10 {
 			want = 140650
 		}
-		if c.AwakeningExp != want {
-			t.Errorf("class %d awakening exp = %d, want %d", c.ClassId, c.AwakeningExp, want)
+		if c.AwakeningExp == nil || *c.AwakeningExp != want {
+			t.Errorf("class %d awakening exp = %v, want %d", c.ClassId, c.AwakeningExp, want)
 		}
+	}
+}
+
+func TestParseOwnerProfile_NoAwakeningExpBeforeV175(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	raw, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(string(raw), "awakeningExp") {
+		t.Errorf("unread awakening exp is sent: %s", raw)
 	}
 }
 

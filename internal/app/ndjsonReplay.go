@@ -73,7 +73,25 @@ func decodeNdjsonEvent(line []byte) (event.IEvent, error) {
 	if err := json.Unmarshal(line, e); err != nil {
 		return nil, err
 	}
+	if eq, ok := e.(*event.EventOwnerEquipment); ok {
+		fixRecordedProtection(eq.Items)
+		fixRecordedProtection(eq.Totems)
+	}
 	return e, nil
+}
+
+// fixRecordedProtection repairs items recorded by builds that kept the
+// effective range in the upper half of protection.
+func fixRecordedProtection(list []event.EquipmentItem) {
+	for _, it := range list {
+		item, ok := it.Item.(map[string]any)
+		if !ok {
+			continue
+		}
+		if v, ok := item["protection"].(float64); ok {
+			item["protection"] = storedProtection(int64(v))
+		}
+	}
 }
 
 // stopFeederLocked cancels a running ndjson feeder and waits until it has

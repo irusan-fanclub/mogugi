@@ -81,15 +81,15 @@ func TestTuairim_LeadSnapshotAndOverlay(t *testing.T) {
 	}
 }
 
-// The snapshot carries the gauge too: 198 sits at stat element 151, after the id gaps.
+// The snapshot carries the gauge too: 198 sits at stat element 149, after the id gaps.
 func TestHandleStatTable_TuairimFromSnapshot(t *testing.T) {
 	p := newTestPublisher()
 	p.ownerId = 42
-	stats := make([]packet.IMessageElem, 153)
+	stats := make([]packet.IMessageElem, 151)
 	for i := range stats {
 		stats[i] = packet.NewMessageElemFloat(0)
 	}
-	stats[151], stats[152] = packet.NewMessageElemFloat(30), packet.NewMessageElemFloat(100)
+	stats[149], stats[150] = packet.NewMessageElemFloat(30), packet.NewMessageElemFloat(100)
 
 	p.handleStatTable(statSnapshotPacket(42, stats...))
 	p.handleStatTable(statSnapshotPacket(42, stats...))
