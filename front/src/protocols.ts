@@ -283,7 +283,8 @@ export type ownerProfile = {
     talent: { grandmasterTalentId: number; ownedTitleIds: number[] } | null;
     multiClass: {
         currentClassId: number;
-        classes: { classId: number; exp: number; arcanaLevel: number }[];
+        /** awakeningExp is 0 before client v175 and missing from older recordings. */
+        classes: { classId: number; exp: number; arcanaLevel: number; awakeningExp?: number }[];
     } | null;
 }
 

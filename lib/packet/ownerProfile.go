@@ -35,6 +35,8 @@ type OwnerClass struct {
 	ClassId     uint16 `json:"classId"`
 	Exp         uint32 `json:"exp"`
 	ArcanaLevel uint16 `json:"arcanaLevel"`
+	// AwakeningExp is only sent by client v175 and later.
+	AwakeningExp uint32 `json:"awakeningExp"`
 }
 
 // Wire shapes of the CParameter stat blocks (see iruneko character-parameter.md).
@@ -351,8 +353,14 @@ func (w *profileWalker) newEgo() {
 		w.skip("h")
 		w.each(int(w.u32()), func() { w.skip("if") })
 	})
-	if tag := w.u16(); w.err == nil && tag != 0xFFFF {
-		w.fail("CNewEgoWeaponComponent tag %#x != 0xFFFF", tag)
+	switch tag := w.u16(); {
+	case w.err != nil || tag == 0xFFFF:
+	case tag == 0x08:
+		w.skip("f")
+	case tag == 0x0B:
+		w.skip("b")
+	default:
+		w.fail("CNewEgoWeaponComponent tag %#x is not modelled", tag)
 	}
 }
 
@@ -368,6 +376,10 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 	mc.Classes = make([]OwnerClass, 0, min(n, 64))
 	w.each(n, func() {
 		c := OwnerClass{ClassId: w.u16(), Exp: w.u32(), ArcanaLevel: w.u16()}
+		// Client v175 appends an Int; before that a Short or String follows.
+		if w.peekIs(MessageElemTypeInt) {
+			c.AwakeningExp = w.u32()
+		}
 		mc.Classes = append(mc.Classes, c)
 	})
 	for range 4 {
@@ -380,8 +392,8 @@ func (w *profileWalker) multiClass() *OwnerMultiClass {
 }
 
 // scanMultiClass looks for the CMultiClassComponent signature from index
-// from: Short, Int count, count x (Short, Int, Short) with ascending class
-// ids, then four (S,S,S,S,b,h) groups.
+// from: Short, Int count, count x (Short, Int, Short, Int since v175) with
+// ascending class ids, then four (S,S,S,S,b,h) groups.
 func scanMultiClass(msg Message, from int) *OwnerMultiClass {
 	for i := from; i < len(msg); i++ {
 		w := &profileWalker{msg: msg, i: i}
