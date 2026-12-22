@@ -267,6 +267,8 @@ export type ownerPanel = {
     mana: number; manaMax: number; manaMaxMod: number;
     stamina: number; staminaMax: number; staminaMaxMod: number;
     level: number; cumulatedLevel: number; charType: number; abilityPoints: number;
+    /** Exploration level; missing from older recordings. */
+    exploLevel?: number;
     str: number; dex: number; int: number; will: number; luck: number;
     strMod: number; dexMod: number; intMod: number; willMod: number; luckMod: number;
     dualWield: boolean;
@@ -331,6 +333,8 @@ export type ownerProfile = {
     egoWeapons?: { eid: string; type: number; options: string }[] | null;
     /** Stage 1..4 of 布蘿妮的祝福, 0 for none; missing from older recordings. */
     blessing?: number | null;
+    /** 1 elf, 2 giant, 0 none or undecided; missing from older recordings. */
+    supportRace?: number | null;
 }
 
 /** One active condition of the local character; params are KEY:TYPE:VALUE; entries. */

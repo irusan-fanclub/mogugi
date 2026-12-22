@@ -1,7 +1,11 @@
 // code/skill/var are set only on old-style entries (id 0).
 export interface IndexMetalware { id: number; level: number; code?: number; skill?: number; var?: number }
 export interface IndexAwakening { code: number; level: number; skill: number; var: number }
-export interface IndexEnchantEffect { code: number; value: number; condSkill?: number; condRank?: number }
+export interface IndexEnchantEffect {
+    code: number; value: number; condSkill?: number; condRank?: number;
+    /** The condition as read (func 14 = skill a at rank b >> 8); only on live items that have one. */
+    cond?: { func: number; a: number; b: number };
+}
 interface ItemExtra {
     enchantPrefix?: number; enchantSuffix?: number;
     durability?: number; durabilityMax?: number; defense?: number; protection?: number;

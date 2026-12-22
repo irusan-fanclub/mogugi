@@ -208,3 +208,20 @@ describe('buildGear', () => {
         expect(new Date(at).getTime()).toBe(input().now.getTime());
     });
 });
+
+describe('buildGear pass-through', () => {
+    it('carries effect conditions, exploration level and supported race as they come', () => {
+        const w = worn(10);
+        w.item.prefixEffects = [
+            { code: 16, value: 5, condSkill: 40, cond: { func: 6, a: 40, b: 200 } },
+            { code: 1, value: 3 },
+        ];
+        const gear = buildGear(input({
+            equipment: [w], panel: { ...panel, exploLevel: 51 }, profile: { ...profile(), supportRace: 0 },
+        }));
+        expect(gear.items).toMatchObject([{ item: { prefixEffects: w.item.prefixEffects } }]);
+        expect(gear.panel).toMatchObject({ exploLevel: 51 });
+        expect(gear.profile).toMatchObject({ supportRace: 0 });
+        expect(gear.v).toBe(1);
+    });
+});
