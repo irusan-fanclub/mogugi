@@ -13,18 +13,23 @@ describe('equipBoard', () => {
     it('exposes the pocket layout', () => {
         expect(LEFT_POCKETS).toEqual([32, 33, 34, 35, 54]);
         expect(RIGHT_POCKETS).toEqual([51, 62, 63, 64]);
-        expect(WEAPON_POCKETS).toEqual({ wl: [10, 11], wr: [13, 12] });
+        expect(WEAPON_POCKETS).toEqual({ wl: [10, 11], wr: [14, 13] });
         expect(MAIN_AREAS).toHaveLength(9);
         expect(MAIN_AREAS.slice(0, 3).map(a => a.area)).toEqual(['accl', 'head', 'accr']);
     });
-    it('weaponSet.wl=1 resolves the left weapon cell to pocket 11, wr=0 to 13', () => {
-        const cells = buildBoard([], { wl: 1, wr: 0 }, deps);
-        expect(cells.find(c => c.area === 'wl')!.pocket).toBe(11);
-        expect(cells.find(c => c.area === 'wr')!.pocket).toBe(13);
-        expect(cells.find(c => c.area === 'wl')!.set).toBe(1);
+    it('one set toggle picks both hands: I = 10 + 14, II = 11 + 13', () => {
+        const pockets = (set: 0 | 1) => {
+            const cells = buildBoard([], set, deps);
+            return ['wl', 'wr'].map(a => cells.find(c => c.area === a)!);
+        };
+        expect(pockets(0).map(c => c.pocket)).toEqual([10, 14]);
+        expect(pockets(1).map(c => c.pocket)).toEqual([11, 13]);
+        expect(pockets(1).map(c => c.set)).toEqual([1, 1]);
+        expect(pockets(0)[1].empty).toBe(true);
+        expect(pockets(0)[1].label).toBe('副手');
     });
     it('orders left, main, right and marks empty cells', () => {
-        const cells = buildBoard([{ pocket: 8, item: item(1) }], { wl: 0, wr: 0 }, deps);
+        const cells = buildBoard([{ pocket: 8, item: item(1) }], 0, deps);
         expect(cells).toHaveLength(5 + 9 + 4);
         expect(cells.slice(0, 5).every(c => c.region === 'left')).toBe(true);
         expect(cells.slice(14).every(c => c.region === 'right')).toBe(true);

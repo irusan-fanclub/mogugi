@@ -1,6 +1,8 @@
 // gen-character-info.test.mjs — pure-function tests for the character-info generator.
 import { describe, it, expect } from 'vitest';
-import { parseTitles, parseGrandmasters, parseClassLevels } from './gen-character-info.mjs';
+import {
+    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, parseOghamRunes,
+} from './gen-character-info.mjs';
 
 describe('parseTitles', () => {
     const loc = new Map([['4', '預設'], ['39', '男'], ['9', '新名']]);
@@ -35,5 +37,26 @@ describe('parseClassLevels', () => {
 <ClassLevelTable level="1" exp="600" expValue="15" />
 <ClassLevelTable level="3" exp="0" expValue="0" />`;
         expect(parseClassLevels(xml)).toEqual([600, 1206]);
+    });
+});
+
+describe('parseAwakeningLevels', () => {
+    it('returns the exp thresholds in level order, dropping the capped row', () => {
+        const xml = `<ArcanaAwakeningExpInfo awakeningLevel="2" exp="250"/>
+<ArcanaAwakeningExpInfo awakeningLevel="1" exp="100"/>
+<ArcanaAwakeningExpInfo awakeningLevel="3" exp="0"/>`;
+        expect(parseAwakeningLevels(xml)).toEqual([100, 250]);
+    });
+});
+
+describe('parseOghamRunes', () => {
+    it('keeps only the rune name after the [#n] tag', () => {
+        const loc = new Map([['1', '歐甘符文: [#12] 甲'], ['2', '特殊歐甘符文: [#1] 乙']]);
+        const xml = `<OghamScriptInfoList>
+<OghamScriptInfoList Id="12" Group="2" LocalName="_LT[xml.oghamscript.1]" ShortName="_LT[xml.oghamscript.9]" />
+<OghamScriptInfoList Id="1" Group="1" LocalName="_LT[xml.oghamscript.2]" />
+<OghamScriptInfoList Id="3" LocalName="_LT[xml.oghamscript.404]" />
+</OghamScriptInfoList>`;
+        expect([...parseOghamRunes(xml, loc)]).toEqual([[12, '甲'], [1, '乙']]);
     });
 });

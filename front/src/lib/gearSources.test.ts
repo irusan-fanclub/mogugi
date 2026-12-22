@@ -1,0 +1,77 @@
+import { describe, it, expect } from 'vitest';
+import { buildSources } from './gearSources';
+import { OGHAM_RUNE_NAMES } from './gearNames.gen';
+import type { SlotEntry } from './equipStats';
+import type { IndexItem } from './itemIndex';
+
+type Input = Parameters<typeof buildSources>[0];
+const item = (over: Partial<IndexItem> = {}) => ({ id: 1, ...over }) as IndexItem;
+const entry = (name: string, over: Partial<IndexItem> = {}): SlotEntry => ({ item: item(over), name, brief: '', tip: null });
+const input = (over: Partial<Input> = {}): Input => ({ entries: new Map(), set: 0, totems: [], runes: null, ...over });
+const build = (over: Partial<Input> = {}) => buildSources(input(over));
+const group = (label: string, over: Partial<Input> = {}) => build(over).find(g => g.label === label)!;
+
+describe('buildSources', () => {
+    it('lists the groups in the web page order', () => {
+        expect(build().map(g => g.label)).toEqual([
+            '武器', '防具・飾品', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成',
+        ]);
+    });
+    it('lists every slot, empty ones without a name or stats', () => {
+        const ids = (label: string) => group(label).rows.map(r => r.id);
+        expect(ids('武器')).toEqual(['p:10', 'p:14']);
+        expect(ids('防具・飾品')).toEqual(['p:8', 'p:5', 'p:6', 'p:7', 'p:9', 'p:16', 'p:17']);
+        expect(ids('遺物')).toEqual(['p:32', 'p:33', 'p:34', 'p:35']);
+        expect(ids('回音石')).toEqual(['p:62', 'p:63', 'p:64']);
+        expect(ids('威光・星塵')).toEqual(['p:51', 'p:54']);
+        expect(group('遺物').rows[0]).toMatchObject({ name: null, stats: {} });
+    });
+    it('keeps a row for the sources mogugi cannot read', () => {
+        for (const [label, id] of [['農場物品', 'farm'], ['技能加成', 'skill'], ['才能等級加成', 'talent'], ['秘法等級加成', 'arcana']]) {
+            expect(group(label).rows).toEqual([{ id, slot: label, name: null, stats: {} }]);
+            expect(group(label).total).toEqual({});
+        }
+    });
+    it('counts only the chosen weapon set', () => {
+        const entries = new Map([
+            [10, entry('甲', { attackMax: 10 })], [14, entry('乙', { attackMax: 1 })],
+            [11, entry('丙', { attackMax: 200 })], [13, entry('丁', { attackMax: 20 })],
+        ]);
+        const one = group('武器', { entries, set: 0 });
+        expect(one.rows.map(r => [r.id, r.slot, r.name])).toEqual([['p:10', '主手', '甲'], ['p:14', '副手', '乙']]);
+        expect(one.total).toEqual({ attackMax: 11 });
+        const two = group('武器', { entries, set: 1 });
+        expect(two.rows.map(r => [r.id, r.slot, r.name])).toEqual([['p:11', '主手', '丙'], ['p:13', '副手', '丁']]);
+        expect(two.total).toEqual({ attackMax: 220 });
+    });
+    it('maps item stats to the columns, totals the rows and drops zeros and unshown stats', () => {
+        const entries = new Map([
+            [8, entry('頭', { defense: 3, protection: 2, metadata: 'MDEF:f:1.5;', blessEffects: [{ code: 1, value: 20 }, { code: 19, value: 4 }] })],
+            [5, entry('衣', { defense: 4, suffixEffects: [{ code: 20, value: -2 }] })],
+        ]);
+        const g = group('防具・飾品', { entries });
+        expect(g.rows[0].stats).toEqual({ defense: 3, protection: 2, magicDefense: 1.5, life: 20 });
+        expect(g.rows[1].stats).toEqual({ defense: 4, protection: -2 });
+        expect(g.total).toEqual({ defense: 7, magicDefense: 1.5, life: 20 });
+    });
+    it('lists only the totems that add stats', () => {
+        const totems = [
+            { eid: '1', name: '甲圖騰', item: item({ metadata: 'ITOTACT:b:true;ISBSTR:2:5;' }) },
+            { eid: '2', name: '乙圖騰', item: item({ metadata: 'ITOTOPGEN:b:true;ITOTACT:b:true;' }) },
+            { eid: '3', name: '丙圖騰', item: item({ attackMax: 10, metadata: 'ITOTACT:b:true;' }) },
+        ];
+        const g = group('圖騰', { totems });
+        expect(g.rows.map(r => [r.id, r.name, r.stats])).toEqual([
+            ['totem', '甲圖騰', { str: 5 }], ['totem', '丙圖騰', { attackMax: 10 }],
+        ]);
+        expect(g.total).toEqual({ str: 5, attackMax: 10 });
+    });
+    it('puts the runes in their five slots', () => {
+        const runes = [{ kind: 12, level: 3, options: [], slot: 2 }, { kind: 999, level: 1, options: [], slot: 5 }];
+        const g = group('歐甘符文', { runes });
+        expect(g.rows.map(r => r.id)).toEqual(['ogham:1', 'ogham:2', 'ogham:3', 'ogham:4', 'ogham:5']);
+        expect(g.rows.map(r => r.name)).toEqual([null, OGHAM_RUNE_NAMES[12], null, null, '#999']);
+        expect(OGHAM_RUNE_NAMES[12]).toBeTruthy();
+        expect(group('歐甘符文').rows.map(r => r.name)).toEqual([null, null, null, null, null]);
+    });
+});

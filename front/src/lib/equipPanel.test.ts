@@ -53,6 +53,10 @@ describe('equipPanel', () => {
         const cols = wornColumns(new Map([[9, entry()], [5, entry()], [8, entry()]]));
         expect(cols.map(c => c.pocket)).toEqual([8, 5, 9]);
     });
+    it('wornColumns leaves the second weapon set out of the sums', () => {
+        const cols = wornColumns(new Map([[10, entry()], [14, entry()], [11, entry()], [13, entry()]]));
+        expect(cols.map(c => c.pocket)).toEqual([10, 14]);
+    });
     it('summaries are empty without skipped or unmapped effects', () => {
         const cols = wornColumns(new Map([[8, entry()]]));
         expect(skippedSummary(cols)).toBe('');

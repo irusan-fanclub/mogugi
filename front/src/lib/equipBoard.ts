@@ -5,8 +5,8 @@ import { EQUIP_SLOTS, type SlotEntry } from './equipStats';
 import { asHolder } from './tooltipDeps';
 
 export type WeaponArea = 'wl' | 'wr';
-// Index 0 = set I, 1 = set II.
-export const WEAPON_POCKETS: Record<WeaponArea, [number, number]> = { wl: [10, 11], wr: [13, 12] };
+// Index 0 = set I, 1 = set II; one toggle picks both hands.
+export const WEAPON_POCKETS: Record<WeaponArea, [number, number]> = { wl: [10, 11], wr: [14, 13] };
 export const MAIN_AREAS: { area: string; pocket?: number; tall?: boolean }[] = [
     { area: 'accl', pocket: 16 }, { area: 'head', pocket: 8 }, { area: 'accr', pocket: 17 },
     { area: 'wl', tall: true }, { area: 'body', pocket: 5, tall: true }, { area: 'wr', tall: true },
@@ -64,7 +64,7 @@ export interface BoardCell {
 
 // Left column, main 3x3 grid, right column, in that order.
 export function buildBoard(
-    equipment: EquipmentList, weaponSet: { wl: 0 | 1; wr: 0 | 1 }, deps: TooltipDeps,
+    equipment: EquipmentList, set: 0 | 1, deps: TooltipDeps,
     entries: Map<number, SlotEntry> = entryByPocket(equipment, deps),
 ): BoardCell[] {
     const cell = (region: BoardCell['region'], pocket: number, extra: Partial<BoardCell> = {}): BoardCell => {
@@ -74,7 +74,6 @@ export function buildBoard(
     const out: BoardCell[] = LEFT_POCKETS.map(p => cell('left', p));
     for (const a of MAIN_AREAS) {
         if (a.area === 'wl' || a.area === 'wr') {
-            const set = weaponSet[a.area];
             out.push(cell('main', WEAPON_POCKETS[a.area][set], { area: a.area, tall: !!a.tall, weapon: a.area, set }));
         } else {
             out.push(cell('main', a.pocket!, { area: a.area, tall: !!a.tall }));

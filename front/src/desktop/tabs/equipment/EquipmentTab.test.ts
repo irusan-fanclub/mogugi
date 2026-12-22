@@ -5,7 +5,7 @@ import { mount, VueWrapper } from '@vue/test-utils';
 import EquipmentTab from './EquipmentTab.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
-import { db, itemNameMap, ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats } from '@/store';
+import { db, itemNameMap, ownerCharacterName, ownerEquipment, ownerProfile, ownerStats } from '@/store';
 import { loadManual, saveManual, defaultManual } from '@/lib/musicAnalysis';
 import { resetSettingsForTest, settingsStorage } from '@/lib/settingsStorage';
 
@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerEquipment.value = []; ownerStats.value = null; ownerProfile.value = null; ownerFarm.value = null; ownerCharacterName.value = '';
+    ownerEquipment.value = []; ownerStats.value = null; ownerProfile.value = null; ownerCharacterName.value = '';
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
 const q = (s: string) => document.querySelector<HTMLElement>(s)!;
@@ -101,19 +101,9 @@ describe('EquipmentTab', () => {
         expect(info[0].textContent).toContain('地獄哞菇');
         expect(info[2].textContent).toContain('戰場的序曲大師');
         const state = (label: string) => info.find(r => r.textContent!.includes(label))!.querySelector('.val')!.getAttribute('data-state');
-        expect(state('當前等級')).toBe('ok');
+        expect(state('角色等級')).toBe('ok');
         expect(state('累積等級')).toBe('short');
         expect(q('[data-info-missing]').textContent).toContain('近戰');
-    });
-    it('character info shows whether the farm is on record', async () => {
-        ownerStats.value = panel({ level: 200 });
-        ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
-        mountTab();
-        expect(q('[data-character-info]').textContent).toContain('未記錄');
-        expect(q('[data-character-info]').textContent).toContain('進一次自己的農場就會記錄');
-        ownerFarm.value = { recorded: true, count: 44, at: 1766380000, items: [] };
-        await nextTick();
-        expect(q('[data-character-info]').textContent).toContain('已記錄 44 件');
     });
     it('character info freezes with auto-update off', async () => {
         ownerCharacterName.value = '甲';

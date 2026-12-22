@@ -4,6 +4,7 @@ import {
     EQUIP_SLOTS, STAT_ORDER, STAT_LABELS, contributionsOf, sumContributions, panelValue,
     type Contribution, type SlotEntry, type StatKey,
 } from './equipStats';
+import { WEAPON_POCKETS } from './equipBoard';
 
 // Integers as is, otherwise 2 decimals.
 export const n = (v: number): string => Number.isInteger(v) ? String(v) : v.toFixed(2);
@@ -44,12 +45,14 @@ export function panelRows(p: ownerPanel): { label: string; value: string }[] {
 
 export interface WornColumn { pocket: number; label: string; name: string; contribution: Contribution }
 
-// One column per worn slot, in EQUIP_SLOTS order.
+const SECOND_SET = new Set([WEAPON_POCKETS.wl[1], WEAPON_POCKETS.wr[1]]);
+
+// One column per worn slot, in EQUIP_SLOTS order; weapon set I only.
 export function wornColumns(entries: Map<number, SlotEntry>): WornColumn[] {
     const out: WornColumn[] = [];
     for (const s of EQUIP_SLOTS) {
         const e = entries.get(s.pocket);
-        if (e) out.push({ pocket: s.pocket, label: s.label, name: e.name, contribution: contributionsOf(e.item, s.pocket) });
+        if (e && !SECOND_SET.has(s.pocket)) out.push({ pocket: s.pocket, label: s.label, name: e.name, contribution: contributionsOf(e.item, s.pocket) });
     }
     return out;
 }

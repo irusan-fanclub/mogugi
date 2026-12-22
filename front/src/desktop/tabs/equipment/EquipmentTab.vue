@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap,
-    ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats,
+    ownerCharacterName, ownerEquipment, ownerProfile, ownerStats,
 } from '@/store';
 import { isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -35,19 +35,16 @@ const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean 
 const frozenEquipment = ref<typeof ownerEquipment.value>([]);
 const frozenStats = ref<typeof ownerStats.value>(null);
 const frozenProfile = ref<typeof ownerProfile.value>(null);
-const frozenFarm = ref<typeof ownerFarm.value>(null);
 const frozenName = ref('');
 function refresh() {
     frozenEquipment.value = ownerEquipment.value.slice();
     frozenStats.value = ownerStats.value;
     frozenProfile.value = ownerProfile.value;
-    frozenFarm.value = ownerFarm.value;
     frozenName.value = ownerCharacterName.value;
 }
 const equipment = computed(() => autoFetch.value ? ownerEquipment.value : frozenEquipment.value);
 const stats = computed(() => autoFetch.value ? ownerStats.value : frozenStats.value);
 const profile = computed(() => autoFetch.value ? ownerProfile.value : frozenProfile.value);
-const farm = computed(() => autoFetch.value ? ownerFarm.value : frozenFarm.value);
 const charName = computed(() => autoFetch.value ? ownerCharacterName.value : frozenName.value);
 watch(autoFetch, (on, wasOn) => {
     if (wasOn && !on) refresh();
@@ -77,16 +74,16 @@ const deps = computed(() => makeTooltipDeps({
 const entries = computed(() => entryByPocket(equipment.value, deps.value));
 
 // Display only and not remembered; the contribution table always counts set I.
-const weaponSet = ref<{ wl: 0 | 1; wr: 0 | 1 }>({ wl: 0, wr: 0 });
+const weaponSet = ref<0 | 1>(0);
 const board = computed(() => buildBoard(equipment.value, weaponSet.value, deps.value, entries.value));
 const left = computed(() => board.value.filter(c => c.region === 'left'));
 const right = computed(() => board.value.filter(c => c.region === 'right'));
 const main = computed(() => board.value.filter(c => c.region === 'main'));
 // The music view reads the instrument from the left weapon set shown on the board.
-const instrumentPocket = computed(() => WEAPON_POCKETS.wl[weaponSet.value.wl]);
+const instrumentPocket = computed(() => WEAPON_POCKETS.wl[weaponSet.value]);
 
 function selectSet(c: BoardCell, v: 0 | 1) {
-    if (c.weapon) weaponSet.value = { ...weaponSet.value, [c.weapon]: v };
+    if (c.weapon) weaponSet.value = v;
 }
 
 const view = ref('stats');
@@ -154,7 +151,7 @@ function headMenu(e: MouseEvent, name: string) {
       <div class="col" :style="{ '--eq-n': right.length }">
         <EquipSlot v-for="c in right" :key="c.pocket" :cell="c" side @contextmenu="slotMenu($event, c)" />
       </div>
-      <CharacterInfo :name="charName" :panel="stats" :profile="profile" :farm="farm" />
+      <CharacterInfo :name="charName" :panel="stats" :profile="profile" />
     </div>
 
     <label class="view">

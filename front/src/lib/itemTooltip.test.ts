@@ -243,6 +243,7 @@ describe('effectColumnText', () => {
 describe('pocketName', () => {
     it('names the fixed system pockets after iruneko pocket-id.csv', () => {
         expect(pocketName(5)).toBe('主裝備－衣服');
+        expect([12, 13, 14].map(pocketName)).toEqual(['主裝備－用途未定', '主裝備－背後副手', '主裝備－副手']);
         expect(pocketName(32)).toBe('遺物欄位1');
         expect(pocketName(61)).toBe('點數物品欄');
         expect(pocketName(66)).toBe('地下城物品裝備欄');
