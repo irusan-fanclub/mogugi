@@ -1,6 +1,6 @@
 {
     "repo": "moguforge",
-    "commit": "7401b97ead263fbd75ef95ab50f658a5322f0471",
+    "commit": "760884a3973c8b9ebea3fb4b7530ad6ef1d29d36",
     "files": {
         "total.js": "c240c8d81c66f83ba1c6cb9b30d7790c4c934c15c77d4f35ecd812614d594312",
         "info.js": "689addb6dc9a5657206f408f44d8298d00dea6bf9d34fc8336ed8d8cba8aab0f",
@@ -11,12 +11,12 @@
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
         "rates.js": "248236781e8d8d7fa8642ce6d981cc312e80bc5dedc5cccba6311b5153c127c6",
         "data.js": "c3bac4978b7e7fc503d1a991ddd450a6a3593971edf5fa872b32616758d47413",
-        "normalize.js": "210b78fa60027e2ffe721a7178fb9d86c861a720c557aa5019891b22c5c820fc",
+        "normalize.js": "58ba00897993ae736e4247b6b2d268b0a7ea87f59d27c09b2f624bdeefab96c9",
         "attack.js": "b24df5e4b5a067ed0c444a63d5ae4f15d1fa703d160d38eeda42fa1b5b7733ef",
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
         "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "conditions.js": "a14b53f9a9ef43e42b709047e796c1e2854e936884c6d223b91f2533a6cda42c",
-        "keys.js": "1943337bf1827785f029396019052f3731e9cd246187fa60d1999f3d4e9b9cbe",
+        "keys.js": "85afb661d531bcc3fe8a6498740b53cf7570c40e35407cb03a998ae601390db4",
         "special.js": "4d146f30e722ea31076bced8abfba934db463f42e7aaedc4b5f6a67f2fb0d4ac",
         "ranks.js": "b5c8600fca359454dc4d6dba7a1896c7c6c17813b58dca9bc93be2bbd15deeae",
         "arcana/index.js": "32da4d041a28d69144829c042421ae1283d09e69d5026100d1fe2fc9c9c15ef1",

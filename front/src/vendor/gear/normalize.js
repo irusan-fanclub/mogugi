@@ -90,10 +90,12 @@ const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type
 
 /** 4 sets of 3 cells, by position. One wrong cell drops the field, so the player fills the numbers in. */
 const count = (v) => Number.isInteger(v) && v >= 0;
-const circles = object(({ sets }) => {
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)?$/;
+const circles = object(({ sets, setsAt }) => {
   const cell = (c) => c === null || (isObject(c) && count(c.ability) && count(c.level));
   if (!Array.isArray(sets) || sets.length !== 4 || !sets.every((s) => Array.isArray(s) && s.length === 3 && s.every(cell))) return undefined;
-  return { sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
+  const at = typeof setsAt === 'string' && ISO_TIME.test(setsAt) && !Number.isNaN(Date.parse(setsAt)) ? { setsAt } : {};
+  return { ...at, sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
 });
 
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */

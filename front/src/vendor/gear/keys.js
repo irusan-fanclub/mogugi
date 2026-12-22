@@ -38,10 +38,12 @@ export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 export const CONDITION_KEYS = { 1175: /^\d+$/ };
 
 /**
- * magicCircles: { sets: [[cell x 3] x 4] }, the magic circle sets of the client settings (mcsetlist) in the order of the game.
+ * magicCircles: { setsAt, sets: [[cell x 3] x 4] }, the magic circle sets of the client settings (mcsetlist) in the order of the game.
  * A cell is { ability, level }, the MCAID and MCELV of the circle, or null when empty; { ability: 0, level: 0 } when its item was not
  * found. Nothing else of the item goes in: no entity id, maker, designer or owner. Left out when the settings were not read, which
  * leaves the numbers to the player; four empty sets mean there is no circle. Anything but 4 x 3 of these drops the whole field.
+ * setsAt: when the settings came in, at login: local time as YYYY-MM-DDThh:mm:ss, with +hh:mm or Z when known. Optional; in any other form
+ * it is dropped alone.
  */
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
