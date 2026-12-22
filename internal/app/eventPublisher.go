@@ -80,6 +80,7 @@ type eventPublisher struct {
 	lastOwnerPanel   *packet.Panel                   // last EventOwnerStats payload, for dedupe
 	lastOwnerStatsAt int64                           // unix-second of lastOwnerPanel's publish, for the current-value throttle
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
+	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
@@ -409,6 +410,7 @@ drainLoop:
 	t.lastOwnerPanel = nil
 	t.lastOwnerStatsAt = 0
 	t.lastOwnerEquip = nil
+	t.lastOwnerTotems = nil
 	t.ownerProfile = nil
 	t.ownerFarm = nil
 	t.lastTuairim = nil
@@ -1168,6 +1170,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerPanel = nil
 		t.lastOwnerStatsAt = 0
 		t.lastOwnerEquip = nil
+		t.lastOwnerTotems = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
 		t.lastTuairim = nil

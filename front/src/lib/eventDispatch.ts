@@ -6,7 +6,7 @@ export interface EventSink {
     messageBox(text: string): void;
     ownerName(name: string): void;
     captureStatus(e: p.eventCaptureStatus): void;
-    ownerEquipment(items: p.eventOwnerEquipment['Items']): void;
+    ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[]): void;
     ownerStats(panel: p.eventOwnerStats['Panel']): void;
     ownerProfile(profile: p.ownerProfile): void;
     ownerFarm(farm: FarmRecord): void;
@@ -68,9 +68,11 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             case p.eventIdPartyChest:
                 sink.partyChest(event as p.eventPartyChest);
                 break;
-            case p.eventIdOwnerEquipment:
-                sink.ownerEquipment((event as p.eventOwnerEquipment).Items);
+            case p.eventIdOwnerEquipment: {
+                const e = event as p.eventOwnerEquipment;
+                sink.ownerEquipment(e.Items, e.Totems ?? []);
                 continue;
+            }
             case p.eventIdOwnerStats:
                 sink.ownerStats((event as p.eventOwnerStats).Panel);
                 continue;
@@ -79,7 +81,7 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
                 continue;
             case p.eventIdOwnerFarm: {
                 const e = event as p.eventOwnerFarm;
-                sink.ownerFarm({ recorded: e.Recorded, count: e.Count, at: e.RecordedAt });
+                sink.ownerFarm({ recorded: e.Recorded, count: e.Count, at: e.RecordedAt, items: e.Items ?? [] });
                 continue;
             }
             case p.eventIdTuairim: {

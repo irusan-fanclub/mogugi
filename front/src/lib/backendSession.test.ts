@@ -11,7 +11,7 @@ vi.mock('@/lib/socketClient', () => ({
 }));
 
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
-import { appEvent, actorManager, dcManager, setTimeRange, timeRangeMin } from '@/store';
+import { appEvent, actorManager, dcManager, ownerTotems, setTimeRange, timeRangeMin } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
 import { chatEpoch, clearGameMessages, liveGameMessages } from '@/lib/chatStore';
 import { liveRewards, resetRewards } from '@/lib/rewardsStore';
@@ -70,6 +70,15 @@ describe('createBackendSession', () => {
         sockets[1].onConnect(true);
         expect(c2.fn).toHaveBeenCalledTimes(0);
         c2.off();
+    });
+
+    it('keeps the totem list from the equipment event until a session reset', () => {
+        createBackendSession({ url: 'u', history: false });
+        const totem = { pocket: 115, eid: '2', item: {} };
+        sockets[0].onEvent([{ EventId: 23, At: 1, Id: '7', Items: [], Totems: [totem] }]);
+        expect(ownerTotems.value).toEqual([totem]);
+        sockets[0].onEvent([{ EventId: -2, At: 2, Id: '0', Reason: 'channel_switch' }]);
+        expect(ownerTotems.value).toEqual([]);
     });
 
     it('maps sessionReset reasons to notice text', () => {

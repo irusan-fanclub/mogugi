@@ -45,11 +45,34 @@ describe('dispatchEvents', () => {
         expect(s.battle).not.toHaveBeenCalled();
     });
 
+    it('passes worn items and totems to the equipment sink', () => {
+        const s = sink();
+        const items = [{ pocket: 14, eid: '1', item: {} }];
+        const totems = [{ pocket: 115, eid: '2', item: {} }];
+        dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: items, Totems: totems } as unknown as protocols.eventBase], s);
+        expect(s.ownerEquipment).toHaveBeenCalledWith(items, totems);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('treats a missing or null totem list as empty', () => {
+        for (const extra of [{}, { Totems: null }]) {
+            const s = sink();
+            dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], ...extra } as unknown as protocols.eventBase], s);
+            expect(s.ownerEquipment).toHaveBeenCalledWith([], []);
+        }
+    });
+
     it('routes the farm record to its sink only', () => {
         const s = sink();
-        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: true, Count: 44, RecordedAt: 5 } as protocols.eventBase], s);
-        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: true, count: 44, at: 5 });
+        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: true, Count: 44, RecordedAt: 5, Items: [{ facilityId: 57, metadata: 'EST:1:5;' }] } as protocols.eventBase], s);
+        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: true, count: 44, at: 5, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] });
         expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('treats a null farm item list as empty', () => {
+        const s = sink();
+        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: false, Count: 0, RecordedAt: 0, Items: null } as unknown as protocols.eventBase], s);
+        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: false, count: 0, at: 0, items: [] });
     });
 
     it('routes the 信念值 gauge to its sink only', () => {

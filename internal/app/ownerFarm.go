@@ -100,8 +100,8 @@ func (t *eventPublisher) handlePrivateFarm(p *packet.GamePacket) {
 	t.publishOwnerFarm(p.Id, p.At.Unix())
 }
 
-// publishOwnerFarm tells clients whether the local character's farm is on
-// record. It does nothing when id is not the current owner.
+// publishOwnerFarm sends the local character's farm record to clients. It
+// does nothing when id is not the current owner.
 func (t *eventPublisher) publishOwnerFarm(id uint64, at int64) {
 	recs, err := loadFarmRecords()
 	if err != nil {
@@ -114,6 +114,7 @@ func (t *eventPublisher) publishOwnerFarm(id uint64, at int64) {
 		Recorded:   ok,
 		Count:      len(rec.Items),
 		RecordedAt: rec.At,
+		Items:      rec.Items,
 	}
 	t.Lock()
 	if id != t.ownerId {

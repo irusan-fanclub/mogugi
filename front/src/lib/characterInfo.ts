@@ -63,7 +63,10 @@ export type InfoRow = {
 };
 
 /** The farm record of the local character; `at` is unix seconds. */
-export type FarmRecord = { recorded: boolean; count: number; at: number };
+export type FarmRecord = {
+    recorded: boolean; count: number; at: number;
+    items: { facilityId: number; metadata: string }[];
+};
 
 export type CharacterInfoInput = {
     name: string;

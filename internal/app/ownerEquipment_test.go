@@ -2,7 +2,9 @@ package app
 
 import (
 	"encoding/hex"
+	"encoding/json"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -86,10 +88,13 @@ func TestIndexItemFromInventory_MatchesStore(t *testing.T) {
 	}
 }
 
-// TestEquipPockets_ExactSet pins the worn-slot set to the spec's 20 pockets;
-// a swapped/added/dropped id here silently changes what the 裝備分析 tab shows.
+// TestEquipPockets_ExactSet pins the worn-slot set; a swapped/added/dropped
+// id here silently changes what the gear tab receives.
 func TestEquipPockets_ExactSet(t *testing.T) {
-	want := []uint32{5, 6, 7, 8, 9, 10, 11, 12, 13, 16, 17, 32, 33, 34, 35, 51, 54, 62, 63, 64}
+	want := []uint32{
+		5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 16, 17, 32, 33, 34, 35,
+		43, 44, 45, 46, 47, 48, 51, 54, 62, 63, 64, 90, 91, 92,
+	}
 	if len(equipPockets) != len(want) {
 		t.Fatalf("equipPockets has %d keys, want %d", len(equipPockets), len(want))
 	}
@@ -98,7 +103,7 @@ func TestEquipPockets_ExactSet(t *testing.T) {
 			t.Fatalf("pocket %d missing from equipPockets", k)
 		}
 	}
-	for _, absent := range []uint32{14, 48, 90, 2, 2000} {
+	for _, absent := range []uint32{2, 2000} {
 		if equipPockets[absent] {
 			t.Fatalf("pocket %d must not be in equipPockets", absent)
 		}
@@ -603,5 +608,82 @@ func TestSnapshotEvents_IncludesOwnerStats(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("initial batch lacks EventOwnerStats")
+	}
+}
+
+func totemEIDs(e *event.EventOwnerEquipment) []string {
+	out := []string{}
+	for _, it := range e.Totems {
+		out = append(out, it.EID)
+	}
+	return out
+}
+
+func TestOwnerTotems_ActivatedOnlySortedByEID(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerItemsLocked([]packet.InventoryItem{
+		{EID: 3, ItemID: 100, Pocket: 126, Metadata: "ITOTLV:4:1;ITOTACT:b:true;"},
+		{EID: 1, ItemID: 101, Pocket: 115, Metadata: "ITOTACT:b:true;"},
+		{EID: 2, ItemID: 102, Pocket: 115, Metadata: "ITOTACT:b:false;"},
+		{EID: 4, ItemID: 103, Pocket: 115},
+		{EID: 5, ItemID: 104, Pocket: 115, Metadata: "XITOTACT:b:true;"},
+	})
+	e := p.ownerEquipmentEventLocked(1)
+	if got := totemEIDs(e); !reflect.DeepEqual(got, []string{"1", "3"}) {
+		t.Fatalf("totems=%v want [1 3]", got)
+	}
+	if got := e.Totems[0]; got.Pocket != 115 || got.Item.(IndexItem).ID != 101 {
+		t.Fatalf("totem=%+v", got)
+	}
+}
+
+func TestOwnerTotems_NoneSerialisesAsEmptyArray(t *testing.T) {
+	p := newTestPublisher()
+	p.setOwnerItemsLocked(nil)
+	b, err := json.Marshal(p.ownerEquipmentEventLocked(1))
+	if err != nil || !strings.Contains(string(b), `"Totems":[]`) {
+		t.Fatalf("json=%s err=%v", b, err)
+	}
+}
+
+// Activation and deactivation resend the item (0x5BD4) without touching the
+// worn set; each must still publish.
+func TestOwnerTotems_ToggleRepublishes(t *testing.T) {
+	const owner, eid = 4503599630022047, 22518904156276046
+	bin80 := make([]byte, 80)
+	le.PutUint32(bin80[0:], 115)
+	le.PutUint32(bin80[4:], 5110001)
+	record := func(metadata string) *packet.GamePacket {
+		return ownerItemRecordPacket(packet.OpcodeItemRecordSingle, owner, eid, bin80, make([]byte, 144), metadata)
+	}
+	p := newTestPublisher()
+	p.ownerId = owner
+	p.setOwnerItemsLocked(nil)
+
+	p.handleOwnerItemRecord(record("ITOTACT:b:true;"))
+	p.handleOwnerItemRecord(record("ITOTACT:b:true;")) // resend: deduped
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 1 || len(evs[0].Totems) != 1 {
+		t.Fatalf("after activation: %d events %+v", len(evs), evs)
+	}
+
+	p.handleOwnerItemRecord(record("ITOTACT:b:false;"))
+	evs = ownerEquipmentEvents(p)
+	if len(evs) != 2 || len(evs[1].Totems) != 0 {
+		t.Fatalf("after deactivation: %d events %+v", len(evs), evs)
+	}
+}
+
+func TestOwnerTotems_MoveWithinBagRepublishes(t *testing.T) {
+	const owner = 4503599630022047
+	p := newTestPublisher()
+	p.ownerId = owner
+	p.setOwnerItemsLocked([]packet.InventoryItem{{EID: 7, ItemID: 100, Pocket: 115, Metadata: "ITOTACT:b:true;"}})
+	p.publishOwnerEquipment(1)
+
+	p.handleOwnerItemMove(ownerItemMovePacket(owner, 7, 115, 126, 0, 0))
+	evs := ownerEquipmentEvents(p)
+	if len(evs) != 2 || len(evs[1].Totems) != 1 || evs[1].Totems[0].Pocket != 126 {
+		t.Fatalf("after move: %d events %+v", len(evs), evs)
 	}
 }

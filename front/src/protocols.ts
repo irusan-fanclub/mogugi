@@ -251,10 +251,12 @@ export type eventCaptureStatus = eventBase & {
 /** One worn item of the local character; item is the /api/item-index shape. */
 export type ownerEquipmentItem = { pocket: number; eid: string; item: IndexItem };
 
-/** The local character's whole worn set; replaces, never patches. */
+/** The local character's whole worn set and activated totems; replaces, never patches. */
 export type eventOwnerEquipment = eventBase & {
     EventId: 23;
     Items: ownerEquipmentItem[];
+    /** Activated totems from any pocket; missing from older recordings. */
+    Totems?: ownerEquipmentItem[] | null;
 }
 
 /** packet.Panel: what the wire determines of the character window. */
@@ -403,4 +405,6 @@ export type eventOwnerFarm = eventBase & {
     Recorded: boolean;
     Count: number;
     RecordedAt: number;
+    /** Missing from older recordings. */
+    Items?: { facilityId: number; metadata: string }[] | null;
 }

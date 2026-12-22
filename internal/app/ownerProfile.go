@@ -21,9 +21,9 @@ func (t *eventPublisher) ownerProfileEventLocked(at int64) *event.EventOwnerProf
 	}
 }
 
-// publishOwnerProfile re-reads the owner's titles, grandmaster talent and
-// arcana from a 0x5209 snapshot and publishes them when they changed. A
-// section the walker could not read is sent as null.
+// publishOwnerProfile re-reads titles, grandmaster talent, arcana, ogham runes
+// and skill ranks from a 0x5209 snapshot and publishes them when they changed.
+// A section the walker could not read is sent as null.
 func (t *eventPublisher) publishOwnerProfile(p *packet.GamePacket) {
 	prof, err := packet.ParseOwnerProfile(p.Msg)
 	if err != nil {

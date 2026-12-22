@@ -396,7 +396,7 @@ type EventCaptureStatus struct {
 	LastPacketAt int64
 }
 
-// EquipmentItem is one worn item of the local character. Item holds the
+// EquipmentItem is one item of the local character. Item holds the
 // internal/app IndexItem (same JSON as /api/item-index); typed any because
 // lib/event cannot import internal/app.
 type EquipmentItem struct {
@@ -405,11 +405,12 @@ type EquipmentItem struct {
 	Item   any    `json:"item"`
 }
 
-// EventOwnerEquipment carries the local character's whole worn set. Sent
-// on snapshot, on every equip change, and in a new client's initial batch.
+// EventOwnerEquipment carries the whole worn set and the activated totems.
+// Sent on snapshot, on every change to either, and in a new client's initial batch.
 type EventOwnerEquipment struct {
 	EventBase
-	Items []EquipmentItem
+	Items  []EquipmentItem
+	Totems []EquipmentItem // any pocket, ordered by EID; never null
 }
 
 // EventOwnerStats carries the local character's derived stat panel; the
@@ -419,21 +420,22 @@ type EventOwnerStats struct {
 	Panel packet.Panel
 }
 
-// EventOwnerProfile carries the local character's titles, grandmaster talent
-// and arcana from the 0x5209 snapshot (whole-set replace; 0x8FC7 rewrites the
+// EventOwnerProfile carries titles, grandmaster talent, arcana, ogham runes and
+// skill ranks from the 0x5209 snapshot (whole-set replace; 0x8FC7 rewrites the
 // titles). Each section is null when it could not be read.
 type EventOwnerProfile struct {
 	EventBase
 	Profile packet.OwnerProfile
 }
 
-// EventOwnerFarm tells clients whether the local character's farm facilities
-// are on record; RecordedAt (unix seconds) is when the farm was last entered.
+// EventOwnerFarm carries the local character's recorded farm facilities;
+// RecordedAt (unix seconds) is when the farm was last entered.
 type EventOwnerFarm struct {
 	EventBase
 	Recorded   bool
 	Count      int
 	RecordedAt int64
+	Items      []packet.FarmItem
 }
 
 // EventTuairim is the local character's 信念值 gauge (stat 198) and its cap.

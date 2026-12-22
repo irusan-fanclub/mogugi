@@ -107,11 +107,11 @@ describe('EquipmentTab', () => {
     });
     it('character info shows whether the farm is on record', async () => {
         ownerStats.value = panel({ level: 200 });
-        ownerFarm.value = { recorded: false, count: 0, at: 0 };
+        ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
         mountTab();
         expect(q('[data-character-info]').textContent).toContain('未記錄');
         expect(q('[data-character-info]').textContent).toContain('進一次自己的農場就會記錄');
-        ownerFarm.value = { recorded: true, count: 44, at: 1766380000 };
+        ownerFarm.value = { recorded: true, count: 44, at: 1766380000, items: [] };
         await nextTick();
         expect(q('[data-character-info]').textContent).toContain('已記錄 44 件');
     });

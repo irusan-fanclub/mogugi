@@ -48,14 +48,15 @@ func TestOwnerFarm_UnrecordedThenRecordedThenKept(t *testing.T) {
 	}
 
 	p.handlePrivateFarm(farmPacket(giantOwnerId, giantOwnerId, 1000, 57, 58))
-	if e := lastFarmEvent(p); !e.Recorded || e.Count != 2 || e.RecordedAt != 1000 {
+	if e := lastFarmEvent(p); !e.Recorded || e.Count != 2 || e.RecordedAt != 1000 || len(e.Items) != 2 || e.Items[0].FacilityId != 57 {
 		t.Fatalf("after entering = %+v, want 2 items at 1000", e)
 	}
 
 	// A new process knows the record from the file.
 	q := newTestPublisher()
 	q.handleChannelCharacterInfo(giantSnapshotPacket(t))
-	if e := lastFarmEvent(q); e == nil || !e.Recorded || e.Count != 2 || e.RecordedAt != 1000 {
+	if e := lastFarmEvent(q); e == nil || !e.Recorded || e.Count != 2 || e.RecordedAt != 1000 ||
+		len(e.Items) != 2 || e.Items[0].FacilityId != 57 {
 		t.Errorf("after restart = %+v, want the saved record", e)
 	}
 }

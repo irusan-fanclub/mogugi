@@ -8,7 +8,7 @@ import { pushGameMessage, clearGameMessages } from '@/lib/chatStore';
 import { onChestOpened, onPartyChest, onZone, resetRewards } from '@/lib/rewardsStore';
 import {
     actorManager, dcManager, appEvent, clearTimeRange,
-    captureStatus, liveParty, ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, timeRangeMin, tuairim,
+    captureStatus, liveParty, ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, timeRangeMin, tuairim,
 } from '@/store';
 
 export interface BackendSession {
@@ -119,7 +119,7 @@ export function createBackendSession(opts: {
             };
         },
         party: (members) => { liveParty.value = members; },
-        ownerEquipment: (items) => { ownerEquipment.value = items; },
+        ownerEquipment: (items, totems) => { ownerEquipment.value = items; ownerTotems.value = totems; },
         ownerStats: (panel) => { ownerStats.value = panel; },
         ownerProfile: (profile) => { ownerProfile.value = profile; },
         ownerFarm: (farm) => { ownerFarm.value = farm; },
@@ -127,6 +127,7 @@ export function createBackendSession(opts: {
         sessionReset: (reason) => {
             notice.value = { id: ++noticeId, text: noticeText(reason) };
             ownerEquipment.value = [];
+            ownerTotems.value = [];
             ownerStats.value = null;
             ownerProfile.value = null;
             ownerFarm.value = null;

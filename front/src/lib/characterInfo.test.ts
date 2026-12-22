@@ -30,11 +30,11 @@ const row = (i: CharacterInfoInput, label: string) => rows(i).find(r => r.label 
 describe('farm row', () => {
     const at = new Date(2026, 11, 22, 13, 5).getTime() / 1000;
     it('shows the count and when it was recorded', () => {
-        const r = row(input({ farm: { recorded: true, count: 44, at } }), '農場物品');
+        const r = row(input({ farm: { recorded: true, count: 44, at, items: [] } }), '農場物品');
         expect(r).toEqual({ label: '農場物品', value: '已記錄 44 件（12/22 13:05）', state: 'ok' });
     });
     it('says how to get a missing record', () => {
-        const r = row(input({ farm: { recorded: false, count: 0, at: 0 } }), '農場物品');
+        const r = row(input({ farm: { recorded: false, count: 0, at: 0, items: [] } }), '農場物品');
         expect(r).toMatchObject({ value: '未記錄', state: 'short', missing: '進一次自己的農場就會記錄' });
     });
     it('is a dash while unknown', () => {
