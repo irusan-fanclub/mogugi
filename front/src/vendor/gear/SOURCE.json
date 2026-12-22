@@ -1,10 +1,10 @@
 {
     "repo": "moguforge",
-    "commit": "5d3a14e9edcfb2c792c1b794e9325c9a10b97ce0",
+    "commit": "dad9a88f330e8ae2b08245b5819e05ed5800703a",
     "files": {
         "total.js": "115bffda6276e5d39e35091d11c8262e2f56062de3147df194fa14d4760fe92a",
         "info.js": "c98836db72c4f1e405fde3b963539578cf7c8014fb517938233a9f5e2ed9d8e4",
-        "sources.js": "836d99a1926b6d1964b0dc72147176ac4b2f951c3e75e09e915829d84b79fffd",
+        "sources.js": "aa9a91d8d6c1cf5e978daf0cd1eb7ceee1c0a2d8bae09c6eefe676cb6789bfb1",
         "bonuses.js": "c00e8a78a1565f8347ce0bd059b53c4ba2881dd3c90524cc2f2772988423ff90",
         "farm.js": "f6b75476defe3ba932ec5097a338b1457a6468ddd814d0ff191b41981ae565f1",
         "effects.js": "b70035662a5b6b8f56c322771198684bda398ee294186540e3b515705e457251",
@@ -16,8 +16,8 @@
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
         "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "conditions.js": "a14b53f9a9ef43e42b709047e796c1e2854e936884c6d223b91f2533a6cda42c",
-        "fixture/code.txt": "9ba2e9f2e9eb75ba79ba694ea3935654a8b40c2c70740f3d91743457db23626c",
-        "fixture/tables.json": "6516539a1d79c0f620f4a88d50e5dedecb1346888866e197a1384d356297a1ff",
-        "fixture/expected.json": "48209c2309ccd790aaf4afa1d1a119e31fc7667adcaeacc98ac93a57d5e5d1c3"
+        "fixture/code.txt": "6deb49aa0ed0e6176701ba8ecc3212cb9f722efed089f6b69821328863a41f1c",
+        "fixture/tables.json": "eef3fa1cafd1dfa3fbc50414688ebf5bd60a0890ec3335df330c716d7e16afa1",
+        "fixture/expected.json": "41414706b74b7f5c6e9e0bafd27de2537f3caca534736a38eec7e9aff61e2d0b"
     }
 }

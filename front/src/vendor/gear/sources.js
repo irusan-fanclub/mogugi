@@ -104,7 +104,7 @@ export function totemList(gear, names) {
     for (const [key, stats] of Object.entries(TOTEM_META)) {
       if (Number(meta[key])) effects.push(...effectsOf(stats, Number(meta[key])));
     }
-    if (Number(meta.ISBCRIDMG)) unmapped.push(`ISBCRIDMG:${meta.ISBCRIDMG}`); // unit not confirmed
+    if (Number(meta.ISBCRIDMG)) effects.push({ stat: 'critDamage', value: Math.round(Number(meta.ISBCRIDMG) * 1000) / 10 }); // a share, 0.05 is 5%
     if (Number(meta.MIETBV)) {
       const stat = CHARM_BONUS[meta.MIETBI];
       if (stat) effects.push({ stat, value: Number(meta.MIETBV) });

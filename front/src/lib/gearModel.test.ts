@@ -308,10 +308,12 @@ describe('gearModel', () => {
                 ...gear.profile,
                 ogham: gear.ogham,
                 skillRanks: gear.skillRanks,
+                blessing: gear.blessing,
                 egoWeapons: gear.egoWeapons?.map((w: any) => ({ eid: `e${w.pocket}`, type: w.type, options: w.options })),
             },
             equipment: gear.items.map(entry),
             totems: gear.totems?.map(entry) ?? null,
+            conditions: gear.conditions,
             farm: gear.farm && { recorded: true, count: gear.farm.length, at: 0,
                 items: gear.farm.map((f: any) => ({ facilityId: f.facility, metadata: f.text })) },
         });

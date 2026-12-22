@@ -1,5 +1,7 @@
 {
  "gear_item_name": [
+  {"item_id":12001,"local_name":"戒指"},
+  {"item_id":12007,"local_name":"惡魔貓胸針"},
   {"item_id":15000,"local_name":"波波襯衫和褲子"},
   {"item_id":54131,"local_name":"魯艾利模型","description":"在浪漫農場中可設置的魯艾利模型裝飾物品. 在浪漫農場中設置此模型的期間, 能力值會上升.\\n[*力量: +2, 意志: +6] \\n(無法重複使用, 解除設置時能力值上升效果會消失.)"},
   {"item_id":54132,"local_name":"特拉克模型","description":"在浪漫農場中可設置的特拉克模型裝飾物品. 在浪漫農場中設置此模型的期間, 能力值會上升.\\n[*智力: +6, 意志 +2] \\n(無法重複使用, 解除設置時能力值上升效果會消失.)"},
@@ -20,6 +22,10 @@
   {"ability_code":"Def","initial_value":1,"value_per_level":1,"standard":1,"local_name":"增加","description":"防禦 (每1等級增加1)","value_type":1,"feature":"gfMetalwareRealview","source_it":"data_00633.it"},
   {"ability_code":"Dex","initial_value":2.5,"value_per_level":2.5,"standard":1,"local_name":"增加","description":"敏捷 (每1等級增加2.5)","value_type":0,"feature":"gfMetalwareRealview","source_it":"data_00633.it"},
   {"ability_code":"Int","initial_value":2.5,"value_per_level":2.5,"standard":1,"local_name":"增加","description":"智力 (每1等級增加2.5)","value_type":0,"feature":"gfMetalwareRealview","source_it":"data_00633.it"}
+ ],
+ "character_condition": [
+  {"condition_id":747,"type":0,"priority":0,"english_name":"PremiumService_BattleBoost","local_name":"優質戰鬥服務","description":"優質戰鬥服務套用中,戰鬥才能技能修練值套用2倍,額外傷害值增加1%追加Buff.","image_file":"data/gfx/image/GUI_condition_change03.dds","position_x":11,"position_y":1,"duration_type":1,"color":"00000000","show_remain_time":1,"clear":"logout","ignore_rebirth_clear":1,"source_it":"data_00633.it","icon":"bde4a83d964a1929b418e4ffb9cfa4fc979944a509be2586a8624df34336fe9c"},
+  {"condition_id":1175,"type":0,"priority":0,"english_name":"DIYEventBuff","local_name":"遠征勳章","description":"遠征勳章","image_file":"data/gfx/image/gui_condition_change04.dds","position_x":2,"position_y":6,"duration_type":1,"color":"00000000","show_remain_time":0,"ignore_rebirth_clear":1,"feature":"gfErinnTower","source_it":"data_00633.it","icon":"db0206a2b09db9d553f18e6a23a1ee4ff17db63718010deb007f8df6dce84a1c"}
  ],
  "skill": [
   {"skill_id":20001,"english_name":"Defense","local_name":"防禦","description":"在近距離戰鬥中,只要成功的使用防禦技能,幾乎可以擋住敵人的攻擊.防禦不僅可以保護自己,更可以找機會攻擊敵人.如果你的防禦技成功的擋住敵人攻擊而擾亂敵人攻擊順序,就會出現攻擊的空檔.另外當陷入敵人的連續攻擊時,使用此技能也能瞬間逆轉劣勢,就算沒有擾亂敵人的攻擊順序也不要灰心,繼續誘導敵人消耗耐力值,當敵人出現疲勞狀態時再立即上前攻擊.防禦是攻擊前最好的準備技能.","available_race":7,"target_preference":"enemy","image_file":"data/gfx/image/gui_icon_skill_000.dds","position_x":6,"position_y":0,"skill_type":0,"skill_category":2,"season":1,"version":1,"desc_name":"Defense","ui_type":0,"max_stack_num":1,"auto_stack":0,"stack_limit_time":0,"use_type":0,"race_basic":0,"basic_type":0,"is_hidden":0,"is_special_action":0,"lv_zero_usable":0,"once_a_life":0,"transform_type":0,"parent_skill":0,"target_range":0,"target_prepared_type":0,"process_target_type":0,"decrease_dura_by_brionac":0.25,"public_season":1301,"public":102,"how_to_get_desc":"進行新手教學.","venturer":1,"knight":0,"wizard":1,"archer":1,"merchant":1,"alchemist":1,"fighter":1,"bard":1,"puppet_master":1,"travel":1,"combat":0,"magic":1,"archery":1,"commerce":1,"battlealchemy":1,"fight":1,"music":1,"puppet":1,"lance":0,"bless":1,"transmutealchemy":1,"cook":1,"blacksmith":1,"sewing":1,"pharmacy":1,"carpentry":1,"dualgun":1,"druid":1,"boreadae":1,"vate":0,"masterchef":"0. 특화스킬","treasurehunter":"1. 중립스킬","ninja":"1. 중립스킬","chainslash":"1. 중립스킬","pethandling":"1. 중립스킬","magigraphy":"1. 중립스킬","auto_get_level":"3","string_id":"/timewarp/","prepare_lock":"lock(walk,run)","var3":"成功時防禦能力","var4":"成功時保護能力","closed_desc":"武術教師雷納德教的技能.但是中途中斷說話,給了1個工作,說把盔甲送達後,回來就可以得到學習防禦的書.","showicon":1,"process_lock":"lock(walk,run)","trigger_type":1,"feature":"gfTalentRenovationCloseCombat","source_it":"data_00640.it","icon":"bdebb12789a46d748e2e30e67b067884fadae4d6c7158d10101ea34a05bccb89"},
