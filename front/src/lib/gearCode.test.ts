@@ -116,6 +116,11 @@ describe('buildGear', () => {
         expect(buildGear(input({ farm: { recorded: true, count: 0, at: 0, items: [] } })).farm).toEqual([]);
     });
 
+    it('keeps the training talent, age, rebirths and highest level in the profile, and leaves out what was not read', () => {
+        const history = { trainingTalent: 0, age: 11, rebirths: 123, maxLevel: 200 };
+        expect(buildGear(input({ profile: { ...profile(), ...history } })).profile).toMatchObject(history);
+        expect(JSON.stringify(buildGear(input()).profile)).not.toMatch(/trainingTalent|age|rebirths|maxLevel/);
+    });
     it('lifts ogham and skill ranks out of the profile', () => {
         const gear = buildGear(input());
         expect(gear.ogham).toEqual([{ kind: 12, level: 3, options: [10, 23], slot: 2 }]);

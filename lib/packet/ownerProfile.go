@@ -20,6 +20,11 @@ type OwnerProfile struct {
 	SupportRace *uint8 `json:"supportRace"`
 	// SupportHeld is the sides whose titles are held, as SupportElf|SupportGiant.
 	SupportHeld uint8 `json:"-"`
+	// TrainingTalent is the talent picked at the rebirth (talentdesc.xml ID): 0 is one, 100-104 are the hero talents.
+	TrainingTalent *uint8  `json:"trainingTalent,omitempty"`
+	Age            *uint16 `json:"age,omitempty"`
+	Rebirths       *uint16 `json:"rebirths,omitempty"`
+	MaxLevel       *uint16 `json:"maxLevel,omitempty"`
 	// Conditions are sent in their own event, as they change far more often.
 	Conditions []OwnerCondition `json:"-"`
 }
@@ -118,9 +123,14 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 
 	w.skip("bq") // result, character id
 	w.parameter()
+	if w.err == nil {
+		p.history(ParseStatSnapshot(msg))
+	}
 	w.titleMgr(&p)
-	w.skip("qSqh") // CMateMgr
-	w.skip("b")    // CJobComponent
+	w.skip("qSqh")                   // CMateMgr
+	if job := w.u8(); w.err == nil { // CJobComponent
+		p.TrainingTalent = &job
+	}
 	w.optionWeapon()
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
@@ -175,6 +185,19 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 		p.Ogham = (&profileWalker{msg: msg, i: afterArcana}).ogham(p.MultiClass.CurrentClassId)
 	}
 	return p, w.err
+}
+
+// history sets what the growth of the base stats depends on besides the level.
+func (p *OwnerProfile) history(st StatTable) {
+	read := func(id uint16) *uint16 {
+		v, ok := st[id]
+		if !ok {
+			return nil
+		}
+		n := uint16(v)
+		return &n
+	}
+	p.Age, p.Rebirths, p.MaxLevel = read(StatAge), read(StatRebirths), read(StatMaxLevel)
 }
 
 type profileWalker struct {

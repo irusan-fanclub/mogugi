@@ -30,6 +30,31 @@ func TestParseOwnerProfile_Giant(t *testing.T) {
 	}
 }
 
+// Values read from the fixture: job byte 22 (戰鬥占星術), stats 46, 43 and 42.
+func TestParseOwnerProfile_TrainingTalentAndHistory(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	b, err := json.Marshal(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{`"trainingTalent":22`, `"age":10`, `"rebirths":108`, `"maxLevel":200`} {
+		if !strings.Contains(string(b), want) {
+			t.Errorf("no %s in the profile", want)
+		}
+	}
+	zero := uint8(0)
+	if b, _ = json.Marshal(OwnerProfile{TrainingTalent: &zero}); !strings.Contains(string(b), `"trainingTalent":0`) {
+		t.Error("talent 0 is one, it must be sent")
+	}
+	if b, _ = json.Marshal(OwnerProfile{}); strings.Contains(string(b), "trainingTalent") || strings.Contains(string(b), "age") {
+		t.Errorf("unread values must be left out: %s", b)
+	}
+}
+
 func TestParseOwnerProfile_NoGrandmaster(t *testing.T) {
 	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
 	p, err := ParseOwnerProfile(msg)

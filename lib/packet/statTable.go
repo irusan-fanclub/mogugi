@@ -30,6 +30,9 @@ const (
 	StatStaminaMaxMod  uint16 = 37
 	StatLevel          uint16 = 40
 	StatCumulatedLevel uint16 = 41 // rebirth total; the window shows this + level
+	StatMaxLevel       uint16 = 42 // highest level ever reached
+	StatRebirths       uint16 = 43
+	StatAge            uint16 = 46
 	StatStr            uint16 = 47
 	StatStrMod         uint16 = 48
 	StatDex            uint16 = 49

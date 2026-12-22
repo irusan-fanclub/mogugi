@@ -347,6 +347,12 @@ export type ownerProfile = {
     blessing?: number | null;
     /** 1 elf, 2 giant, 0 none or undecided; missing from older recordings. */
     supportRace?: number | null;
+    /** Talent picked at the rebirth (0 is one, 100-104 are hero talents); this and the next three are missing when unread and from older recordings. */
+    trainingTalent?: number;
+    age?: number;
+    rebirths?: number;
+    /** Highest level ever reached. */
+    maxLevel?: number;
 }
 
 /** One active condition of the local character; params are KEY:TYPE:VALUE; entries. */
