@@ -1,0 +1,22 @@
+// Which stats come first in the stat panel and the source table. The arcana decides what is large and what is folded away.
+import { STATS } from './info.js';
+
+const GROUPS = [
+  ['damage', ['critDamage', 'extraDamage', 'balance', 'armorPierce', 'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']],
+  ['attributes', ['str', 'int', 'dex', 'will', 'luck']],
+  ['pools', ['life', 'mana', 'stamina']],
+  ['defence', ['defense', 'protection', 'magicDefense', 'magicProtection']],
+];
+
+/** [{ id, keys }], every stat once: headline, damage, attributes, pools, defence, and others, which start folded. */
+export function statGroups({ headline, others }) {
+  const placed = new Set([...headline, ...others]);
+  return [{ id: 'headline', keys: headline }, ...GROUPS.map(([id, keys]) => ({ id, keys: keys.filter((k) => !placed.has(k)) })), { id: 'others', keys: others }];
+}
+
+/** Columns of the source table: { key, label, unit, value }. value: a derived number, which is not in the totals. */
+export function tableColumns(arcana, derived, withOthers) {
+  const stats = (groups) => groups.flatMap((g) => g.keys).map((key) => STATS.find((s) => s.key === key));
+  const [headline, ...rest] = statGroups(arcana);
+  return [...stats([headline]), ...derived.map(({ key, label, unit, value }) => ({ key, label, unit, value })), ...stats(withOthers ? rest : rest.filter((g) => g.id !== 'others'))];
+}

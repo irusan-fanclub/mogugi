@@ -19,6 +19,7 @@
         "keys.js": "85afb661d531bcc3fe8a6498740b53cf7570c40e35407cb03a998ae601390db4",
         "special.js": "4d146f30e722ea31076bced8abfba934db463f42e7aaedc4b5f6a67f2fb0d4ac",
         "ranks.js": "b5c8600fca359454dc4d6dba7a1896c7c6c17813b58dca9bc93be2bbd15deeae",
+        "columns.js": "949de23820deb22f4c273f051987fff607d12ae738bee5ca7761fcc430780919",
         "arcana/index.js": "1bc0c728888e8b75ced1070ea87c7b017036b1d26565368dea189f4979e261a4",
         "arcana/bishop.js": "8ed5d3155ba4a285df6370a295b0ad10eda72b480079ed2b2daf33f3ec8290e6",
         "arcana/dark-mage.js": "3cec4434e271fe29a645ddf20543864c9ef6d4db40970b7358ac9ab5e75d8d6b",

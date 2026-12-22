@@ -243,6 +243,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       :groups="groups"
       :totals="model.totals"
       :unclassified="model.unclassified"
+      :class-id="classId"
       :warning="warning"
       @row-menu="rowMenu"
     />

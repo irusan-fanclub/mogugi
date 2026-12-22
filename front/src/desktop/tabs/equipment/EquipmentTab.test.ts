@@ -526,6 +526,22 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(big()).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
         });
+        it('folds the stats of no use to the arcana, and remembers when they are opened', async () => {
+            const keys = () => qa('.group [data-stat]').map(e => e.dataset.stat);
+            await mountTab();
+            expect(q('[data-other-stats]')).toBeNull();
+            expect(keys()).toContain('magicAttack');
+            ownerProfile.value = profile({ multiClass: arcana(9) }); await nextTick();
+            expect(keys()).toEqual(['critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+                'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
+            const fold = q('[data-other-stats]');
+            expect([fold.textContent!.trim(), fold.getAttribute('aria-expanded')]).toEqual(['其他素質（5 項）', 'false']);
+            fold.click(); await nextTick();
+            expect(keys().slice(-2)).toEqual(['magicAttack', 'alchemy']);
+            w!.unmount(); await mountTab();
+            expect(q('[data-other-stats]').getAttribute('aria-expanded')).toBe('true');
+            q('[data-other-stats]').click(); await nextTick();
+        });
         it('says the caps are unknown only when a value may be over one', async () => {
             const note = () => q('[data-stat-note]').textContent!;
             const over = { ...parts, str: [2000] };
@@ -567,6 +583,26 @@ describe('EquipmentTab', () => {
             expect(q('[data-expand-all]').textContent).toContain('全部收合');
             await expandAll();
             expect(itemRows()).toHaveLength(0);
+        });
+        it('hides the columns of no use to the arcana until asked', async () => {
+            const heads = () => qa('[data-table] thead th').map(e => e.textContent!.trim());
+            const wide = () => new Set(qa('[data-table] tr').map(r => r.children.length));
+            ownerProfile.value = profile({ multiClass: arcana(7) });
+            await mountTab();
+            expect(heads()).toHaveLength(19);
+            expect(heads().slice(1, 5)).toEqual(['最大傷害', '最小傷害', '暴擊傷害', '額外傷害']);
+            expect(wide()).toEqual(new Set([19]));
+            const button = q('[data-other-columns]');
+            expect(button.textContent!.trim()).toBe('顯示全部欄位（還有 5 欄）');
+            button.click(); await nextTick();
+            expect(button.textContent!.trim()).toBe('只顯示主要欄位');
+            expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
+            expect(wide()).toEqual(new Set([24]));
+            button.click(); await nextTick();
+            ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
+            expect(q('[data-other-columns]')).toBeNull();
+            expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
+            expect(heads()).toHaveLength(24);
         });
         it('expands one group with its own button', async () => {
             await mountTab();

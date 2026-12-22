@@ -1,17 +1,27 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, ref, watch } from 'vue';
+import { arcanaOf } from '@/vendor/gear/arcana/index.js';
+import { tableColumns } from '@/vendor/gear/columns.js';
 import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
+import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import DButton from '../../ui/DButton.vue';
 
 const props = defineProps<{
     groups: GearGroup[];
     totals: GearModel['totals'];
     unclassified: GearModel['unclassified'];
+    classId: number;
     /** Game data that is missing; '' when complete. */
     warning: string;
 }>();
 defineEmits<{ rowMenu: [e: MouseEvent, row: GearRow] }>();
+
+const arcana = computed(() => arcanaOf(props.classId));
+const allColumns = ref(loadSetting('equipmentOtherColumns', false, (v): v is boolean => typeof v === 'boolean'));
+watch(allColumns, v => saveSetting('equipmentOtherColumns', v));
+const columns = computed(() => tableColumns(arcana.value, [], allColumns.value)
+    .map(({ key }) => GEAR_COLUMNS.find(c => c.key === key)!));
 
 const open = ref(new Set<string>());
 const allOpen = computed(() => props.groups.every(g => open.value.has(g.id)));
@@ -27,6 +37,9 @@ function toggleAll() {
   <div>
     <div class="head">
       <h3 data-block-title>素質來源總表</h3>
+      <DButton v-if="arcana.others.length" size="sm" data-other-columns :aria-expanded="allColumns" @click="allColumns = !allColumns">
+        {{ allColumns ? '只顯示主要欄位' : `顯示全部欄位（還有 ${arcana.others.length} 欄）` }}
+      </DButton>
       <DButton size="sm" data-expand-all @click="toggleAll">{{ allOpen ? '全部收合' : '全部展開' }}</DButton>
     </div>
     <div v-if="warning" class="warn" data-gear-warning>{{ warning }}</div>
@@ -35,7 +48,7 @@ function toggleAll() {
         <thead>
           <tr>
             <th><div class="source">來源</div></th>
-            <th v-for="c in GEAR_COLUMNS" :key="c.key">{{ c.label }}</th>
+            <th v-for="c in columns" :key="c.key">{{ c.label }}</th>
           </tr>
         </thead>
         <tbody>
@@ -50,7 +63,7 @@ function toggleAll() {
                 <span v-if="g.note" class="in-base">（{{ g.note }}）</span>
                 </div>
               </th>
-              <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
+              <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
               <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
@@ -65,20 +78,20 @@ function toggleAll() {
                     <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                   </div>
                 </th>
-                <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
+                <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
               </tr>
             </template>
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
             <th><div class="source">未歸類</div></th>
-            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <th><div class="source">素質資訊</div></th>
-            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
           </tr>
         </tfoot>
       </table>
@@ -88,8 +101,8 @@ function toggleAll() {
 </template>
 
 <style scoped>
-.head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
-h3 { margin: 0; font-size: var(--fs-md); }
+.head { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-3); }
+h3 { flex: 1; margin: 0; font-size: var(--fs-md); }
 .scroll { max-height: 440px; overflow: auto; border: 1px solid var(--c-line); border-radius: var(--radius); }
 table { border-collapse: separate; border-spacing: 0; width: 100%; }
 th, td {
