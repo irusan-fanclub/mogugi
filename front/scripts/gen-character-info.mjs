@@ -1,11 +1,10 @@
 #!/usr/bin/env node
 // Generates src/lib/characterInfo.gen.ts (title and talent names, grandmaster
-// titles, arcana exp thresholds) and src/lib/gearNames.gen.ts (ogham rune names).
+// titles, arcana exp thresholds).
 //
 // Regenerate: node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]
 //
-// arcanaDir (default dataDir) supplies the awakening thresholds and the runes:
-// db/MultiClassCommon.xml, db/OghamScript.xml, local/xml/oghamscript.taiwan.txt.
+// arcanaDir (default dataDir) supplies the awakening thresholds: db/MultiClassCommon.xml.
 // dataDir is a client extraction's `data/` folder; it must hold
 // db/Title.xml, db/talenttitle.xml, db/MultiClassCommon.xml (UTF-16) and
 // local/xml/Title.taiwan.txt, local/xml/talenttitle.taiwan.txt (UTF-8 BOM).
@@ -16,7 +15,6 @@ import { fileURLToPath } from 'node:url';
 
 const COMMAND = 'node front/scripts/gen-character-info.mjs <dataDir> [arcanaDir]';
 const OUT_PATH = path.resolve(import.meta.dirname, '..', 'src', 'lib', 'characterInfo.gen.ts');
-const NAMES_PATH = path.resolve(import.meta.dirname, '..', 'src', 'lib', 'gearNames.gen.ts');
 
 const utf16 = buf => {
     const text = buf.toString('utf16le');
@@ -90,18 +88,6 @@ function expThresholds(xml, re) {
     return rows.filter(([, exp]) => exp > 0).map(([, exp]) => exp);
 }
 
-// Rune id -> name; the text reads "歐甘符文: [#12] 名稱".
-export function parseOghamRunes(xml, loc) {
-    const out = new Map();
-    for (const [, attrs] of xml.matchAll(/<OghamScriptInfoList\s([^>]*)\/>/g)) {
-        const attr = n => attrs.match(new RegExp(`\\b${n}="([^"]*)"`))?.[1] ?? '';
-        const id = Number(attr('Id'));
-        const name = localized(attr('LocalName'), loc, 'oghamscript').replace(/^.*\[#\d+\]\s*/, '');
-        if (id && name) out.set(id, name);
-    }
-    return out;
-}
-
 function render({ titles, grandmasters, levels, awakening }) {
     const titleBody = [...titles].sort((a, b) => a[0] - b[0])
         .map(([id, name]) => `    ${id}: ${JSON.stringify(name)},`).join('\n');
@@ -135,20 +121,6 @@ export const AWAKENING_LEVEL_EXP: number[] = [${awakening.join(', ')}];
 `;
 }
 
-function renderRunes(runes) {
-    const body = [...runes].sort((a, b) => a[0] - b[0])
-        .map(([id, name]) => `    ${id}: ${JSON.stringify(name)},`).join('\n');
-    return `// GENERATED FILE - DO NOT EDIT.
-// Regenerate: ${COMMAND}
-// Source: OghamScript.xml + oghamscript.taiwan.txt.
-
-/** Ogham rune kind -> name. */
-export const OGHAM_RUNE_NAMES: Record<number, string> = {
-${body}
-};
-`;
-}
-
 export function resolveDirs([dir, arcanaDir = dir], exists = fs.existsSync) {
     if (!dir) throw new Error(`usage: ${COMMAND}`);
     for (const d of [dir, arcanaDir]) if (!exists(d)) throw new Error(`folder not found: ${d}`);
@@ -163,12 +135,10 @@ function main() {
     const levels = parseClassLevels(utf16(read('db/MultiClassCommon.xml')));
     const readArcana = p => fs.readFileSync(path.join(arcanaDir, p));
     const awakening = parseAwakeningLevels(utf16(readArcana('db/MultiClassCommon.xml')));
-    const runes = parseOghamRunes(utf16(readArcana('db/OghamScript.xml')), parseLocale(readArcana('local/xml/oghamscript.taiwan.txt')));
-    if (!awakening.length || !runes.size) throw new Error(`no awakening thresholds or runes in ${arcanaDir}`);
+    if (!awakening.length) throw new Error(`no awakening thresholds in ${arcanaDir}`);
     fs.writeFileSync(OUT_PATH, render({ titles, grandmasters, levels, awakening }));
-    fs.writeFileSync(NAMES_PATH, renderRunes(runes));
     console.log(`[gen-character-info] ${titles.size} titles, ${grandmasters.size} talents, ${levels.length} level thresholds, `
-        + `${awakening.length} awakening thresholds, ${runes.size} runes -> ${OUT_PATH}, ${NAMES_PATH}`);
+        + `${awakening.length} awakening thresholds -> ${OUT_PATH}`);
 }
 
 const isDirectRun = process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1]);

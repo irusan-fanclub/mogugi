@@ -1,27 +1,27 @@
 <script setup lang="ts">
 import { computed } from 'vue';
+import type { ownerProfile } from '@/protocols';
 import type { BoardCell } from '@/lib/equipBoard';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
-import { IN_BASE_LABEL, PACKET_LABEL, type SourceGroup, type SourceId } from '@/lib/gearSources';
-import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
+import { IN_BASE_LABEL, OTHER_SOURCES, type GearGroup } from '@/lib/gearModel';
+import { statLines } from '@/lib/gearStats';
+import type { GroupId } from '@/vendor/gear/total.js';
 import DSegmented from '../../ui/DSegmented.vue';
 import EquipSlot from './EquipSlot.vue';
-import type { ArcanaSkill } from './SourceDetail.vue';
 
 const props = defineProps<{
     cells: BoardCell[];
-    groups: SourceGroup[];
-    selected: SourceId;
+    groups: GearGroup[];
+    selected: string;
     farm: FarmRecord | null;
-    skills: ArcanaSkill[] | null;
-    runes: { slot: number; level: number }[] | null;
+    runes: ownerProfile['ogham'];
     /** The snapshot and its totems were read, so an empty list means none. */
     read: boolean;
     /** A snapshot or equipment arrived, so an empty slot holds nothing. */
     worn: boolean;
 }>();
 const set = defineModel<0 | 1>('set', { required: true });
-const emit = defineEmits<{ select: [id: SourceId]; slotMenu: [e: MouseEvent, cell: BoardCell] }>();
+const emit = defineEmits<{ select: [id: string]; slotMenu: [e: MouseEvent, cell: BoardCell] }>();
 const SETS: { value: 0 | 1; label: string }[] = [{ value: 0, label: 'I' }, { value: 1, label: 'II' }];
 
 const main = computed(() => props.cells.filter(c => c.area));
@@ -34,30 +34,26 @@ const rows = computed(() => {
     ];
 });
 
-const groupRows = (id: string) => props.groups.find(g => g.id === id)!.rows;
-const runeSlots = computed(() => groupRows('ogham').map((r, i) => {
-    const rune = props.runes?.find(x => x.slot === i + 1);
+const group = (id: GroupId) => props.groups.find(g => g.id === id)!;
+const runeSlots = computed(() => group('ogham').rows.map(r => {
+    const rune = props.runes?.find(x => x.slot === r.slot);
     return {
-        id: r.id, label: r.slot,
-        value: !props.runes ? '—' : (r.name ?? '無'),
+        id: r.key, label: `歐甘符文 ${r.slot}`,
+        value: !props.runes ? '—' : rune ? (r.name ?? `#${rune.kind}`) : '無',
         extra: rune ? `等級 ${rune.level}` : '',
     };
 }));
 const farm = computed(() => farmText(props.farm));
-const totems = computed(() => groupRows('totem').map(r => ({
-    id: r.id, name: r.name,
-    effect: GEAR_COLUMNS.filter(c => r.stats[c.key]).map(c => `${c.label} ${fmtStat(r.stats[c.key], c.percent)}`).join('、'),
-})));
-const others = computed(() => {
-    const count = props.skills && (props.skills.length ? `${props.skills.length} 招` : '無');
-    const skill = count ? `${count}，${IN_BASE_LABEL}` : IN_BASE_LABEL;
-    return [
-        { id: 'skill', label: '技能加成', value: skill },
-        { id: 'talent', label: '才能等級加成', value: '—' },
-        { id: 'arcana', label: '秘法等級加成', value: IN_BASE_LABEL },
-        { id: 'eweca', label: '艾維卡加成', value: groupRows('eweca')[0].read ? PACKET_LABEL : '—' },
-    ];
-});
+const totems = computed(() => group('totem').rows.map(r => (
+    { id: r.key, name: r.name ?? r.label, effect: statLines(r.stats).join('、') })));
+// At most three stats of the group.
+function summary({ inBase, sum }: GearGroup): string {
+    if (inBase) return IN_BASE_LABEL;
+    const lines = statLines(sum);
+    return lines.slice(0, 3).join('、') + (lines.length > 3 ? '…' : '') || '—';
+}
+const others = computed(() => OTHER_SOURCES.map(id => (
+    { id, label: group(id).label, value: summary(group(id)) })));
 </script>
 
 <template>

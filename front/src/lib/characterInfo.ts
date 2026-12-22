@@ -150,3 +150,10 @@ function masteryRow(race: Race | null, talent: ownerProfile['talent']): InfoRow 
     if (lacking.length) row.missing = lacking.map(t => t.name).join('、');
     return row;
 }
+
+const RANK_LABELS = ['練習', 'F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
+
+/** Raw rank from the snapshot: 0 practice, 1-15 = F..1, 16-18 = 1-3 段. */
+export function skillRankLabel(rank: number): string {
+    return RANK_LABELS[rank] ?? `#${rank}`;
+}

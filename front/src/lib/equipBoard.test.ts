@@ -57,4 +57,15 @@ describe('equipBoard', () => {
         expect(tipText('名', tip)).toBe(['名', '等級 3%', '防禦力 5', '接頭 甲 A', '說明', '改造 1/2', '細工 1/3 +5'].join('\n'));
         expect(tipText('名', null)).toBe('名');
     });
+
+    it('shows pocket 12 as the off hand of set I while 14 is empty', () => {
+        const off = (pockets: number[], set: 0 | 1 = 0) => buildBoard(
+            pockets.map(pocket => ({ pocket, item: { id: 1, defense: 4, protection: 2 } as never })), set, deps,
+        ).find(c => c.area === 'wr')!;
+        expect(off([12])).toMatchObject({ pocket: 12, label: '副手', empty: false });
+        expect(off([12]).entry!.brief).toBe('防禦 4 保護 2');
+        expect(off([12, 14]).pocket).toBe(14);
+        expect(off([]).pocket).toBe(14);
+        expect(off([12], 1).pocket).toBe(13);
+    });
 });

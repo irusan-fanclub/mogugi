@@ -1,15 +1,17 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IN_BASE_IDS, IN_BASE_LABEL, PACKET_LABEL, type SourceGroup, type SourceRow } from '@/lib/gearSources';
-import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
+import { IN_BASE_LABEL, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
+import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import DButton from '../../ui/DButton.vue';
 
 const props = defineProps<{
-    groups: SourceGroup[];
-    stats: Record<GearStatKey, number | null>;
-    unsorted: Record<GearStatKey, number | null>;
+    groups: GearGroup[];
+    totals: GearModel['totals'];
+    unclassified: GearModel['unclassified'];
+    /** Game data that is missing; '' when complete. */
+    warning: string;
 }>();
-defineEmits<{ rowMenu: [e: MouseEvent, row: SourceRow] }>();
+defineEmits<{ rowMenu: [e: MouseEvent, row: GearRow] }>();
 
 const open = ref(new Set<string>());
 const allOpen = computed(() => props.groups.every(g => open.value.has(g.id)));
@@ -27,6 +29,7 @@ function toggleAll() {
       <h3 data-block-title>素質來源總表</h3>
       <DButton size="sm" data-expand-all @click="toggleAll">{{ allOpen ? '全部收合' : '全部展開' }}</DButton>
     </div>
+    <div v-if="warning" class="warn" data-gear-warning>{{ warning }}</div>
     <div class="scroll">
       <table data-table>
         <thead>
@@ -42,36 +45,38 @@ function toggleAll() {
                 <button type="button" class="toggle" :aria-expanded="open.has(g.id)" @click="toggle(g.id)">
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
-                <span v-if="IN_BASE_IDS.includes(g.id)" class="in-base">（{{ IN_BASE_LABEL }}）</span>
-                <span v-else-if="g.id === 'eweca'" class="in-base">（{{ PACKET_LABEL }}）</span>
+                <span v-if="g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
+                <span v-if="g.note" class="in-base">（{{ g.note }}）</span>
               </th>
-              <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(g.total[c.key], c.percent) }}</td>
+              <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
-              <tr v-for="r in g.rows" :key="r.id" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
+              <tr v-for="r in g.rows" :key="r.key" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
                 <th>
-                  <span class="slot">{{ r.slot }}</span>
+                  <span class="slot">{{ r.label }}</span>
                   <span v-if="r.name !== null" class="name" :title="r.name">{{ r.name }}</span>
+                  <span v-if="r.unmapped" class="extra">另有 {{ r.unmapped }} 項未計入</span>
+                  <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>
                 </th>
-                <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(r.stats[c.key], c.percent) }}</td>
+                <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
               </tr>
             </template>
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
             <th>未歸類</th>
-            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(unsorted[c.key], c.percent) }}</td>
+            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <th>素質資訊</th>
-            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(stats[c.key], c.percent) }}</td>
+            <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
           </tr>
         </tfoot>
       </table>
     </div>
-    <div class="note">細工、遺物、才能等尚未計入。未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
+    <div class="note">未歸類＝遊戲合計減去讀得到的來源，只供對照；遊戲合計以目前拿著的武器為準。</div>
   </div>
 </template>
 
@@ -96,7 +101,12 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
 .unsorted th, .unsorted td { color: var(--c-text-dim); }
 /* On its own line, so it does not widen the sticky first column. */
-.in-base { display: block; padding-left: var(--space-4); font-size: var(--fs-xs); color: var(--c-text-dim); }
+.in-base {
+    display: block; max-width: 180px; padding-left: var(--space-4);
+    white-space: normal; font-size: var(--fs-xs); color: var(--c-text-dim);
+}
+.extra { margin-left: var(--space-3); font-size: var(--fs-xs); color: var(--c-text-dim); }
+.warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 .toggle {
     display: inline-flex;
     align-items: center;

@@ -1,7 +1,7 @@
 // gen-character-info.test.mjs — pure-function tests for the character-info generator.
 import { describe, it, expect } from 'vitest';
 import {
-    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, parseOghamRunes, resolveDirs,
+    parseTitles, parseGrandmasters, parseClassLevels, parseAwakeningLevels, resolveDirs,
 } from './gen-character-info.mjs';
 
 describe('parseTitles', () => {
@@ -46,18 +46,6 @@ describe('parseAwakeningLevels', () => {
 <ArcanaAwakeningExpInfo awakeningLevel="1" exp="100"/>
 <ArcanaAwakeningExpInfo awakeningLevel="3" exp="0"/>`;
         expect(parseAwakeningLevels(xml)).toEqual([100, 250]);
-    });
-});
-
-describe('parseOghamRunes', () => {
-    it('keeps only the rune name after the [#n] tag', () => {
-        const loc = new Map([['1', '歐甘符文: [#12] 甲'], ['2', '特殊歐甘符文: [#1] 乙']]);
-        const xml = `<OghamScriptInfoList>
-<OghamScriptInfoList Id="12" Group="2" LocalName="_LT[xml.oghamscript.1]" ShortName="_LT[xml.oghamscript.9]" />
-<OghamScriptInfoList Id="1" Group="1" LocalName="_LT[xml.oghamscript.2]" />
-<OghamScriptInfoList Id="3" LocalName="_LT[xml.oghamscript.404]" />
-</OghamScriptInfoList>`;
-        expect([...parseOghamRunes(xml, loc)]).toEqual([[12, '甲'], [1, '乙']]);
     });
 });
 

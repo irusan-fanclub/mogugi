@@ -8,9 +8,10 @@ import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { asHolder, makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
-import { buildSources, type SourceId, type SourceRow } from '@/lib/gearSources';
-import { gearStats, unsortedStats } from '@/lib/gearStats';
+import { OTHER_SOURCES, blankModel, gearModel, loadGearTables, type GearRow, type GearTables } from '@/lib/gearModel';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
+import { buildGearData } from '@/vendor/gear/data.js';
+import type { GroupId } from '@/vendor/gear/total.js';
 import DButton from '../../ui/DButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
 import { useContextMenu, type MenuItem } from '../../ui/useContextMenu';
@@ -73,18 +74,32 @@ const totems = computed(() => (data.value.totems ?? []).map(({ eid, item }) => {
     return { eid, item, name: displayName(holder, deps.value), tip: buildTip(holder, deps.value) };
 }));
 
+// Loaded once per database; until then the stats are blank.
+const tables = shallowRef<GearTables | null>(null);
+loadGearTables(db.value).then(loaded => { tables.value = loaded; });
+const NO_TABLES = { data: buildGearData({}) };
+const warning = computed(() => tables.value?.failed.length
+    ? `遊戲資料不完整，素質會少算：${tables.value.failed.join('、')}` : '');
+
 // Picks both hands for the board, the table and the stats; not remembered.
 const weaponSet = ref<0 | 1>(0);
 const cells = computed(() => buildBoard(data.value.equipment, weaponSet.value, deps.value, entries.value));
 const runes = computed(() => data.value.profile?.ogham ?? null);
 const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
-const groups = computed(() => buildSources({
-    entries: entries.value, set: weaponSet.value, totems: totems.value, runes: runes.value,
-    parts: data.value.panel?.parts,
-}));
-const stats = computed(() => gearStats(data.value.panel, groups.value));
-const unsorted = computed(() => unsortedStats(data.value.panel, groups.value));
-const capsUnknown = computed(() => !!data.value.panel?.parts && !data.value.panel.limits);
+// The calculator does not use the time, so it is no dependency.
+const model = computed(() => {
+    const input = { ...data.value, version: __APP_VERSION__, now: new Date() };
+    const out = gearModel(input, tables.value ?? NO_TABLES, weaponSet.value);
+    return tables.value ? out : blankModel(out);
+});
+// Worn items and totems go by the names the board shows.
+const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
+function named(row: GearRow): GearRow {
+    let name: string | undefined;
+    if (row.key.startsWith('totem:')) name = totems.value.find(t => row.key === `totem:${t.eid}`)?.name;
+    else if (row.key === `p:${row.pocket}`) name = entries.value.get(row.pocket!)?.name;
+    return name === undefined ? row : { ...row, name };
+}
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
 /** Null when the arcana or the ranks were not read. */
@@ -97,12 +112,15 @@ const skills = computed((): ArcanaSkill[] | null => {
 });
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
-const picked = ref<SourceId | null>(null);
-const selected = computed((): SourceId => rows.value.some(r => r.id === picked.value)
-    ? picked.value! : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
+const picked = ref<string | null>(null);
+const selectable = (id: string) => id === 'farm' || OTHER_SOURCES.includes(id as GroupId)
+    || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
+const selected = computed(() => picked.value && selectable(picked.value)
+    ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
 // A source that disappeared must not take the selection back when it returns.
 watch(selected, id => { if (id !== picked.value) picked.value = null; });
-const selectedRow = computed(() => rows.value.find(r => r.id === selected.value)!);
+const selectedRow = computed(() => rows.value.find(r => r.key === selected.value));
+const selectedGroup = computed(() => groups.value.find(g => g.id === selected.value));
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;
@@ -131,9 +149,9 @@ function slotMenu(e: MouseEvent, c: BoardCell) {
     }
     ctx.open(e, items);
 }
-function rowMenu(e: MouseEvent, row: SourceRow) {
-    // Rune rows have a name too, but it is not an item's.
-    if (row.name !== null && !row.id.startsWith('ogham:')) ctx.open(e, [{ label: '複製物品名', action: () => copy(row.name!) }]);
+function rowMenu(e: MouseEvent, row: GearRow) {
+    // Titles, runes and the like have a name too, but it is not an item's.
+    if (row.name && row.itemId !== undefined) ctx.open(e, [{ label: '複製物品名', action: () => copy(row.name!) }]);
 }
 </script>
 
@@ -155,7 +173,14 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
       </section>
       <section class="block">
         <h3 data-block-title>素質資訊</h3>
-        <StatInfo :stats="stats" :class-id="classId" :caps-unknown="capsUnknown" @copy="copy" />
+        <StatInfo
+          :totals="model.totals"
+          :class-id="classId"
+          :loading="!tables"
+          :version="tables?.version ?? null"
+          :warning="warning"
+          @copy="copy"
+        />
       </section>
       <section class="block">
         <h3 data-block-title>素質來源</h3>
@@ -165,7 +190,6 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
           :groups="groups"
           :selected="selected"
           :farm="data.farm"
-          :skills="skills"
           :runes="runes"
           :read="!!data.profile && !!data.totems"
           :worn="worn"
@@ -178,6 +202,7 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
         <h3 data-block-title>明細</h3>
         <SourceDetail
           :row="selectedRow"
+          :group="selectedGroup"
           :tip="selectedTip"
           :farm="data.farm"
           :skills="skills"
@@ -187,7 +212,14 @@ function rowMenu(e: MouseEvent, row: SourceRow) {
       </section>
     </div>
 
-    <SourceTable class="block" :groups="groups" :stats="stats" :unsorted="unsorted" @row-menu="rowMenu" />
+    <SourceTable
+      class="block"
+      :groups="groups"
+      :totals="model.totals"
+      :unclassified="model.unclassified"
+      :warning="warning"
+      @row-menu="rowMenu"
+    />
   </div>
 </template>
 

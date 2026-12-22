@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { gearModel, loadGearTables } from './gearModel';
+import { adaptRows, gearModel, loadGearTables } from './gearModel';
 import type { GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
@@ -178,8 +178,32 @@ describe('gearModel', () => {
         const model = gearModel(input({ equipment: [worn(10)], profile }), emptyData(), 0);
         const keys = rowsOf(model).map(r => r.key);
         expect(new Set(keys).size).toBe(keys.length);
-        expect(group(model, 'weapon').rows.map(r => r.key)).toEqual(['p:10', 'weapon:1', 'p:10:2']);
+        expect(group(model, 'weapon').rows.map(r => r.key)).toEqual(['p:10', 'p:14', 'p:10:2']);
         expect(group(model, 'ogham').rows.map(r => r.key)).toEqual([1, 2, 3, 4, 5].map(n => `ogham:${n}`));
+    });
+
+    it('keys an empty slot by the pocket the board shows', () => {
+        const keys = (set: 0 | 1, id: string) => group(gearModel(input(), emptyData(), set), id).rows.map(r => r.key);
+        expect(keys(0, 'weapon')).toEqual(['p:10', 'p:14']);
+        expect(keys(1, 'weapon')).toEqual(['p:11', 'p:13']);
+        expect(keys(0, 'armour')).toEqual([8, 5, 6, 7, 9, 16, 17].map(p => `p:${p}`));
+        expect(keys(0, 'aura')).toEqual(['p:51', 'p:54']);
+    });
+
+    it('marks a farm row that a better model overrides', () => {
+        const row = (over: { covered?: boolean }) => ({ label: '農場', name: '示範模型', stats: {}, ...over });
+        const rows = adaptRows({
+            id: 'farm', name: '農場物品', sum: {}, inBase: false,
+            rows: [row({}), row({ covered: true })],
+        }, new Map(), [], []);
+        expect(rows.map(r => r.covered)).toEqual([false, true]);
+    });
+
+    it('keys a totem by its eid, skipping the ones that give nothing', () => {
+        const totems = [['t1', ''], ['t2', 'ISBSTR:2:4;']].map(([eid, metadata]) =>
+            ({ pocket: 2, eid, item: { id: 5, metadata } }) as ownerEquipmentItem);
+        const model = gearModel(input({ profile: {} as ownerProfile, totems }), emptyData(), 0);
+        expect(group(model, 'totem').rows.map(r => r.key)).toEqual(['totem:t2']);
     });
 
     it('marks a group inBase only when it has rows and all of them are', () => {

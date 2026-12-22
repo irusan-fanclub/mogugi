@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-    arcanaLevelOf, awakeningLevelOf, buildCharacterInfo, combatTalentsFor, farmText, raceOf, type CharacterInfoInput,
+    arcanaLevelOf, awakeningLevelOf, buildCharacterInfo, combatTalentsFor, farmText, raceOf, skillRankLabel, type CharacterInfoInput,
 } from './characterInfo';
 import { AWAKENING_LEVEL_EXP } from './characterInfo.gen';
 import type { ownerPanel, ownerProfile } from '@/protocols';
@@ -185,5 +185,14 @@ describe('一代宗師戰鬥才能', () => {
     });
     it('is a dash when the race is unknown', () => {
         expect(row(input({ panel: panel({ charType: 0 }) }), '一代宗師戰鬥才能').value).toBe('—');
+    });
+});
+
+describe('skillRankLabel', () => {
+    it('names the raw rank values', () => {
+        expect([0, 1, 6, 7, 15, 16, 18].map(skillRankLabel)).toEqual(['練習', 'F', 'A', '9', '1', '1 段', '3 段']);
+    });
+    it('falls back to the raw value', () => {
+        expect(skillRankLabel(19)).toBe('#19');
     });
 });

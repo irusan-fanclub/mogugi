@@ -2,8 +2,14 @@
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
 import { normalizeGear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
+import { totemList } from '@/vendor/gear/sources.js';
+import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
+
+export const IN_BASE_LABEL = '已含在基礎素質';
+/** The groups the source board lists under 其他加成. */
+export const OTHER_SOURCES: GroupId[] = ['title', 'skill', 'passive', 'talent', 'arcana', 'mastery', 'eweca'];
 
 export interface GearTotal {
     value: number | null;
@@ -24,6 +30,8 @@ export interface GearRow {
     stats: Stats;
     /** Lines that have no stat column. */
     unmapped: number;
+    /** A farm model that a better one overrides, so it gives nothing. */
+    covered: boolean;
 }
 
 export interface GearGroup {
@@ -83,20 +91,27 @@ const REWORDED: Record<string, string> = {
 };
 const reword = (text: string) => REWORDED[text] ?? text;
 
-/** A row on a pocket is keyed by it; a second one there (the ego weapon) gets a suffix. */
-function adaptRows(group: SourceGroup, pockets: Map<number, number>): GearRow[] {
+/**
+ * A row on a pocket is keyed by it; a second one there (the ego weapon) gets a suffix.
+ * emptyPockets: the module gives an empty slot none, by row index. totemIds: eids in row order.
+ */
+export function adaptRows(group: SourceGroup, pockets: Map<number, number>, emptyPockets: number[], totemIds: string[]): GearRow[] {
     return group.rows.map((r: SourceRow, index) => {
+        const pocket = r.pocket ?? emptyPockets[index];
         let key = r.slot !== undefined ? `ogham:${r.slot}` : `${group.id}:${index}`;
-        if (r.pocket !== undefined) {
-            const n = (pockets.get(r.pocket) ?? 0) + 1;
-            pockets.set(r.pocket, n);
-            key = n === 1 ? `p:${r.pocket}` : `p:${r.pocket}:${n}`;
+        if (group.id === 'totem') key = `totem:${totemIds[index]}`;
+        if (pocket !== undefined) {
+            const n = (pockets.get(pocket) ?? 0) + 1;
+            pockets.set(pocket, n);
+            key = n === 1 ? `p:${pocket}` : `p:${pocket}:${n}`;
         }
         const row: GearRow = {
             key, label: reword(r.label), name: r.name ? reword(r.name) : null,
-            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0,
+            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, 
+            // Sent by the next module version on farm rows; the vendored types do not have it yet.
+            covered: !!(r as SourceRow & { covered?: boolean }).covered,
         };
-        if (r.pocket !== undefined) row.pocket = r.pocket;
+        if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
         return row;
@@ -107,8 +122,17 @@ function adaptRows(group: SourceGroup, pockets: Map<number, number>): GearRow[] 
 export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, set: 0 | 1): GearModel {
     const table = sourceTable(normalizeGear(buildGear(input)), tables.data, { weaponSet: set ? 'II' : 'I' });
     const pockets = new Map<number, number>();
+    const emptyPockets: Partial<Record<GroupId, number[]>> = {
+        weapon: [WEAPON_POCKETS.wl[set], WEAPON_POCKETS.wr[set]],
+        armour: [8, 5, 6, 7, 9, 16, 17],
+        aura: [51, 54],
+    };
+    // Asked one by one with the module's own rule, so that each row keeps its totem.
+    const totemIds = (input.totems ?? [])
+        .filter(({ pocket, item }) => totemList(normalizeGear({ totems: [{ pocket, item }] }), tables.data.names).length)
+        .map(t => t.eid);
     const groups = table.groups.map(g => {
-        const rows = adaptRows(g, pockets);
+        const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
         const group: GearGroup = {
             id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
         };
@@ -122,4 +146,15 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         return [key, total];
     })) as GearModel['totals'];
     return { groups, totals, unclassified: table.unclassified };
+}
+
+/** The same sources and rows with every number unknown, for the time the tables are loading. */
+export function blankModel({ groups, totals, unclassified }: GearModel): GearModel {
+    const each = <T, U>(record: Record<string, T>, value: () => U) =>
+        Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
+    return {
+        groups: groups.map(g => ({ ...g, sum: {}, rows: g.rows.map(r => ({ ...r, stats: {}, unmapped: 0 })) })),
+        totals: each(totals, () => ({ value: null })),
+        unclassified: each(unclassified, () => null),
+    };
 }
