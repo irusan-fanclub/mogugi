@@ -1,6 +1,6 @@
 // gear-tables.test.mjs — writeGearTables() against small in-memory sqlite files.
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
 import { TABLES } from '../src/vendor/gear/data.js';
 import { GEAR_TABLES, PASSIVE_SKILLS, RATE_SKILLS, writeGearTables } from './gear-tables.mjs';
@@ -156,9 +156,10 @@ const sorted = ids => [...new Set(ids)].sort((a, b) => a - b);
 const vendored = name => readFileSync(new URL(`../src/vendor/gear/${name}`, import.meta.url), 'utf8');
 
 describe('RATE_SKILLS', () => {
-    it('is the set of skills the vendored rates.js reads', () => {
-        // The keys of its base-rate map (item ids have seven digits) and the skill of each row.
-        const used = [...vendored('rates.js').matchAll(/\b(\d{4,5}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
+    it('is the set of skills the vendored rates read', () => {
+        // The keys of the base-rate map (item ids have seven digits) and the skill of each row of an arcana.
+        const arcana = readdirSync(new URL('../src/vendor/gear/arcana/', import.meta.url)).map(f => vendored(`arcana/${f}`));
+        const used = [...[vendored('rates.js'), ...arcana].join('\n').matchAll(/\b(\d{4,5}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
         expect(sorted(used)).toEqual(sorted(RATE_SKILLS));
     });
 });

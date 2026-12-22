@@ -54,6 +54,18 @@ describe('syncGear', () => {
         }
     });
 
+    it('follows imports into and out of a subfolder', () => {
+        const head = commit({
+            'public/_shared/gear/total.js': "import { a } from './arcana/index.js';\n",
+            'public/_shared/gear/arcana/index.js': "import { b } from './bishop.js';\nimport { c } from '../keys.js';\n",
+        });
+        syncGear(head, { repo, dest });
+        expect(source().files['arcana/index.js']).toBe(sha(read('arcana/index.js')));
+        const bad = commit({ 'public/_shared/gear/arcana/index.js': "import { b } from './keys.js';\n" });
+        expect(() => syncGear(bad, { repo, dest })).toThrow(/arcana\/index\.js.*keys\.js/);
+        commit({ 'public/_shared/gear/arcana/index.js': 'export default 1;\n' });
+    });
+
     it('refuses a module that imports a file outside the list, writing nothing', () => {
         const before = read('SOURCE.json');
         const total = read('total.js');

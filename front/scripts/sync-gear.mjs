@@ -11,6 +11,8 @@ import { parseArgs } from 'node:util';
 export const MODULES = [
     'total', 'info', 'sources', 'bonuses', 'farm', 'effects', 'meta', 'rates', 'data', 'normalize',
     'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special',
+    'arcana/index', 'arcana/bishop', 'arcana/dark-mage', 'arcana/alchemic-archer', 'arcana/blast-lancer',
+    'arcana/variable-gunner', 'arcana/forbidden-alchemist', 'arcana/melodic-puppeteer',
 ].map(name => `${name}.js`);
 const FIXTURE = ['code.txt', 'tables.json', 'expected.json'];
 const MODULE_DIR = 'public/_shared/gear';
@@ -23,7 +25,8 @@ const sha256 = bytes => createHash('sha256').update(bytes.toString('utf8').repla
 // The list is fixed, so an import leading out of it would be left behind.
 function checkImports(name, text) {
     for (const [, target] of text.matchAll(/(?:\bfrom\s*|\bimport\s*\(?\s*)['"]([^'"]+)['"]/g)) {
-        if (!MODULES.some(m => target === `./${m}`)) throw new Error(`${name} imports ${target}, which is not vendored`);
+        const file = path.posix.join(path.posix.dirname(name), target);
+        if (!/^\.\.?\//.test(target) || !MODULES.includes(file)) throw new Error(`${name} imports ${target}, which is not vendored`);
     }
 }
 

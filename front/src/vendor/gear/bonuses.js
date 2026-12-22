@@ -16,7 +16,8 @@ const REFORGE = { mwattackmin: 'attackMin', mwattackmax: 'attackMax' };
 
 const statOfCode = (code) => REFORGE[code.toLowerCase()] ?? paramToStat(code);
 const SKILL_VAR = 155;
-const NO_COLUMN = { 93: 'stompdefence' }; // effects of old reforges without a stat column
+// Effects of old reforges and echo stones without a stat column.
+const NO_COLUMN = { 93: 'stompdefence', 176: 'marionette_smash_damage', 177: 'marionette_damage_min', 178: 'marionette_damage_max' };
 
 /**
  * Value of an ability row at a level, in the unit shown in game.

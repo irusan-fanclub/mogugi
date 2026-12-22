@@ -165,10 +165,3 @@ export function unclassified(gear, sources = {}, { condition = {} } = {}) {
     return [key, Math.round((server - base - (eweca[key] ?? 0) - (sources[key] ?? 0) - (condition[key] ?? 0)) * 100) / 100];
   }));
 }
-
-/** The attack stats shown large for an arcana class id. */
-export function headline(classId) {
-  if (classId === 2 || classId === 3) return ['magicAttack'];
-  if (classId === 8) return ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
-  return ['attackMax', 'attackMin'];
-}

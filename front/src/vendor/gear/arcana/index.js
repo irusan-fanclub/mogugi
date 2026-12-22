@@ -1,0 +1,23 @@
+import bishop from './bishop.js';
+import darkMage from './dark-mage.js';
+import alchemicArcher from './alchemic-archer.js';
+import blastLancer from './blast-lancer.js';
+import variableGunner from './variable-gunner.js';
+import forbiddenAlchemist from './forbidden-alchemist.js';
+import melodicPuppeteer from './melodic-puppeteer.js';
+
+/**
+ * What an arcana has of its own, a file for each named after class_name of the arcana table. The definitions are plain data and import nothing.
+ * headline: the stats shown large.
+ * rates: skill rates, or null. code: the ability shared by reforges, echo stones and ogham; circle: field of the hand-filled
+ *   magic circle bonus; sets: { set_element_id: % } of the sets that raise the final damage; fromClient: the way the parts combine was read in the game client (tw v175), for the others adding up is an assumption.
+ * sync: what the client adds for the arcana sync: { kind: weapon kind or 'alchemy', column of arcana_level }, or null.
+ * derived: names of the numbers in derived.js that belong to the arcana.
+ * tools: names of the tools the page shows, like the command of 普洛貓.
+ */
+const NOTHING = { headline: ['attackMax', 'attackMin'], rates: null, sync: null, derived: [], tools: [] };
+const ARCANA = Object.fromEntries([bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
+  .map((a) => [a.id, { ...NOTHING, ...a }]));
+
+/** classId comes from the code, so it can be anything. An arcana without a definition still has the stat panel. */
+export const arcanaOf = (classId) => (Object.hasOwn(ARCANA, classId) ? ARCANA[classId] : NOTHING);

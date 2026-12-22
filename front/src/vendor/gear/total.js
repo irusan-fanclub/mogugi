@@ -5,6 +5,7 @@ import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems }
 import { farmList } from './farm.js';
 import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
+import { arcanaOf } from './arcana/index.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
 import { specialUpgrade } from './special.js';
@@ -145,7 +146,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const kind = weaponKind(at(main)?.item.id);
   const race = raceOf(gear);
   const current = (gear.profile?.multiClass?.classes ?? []).find((c) => c.classId === classId);
-  const sync = syncBonus(classId, kind, data.arcanaSync(classId, current?.arcanaLevel));
+  const sync = syncBonus(arcanaOf(classId).sync, kind, data.arcanaSync(classId, current?.arcanaLevel));
   const mastery = masteryAttack(kind, gear.panel?.parts?.weaponAttack);
   const rarity = rarityEffects(worn, gear.panel?.parts?.base);
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });

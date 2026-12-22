@@ -1,8 +1,9 @@
-// Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg + weapon.
+// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg) x (1 + weapon / 100) x (1 + sets / 100).
+import { arcanaOf } from './arcana/index.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
-import { echoList, metalwareList, oghamList, relicList } from './bonuses.js';
+import { echoList, metalwareList, oghamList, relicList, setList } from './bonuses.js';
 
 // parts: [variable, factor]. A string factor is another variable: the text shows only the product.
 const BASE = {
@@ -35,54 +36,24 @@ export function baseRate(data, skillId, level) {
   return out;
 }
 
-// code: the ability shared by reforges, echo stones and ogham. circle: field of the hand-filled magic circle bonus.
-const CROSS_NOTE = '另加十字槍擊傷害';
-const ROWS = {
-  7: [
-    { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
-    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet' },
-    { key: 'bulletCap', name: '彈雨（倍率上限）', skill: 54307, part: 'cap', code: 'SkillVar8:54307', circle: 'circleBulletCap' },
-    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge', erg: { set: 1, column: 'add_var2' } },
-    { key: 'retreat', name: '退遠（每發）', skill: 54305, part: 'hit', code: 'SkillVar2:54305', circle: 'circleRetreat' },
-    { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', note: CROSS_NOTE },
-    { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', note: '另加衝射傷害' },
-    { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', note: '另加退遠傷害' },
-  ],
-  9: [
-    { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },
-    { key: 'act2a', name: '第二幕（第 1 段）', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2' },
-    { key: 'act2b', name: '第二幕（第 2 段）', skill: 54101, part: 'hit2', code: 'marionette_smash_damage' },
-    { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage' },
-    { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
-    { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
-    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4 },
-    { key: 'act7Rest', name: '第七幕（之後被擊）', skill: 54105, part: 'rest', pending: '沒有實測資料' },
-    { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
-    { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', note: '另加第二幕傷害' },
-    { key: 'gait', name: '律動步伐', skill: 59162, part: 'hit', code: 'SkillVar7:59162', note: '另加第一幕傷害' },
-    { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', note: '另加旋律衝擊傷害' },
-    { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', note: '採計第四幕傷害的比例' },
-    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', note: '另加第七幕傷害', pending: '倍率尚未核對' },
-  ],
-};
-
 /** { [ability code]: row name } of the arcana, to show which reforge lines raise a rate. */
 export function rateNames(classId) {
   const out = {};
-  for (const d of ROWS[classId] ?? []) if (d.code) out[d.code] ??= d.name.replace(/（第 1 段）$/, '');
+  for (const d of arcanaOf(classId).rates ?? []) if (d.code) out[d.code] ??= d.name.replace(/（第 1 段）$/, '');
   return out;
 }
 
 /**
- * bullet_storm_damage and xml_shooting_rush_damage of itemDB_Weapon.xml (tw171, not in gamedata): a gun adds the first to the
- * rate of each bullet and multiplies the charge by the second. Only these guns have them.
+ * bullet_storm_damage, xml_shooting_rush_damage and xml_angry_rush_damage (act 2) of itemDB_Weapon.xml (tw171, not in gamedata). The client multiplies the
+ * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D; act 2 is checked with packets, iruneko puppet-damage.md). Only these weapons have them.
  */
-const GUN_OWN = {
+const WEAPON_OWN = {
   __proto__: null,
   1270006: { bullet: 15 }, 1270036: { bullet: 15 }, 1270040: { bullet: 15 }, 1270045: { bullet: 15 },
   1270029: { bullet: 20, charge: 20 }, 1270049: { bullet: 20, charge: 20 },
+  1070014: { act2: 20 }, 1070028: { act2: 20 },
 };
-export const gunOwn = (itemId) => GUN_OWN[itemId] ?? {};
+export const weaponOwn = (itemId) => WEAPON_OWN[itemId] ?? {};
 
 /** Erg of the main weapon: the dark one raises a skill, the normal one does so only in its extra columns. */
 function ergRate(item, { darkErg, erg }, data) {
@@ -123,12 +94,13 @@ function oghamTotals(gear, data) {
  * ranks: { [skillId]: rank } picked by the player; manual: the circle fields.
  */
 export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} } = {}) {
-  const defs = ROWS[gear.profile?.multiClass?.currentClassId];
+  const defs = arcanaOf(gear.profile?.multiClass?.currentClassId).rates;
   if (!defs) return null;
   const reforges = reforgeTotals(gear, data, weaponSet);
   const oghams = oghamTotals(gear, data);
   const relics = relicList(gear, data);
   const main = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  const active = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => s.active);
   return defs.map((d) => {
     const known = ranks[d.skill] ?? gear.skillRanks?.[d.skill];
     let rank = known;
@@ -139,11 +111,22 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const circle = Number(manual[d.circle]) || 0;
     const relic = relics.filter((r) => r.skillId === d.skill).reduce((n, r) => n + (r.value ?? 0), 0);
     const erg = ergRate(main, d, data);
-    const weapon = gunOwn(main?.id)[d.weapon] ?? 0;
+    const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
+    // Each set is a condition of its own, and the client multiplies by them one after the other.
+    const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
     return {
-      key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null,
+      key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
-      ogham, circle, relic, erg, weapon, total: base === null ? null : round(base + reforge + ogham + circle + relic + erg + weapon),
+      ogham, circle, relic, erg, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg) * (1 + weapon / 100) * (1 + sets / 100)),
     };
   });
+}
+
+/** What the total of a row is made of, as text; null without a base rate. */
+export function rateFormula(r) {
+  if (r.base === null) return null;
+  const parts = [['技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg]]
+    .filter(([label, v]) => v || label === '技能').map(([label, v]) => `${label} ${v}`).join('＋');
+  const times = [['武器', r.weapon], ['套裝', r.sets]].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`).join(' ');
+  return times ? `（${parts}）${times}` : parts;
 }

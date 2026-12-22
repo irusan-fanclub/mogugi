@@ -7,7 +7,7 @@ import { normalizeGear } from './normalize.js';
 import { sourceTable } from './total.js';
 import source from './SOURCE.json';
 
-const raw = import.meta.glob<string>(['./*.js', './fixture/*'], { query: '?raw', import: 'default', eager: true });
+const raw = import.meta.glob<string>(['./*.js', './arcana/*.js', './fixture/*'], { query: '?raw', import: 'default', eager: true });
 
 async function sha256(text: string): Promise<string> {
     const bytes = new TextEncoder().encode(text.replace(/\r\n/g, '\n'));

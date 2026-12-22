@@ -41,12 +41,9 @@ export function masteryAttack(kind, weaponAttack) {
   return { attackMin: add(0), attackMax: add(1) };
 }
 
-// Arcana sync effects the client adds to the window: [class id, weapon kind or alchemy, variable of arcana_level].
-const SYNC = [[4, 'range', 'var13'], [6, 'lance', 'var1'], [7, 'dualGun', 'var1'], [8, 'alchemy', 'var1']];
-
-/** row: arcana_level of the current class. → { attack, alchemy } */
-export function syncBonus(classId, kind, row) {
-  const value = (what) => { const hit = SYNC.find(([id, k]) => id === classId && k === what); return hit ? row?.[hit[2]] ?? 0 : 0; };
+/** What the arcana sync adds to the window. sync: of the arcana definition; row: arcana_level of the current class. → { attack, alchemy } */
+export function syncBonus(sync, kind, row) {
+  const value = (what) => (sync?.kind === what ? row?.[sync.column] ?? 0 : 0);
   return { attack: value(kind), alchemy: value('alchemy') };
 }
 
