@@ -18,9 +18,16 @@ export interface GearInput {
 
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
+/** Metadata keys whose values are player names. */
+const NAME_KEYS = new Set(['OWNER', 'LSOW', 'MKNAME', 'IMDN', 'AUTHOR']);
+
+const stripNames = (metadata: string) =>
+    metadata.split(';').filter(entry => !NAME_KEYS.has(entry.split(':', 1)[0]!)).join(';');
+
 function gearItem({ pocket, item }: ownerEquipmentItem) {
     const out: Record<string, unknown> = { ...item };
     for (const field of UNUSED_ITEM_FIELDS) delete out[field];
+    if (item.metadata) out.metadata = stripNames(item.metadata);
     return { pocket, item: out };
 }
 
@@ -35,7 +42,7 @@ function localIso(d: Date): string {
 
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
-    const { ogham, skillRanks, ...profile } = i.profile ?? {};
+    const { ogham, skillRanks, egoWeapons, ...profile } = i.profile ?? {};
     const gear: Record<string, unknown> = {
         v: 1,
         capturedAt: localIso(i.now),
@@ -50,6 +57,12 @@ export function buildGear(i: GearInput): Record<string, unknown> {
     // Totems arrive with the snapshot, so without a profile they are unread.
     if (i.profile) gear.totems = i.totems.map(gearItem);
     if (skillRanks) gear.skillRanks = skillRanks;
+    // Matched here, not in the backend, so that moved gear keeps its weapon.
+    if (egoWeapons) {
+        gear.egoWeapons = i.equipment.flatMap(({ pocket, eid }) => egoWeapons
+            .filter(w => w.eid === eid)
+            .map(({ type, options }) => ({ pocket, type, options })));
+    }
     return gear;
 }
 

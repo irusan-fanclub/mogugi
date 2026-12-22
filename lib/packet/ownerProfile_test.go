@@ -56,8 +56,8 @@ func TestParseOwnerProfile_TruncatedKeepsEarlierSections(t *testing.T) {
 	if p.Titles == nil || p.Titles.TitleId != 10700 {
 		t.Errorf("titles = %+v, want kept", p.Titles)
 	}
-	if p.Talent != nil || p.MultiClass != nil {
-		t.Errorf("later sections must be nil, got talent=%v multiClass=%v", p.Talent, p.MultiClass)
+	if p.Talent != nil || p.MultiClass != nil || p.EgoWeapons != nil {
+		t.Errorf("later sections must be nil, got talent=%v multiClass=%v ego=%v", p.Talent, p.MultiClass, p.EgoWeapons)
 	}
 }
 
@@ -87,6 +87,92 @@ func TestParseOwnerProfile_UnmodelledEgoTagStillFindsArcana(t *testing.T) {
 	}
 	if p.MultiClass == nil || p.MultiClass.CurrentClassId != 10 || len(p.MultiClass.Classes) != 9 {
 		t.Errorf("multiClass = %+v, want current 10 with 9 classes", p.MultiClass)
+	}
+	// The weapon list was complete before the tag, so it stays.
+	whole, _ := ParseOwnerProfile(msg)
+	if len(p.EgoWeapons) == 0 || !reflect.DeepEqual(p.EgoWeapons, whole.EgoWeapons) {
+		t.Errorf("ego weapons = %+v, want %+v", p.EgoWeapons, whole.EgoWeapons)
+	}
+}
+
+// egoList returns the index of the weapon count in a fixture and the count.
+// After the 17-cell weapons come 11 empty-tail cells and the 0xFFFF tag.
+func egoList(t *testing.T, msg Message) (int, int) {
+	t.Helper()
+	for tag := len(msg) - 54; tag > 0; tag-- {
+		if v, ok := msg[tag].Data().(uint16); !ok || v != 0xFFFF {
+			continue
+		}
+		for n := range 100 {
+			at := tag - 12 - 17*n
+			if v, ok := msg[at].Data().(uint32); ok && v == uint32(n) {
+				return at, n
+			}
+		}
+		break
+	}
+	t.Fatal("ego weapon list not found in fixture")
+	return 0, 0
+}
+
+func TestParseOwnerProfile_EgoWeapons(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	at, n := egoList(t, msg)
+	if n == 0 {
+		t.Fatal("fixture has no ego weapons")
+	}
+	want := make([]OwnerEgoWeapon, n)
+	for k := range want {
+		rec := msg[at+1+17*k:]
+		want[k] = OwnerEgoWeapon{
+			Type:    rec[1].Data().(uint16),
+			EId:     rec[4].Data().(uint64),
+			Options: rec[13].Data().(string),
+		}
+	}
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if !reflect.DeepEqual(p.EgoWeapons, want) {
+		t.Errorf("ego weapons = %+v, want %+v", p.EgoWeapons, want)
+	}
+}
+
+func TestParseOwnerProfile_EgoWeaponsJSON(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	at, _ := egoList(t, msg)
+	one := append(Message(nil), msg...)
+	one[at+2] = NewMessageElemShort(15)
+	one[at+5] = NewMessageElemLong(22518904339460304) // above 2^53
+	one[at+14] = NewMessageElemString("101:5,102:5")
+	wrongType := append(Message(nil), msg...)
+	wrongType[at+1+17+4] = NewMessageElemByte(0) // second weapon's item id
+
+	none, _ := loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
+
+	for _, c := range []struct {
+		name string
+		msg  Message
+		json string
+	}{
+		{"eid as string", one, `"egoWeapons":[{"eid":"22518904339460304","type":15,"options":"101:5,102:5"}`},
+		{"no weapons", none, `"egoWeapons":[]`},
+		{"cut mid list", msg[:at+1+17+4], `"egoWeapons":null`},
+		{"bad record", wrongType, `"egoWeapons":null`},
+		{"cut before count", msg[:at], `"egoWeapons":null`},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			p, _ := ParseOwnerProfile(c.msg)
+			out, err := json.Marshal(p)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(string(out), c.json) {
+				i := strings.Index(string(out), `"egoWeapons"`)
+				t.Errorf("want %s, got %.200s", c.json, string(out)[max(i, 0):])
+			}
+		})
 	}
 }
 

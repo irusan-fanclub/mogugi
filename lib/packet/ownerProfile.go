@@ -3,7 +3,8 @@ package packet
 import "fmt"
 
 // OwnerProfile is the slice of the 0x5209 owner snapshot that describes the
-// character's titles, grandmaster talent, arcana, ogham runes and skill ranks.
+// character's titles, grandmaster talent, arcana, ogham runes, skill ranks and
+// ego weapons.
 // A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
@@ -13,6 +14,15 @@ type OwnerProfile struct {
 	Ogham []OwnerRune `json:"ogham"`
 	// SkillRanks maps skill id to the raw rank byte.
 	SkillRanks map[uint16]uint8 `json:"skillRanks"`
+	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
+}
+
+// OwnerEgoWeapon is one CNewEgoWeaponComponent record; EId matches the item's
+// (a string in JSON, beyond JavaScript's number precision).
+type OwnerEgoWeapon struct {
+	EId     uint64 `json:"eid,string"`
+	Type    uint16 `json:"type"`
+	Options string `json:"options"`
 }
 
 // OwnerRune is one equipped ogham rune; zero options are dropped.
@@ -108,7 +118,7 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.each(int(w.u32()), func() { w.skip("iq") })
 	w.skip("iqqSbi")                              // CRockPaperScissorsComponent
 	w.each(int(w.u32()), func() { w.skip("qi") }) // CRegisterComponent
-	w.newEgo()
+	p.EgoWeapons = w.newEgo()
 	w.skip("f") // CMagigraphComponent
 	w.each(int(w.u32()), func() { w.skip("if") })
 	p.MultiClass = w.multiClass()
@@ -202,6 +212,14 @@ func (w *profileWalker) bin() []byte {
 		return b
 	}
 	return nil
+}
+
+func (w *profileWalker) str() string {
+	if e := w.next(MessageElemTypeString); e != nil {
+		s, _ := e.Data().(string)
+		return s
+	}
+	return ""
 }
 
 // skip consumes one element per letter: b h i q f S B.
@@ -370,9 +388,24 @@ func (w *profileWalker) talent() *OwnerTalent {
 	return &t
 }
 
-func (w *profileWalker) newEgo() {
+// newEgo returns the weapon list once it is completely read, even if the
+// component's tail then fails; nil otherwise.
+func (w *profileWalker) newEgo() []OwnerEgoWeapon {
 	w.skip("hhhhh")
-	w.each(int(w.u32()), func() { w.skip("ihhhqShiihhhSShiq") })
+	weapons := []OwnerEgoWeapon{}
+	w.each(int(w.u32()), func() {
+		w.skip("i")
+		e := OwnerEgoWeapon{Type: w.u16()}
+		w.skip("hh")
+		e.EId = w.u64()
+		w.skip("ShiihhhS")
+		e.Options = w.str()
+		w.skip("hiq")
+		weapons = append(weapons, e)
+	})
+	if w.err != nil {
+		weapons = nil
+	}
 	w.marker(4)
 	w.skip("iiii")
 	w.marker(4)
@@ -392,6 +425,7 @@ func (w *profileWalker) newEgo() {
 	default:
 		w.fail("CNewEgoWeaponComponent tag %#x is not modelled", tag)
 	}
+	return weapons
 }
 
 func (w *profileWalker) marker(want uint32) {

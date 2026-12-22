@@ -21,6 +21,7 @@ const profile = (): ownerProfile => ({
     multiClass: null,
     ogham: [{ kind: 12, level: 3, options: [10, 23], slot: 2 }],
     skillRanks: { '59120': 18 },
+    egoWeapons: [{ eid: worn(10).eid, type: 15, options: '101:5,102:5' }],
 });
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
@@ -52,6 +53,7 @@ describe('buildGear', () => {
         const gear = buildGear(input());
         expect(Object.keys(gear)).toEqual([
             'v', 'capturedAt', 'mogugi', 'name', 'panel', 'profile', 'items', 'farm', 'ogham', 'totems', 'skillRanks',
+            'egoWeapons',
         ]);
         expect(gear).toMatchObject({ v: 1, mogugi: 'v9.9.9', name: NAME, panel });
     });
@@ -102,18 +104,50 @@ describe('buildGear', () => {
 
     it('leaves out what is not read yet', () => {
         const gear = buildGear(input());
-        for (const key of ['skillBonuses', 'egoWeapons', 'conditions']) expect(gear).not.toHaveProperty(key);
+        for (const key of ['skillBonuses', 'conditions']) expect(gear).not.toHaveProperty(key);
     });
 
-    it('passes item and totem metadata through unchanged', () => {
-        const meta = 'LSOW:s:甲;EHTOPT1:2:10;OWNER:s:甲;';
+    it('keeps only ego weapons that are worn, by pocket in equipment order', () => {
+        const egoWeapons = [
+            { eid: worn(11).eid, type: 19, options: '' },
+            { eid: '1', type: 3, options: '201:1' },
+            { eid: worn(10).eid, type: 15, options: '101:5,102:5' },
+        ];
+        const gear = buildGear(input({
+            profile: { ...profile(), egoWeapons }, equipment: [worn(10), worn(5), worn(11)],
+        }));
+        expect(gear.egoWeapons).toEqual([
+            { pocket: 10, type: 15, options: '101:5,102:5' },
+            { pocket: 11, type: 19, options: '' },
+        ]);
+        expect(gear.profile).not.toHaveProperty('egoWeapons');
+        expect(JSON.stringify(gear)).not.toContain('eid');
+    });
+
+    it('omits unread ego weapons but keeps an empty list', () => {
+        for (const egoWeapons of [null, undefined]) {
+            expect(buildGear(input({ profile: { ...profile(), egoWeapons } }))).not.toHaveProperty('egoWeapons');
+        }
+        expect(buildGear(input({ profile: null }))).not.toHaveProperty('egoWeapons');
+        expect(buildGear(input({ equipment: [worn(5)] })).egoWeapons).toEqual([]);
+    });
+
+    it('drops other players\u2019 names from item and totem metadata', () => {
+        const meta = 'OWNER:s:甲;EHTOPT1:2:10;LSOW:s:甲;MKNAME:s:乙;IMDN:s:丙;AUTHOR:s:丁;TITLE:s:曲名;';
         const gear = buildGear(input({ name: '甲', equipment: [worn(10, meta)], totems: [worn(70, meta)] }));
-        expect(gear.items).toMatchObject([{ item: { metadata: meta } }]);
-        expect(gear.totems).toMatchObject([{ item: { metadata: meta } }]);
+        const metadata = 'EHTOPT1:2:10;TITLE:s:曲名;';
+        expect(gear.items).toMatchObject([{ item: { metadata } }]);
+        expect(gear.totems).toMatchObject([{ item: { metadata } }]);
+        expect(gear.name).toBe('甲');
+    });
+
+    it('matches metadata keys exactly', () => {
+        const meta = 'XOWNER:s:甲;OWNERX:s:乙;';
+        expect(buildGear(input({ equipment: [worn(10, meta)] })).items).toMatchObject([{ item: { metadata: meta } }]);
     });
 
     it('does not mutate its inputs', () => {
-        const i = input();
+        const i = input({ equipment: [worn(10, 'OWNER:s:甲;EHTOPT1:2:10;')] });
         const before = structuredClone(i);
         buildGear(i);
         expect(i).toEqual(before);

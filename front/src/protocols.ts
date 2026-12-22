@@ -293,9 +293,11 @@ export type ownerProfile = {
     ogham?: { kind: number; level: number; options: number[]; slot: number }[] | null;
     /** Skill id to raw rank; missing from older recordings. */
     skillRanks?: Record<string, number> | null;
+    /** eid matches ownerEquipmentItem.eid; missing from older recordings. */
+    egoWeapons?: { eid: string; type: number; options: string }[] | null;
 }
 
-/** The local character's titles, grandmaster talent, arcana, ogham runes and skill ranks; replaces, never patches. */
+/** The local character's titles, grandmaster talent, arcana, ogham runes, skill ranks and ego weapons; replaces, never patches. */
 export type eventOwnerProfile = eventBase & {
     EventId: 30;
     Profile: ownerProfile;
