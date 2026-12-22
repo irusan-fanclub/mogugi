@@ -12,7 +12,7 @@ const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
 
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
 // Skills whose rates the module's rates.js reads from the rank text and variables.
-const RATE_SKILLS = [54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
+export const RATE_SKILLS = [54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
     59121, 59122, 59123, 59161, 59162, 59163, 59164, 59165];
 const RATE_COLUMNS = ['effect_description', ...[1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`)];
 const IS_RATE_SKILL = `skill_id IN (${RATE_SKILLS.join(', ')})`;

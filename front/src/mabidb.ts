@@ -116,6 +116,19 @@ export class MabiDB {
             + 'FROM metalware_ability');
     }
 
+    // One gd_<name> table of the gear calculator. It wants absent fields, not NULL or ''.
+    public async getGearTable(name: string): Promise<Record<string, unknown>[]> {
+        await this.tryOpen();
+        const rows = query<Record<string, unknown>>(`SELECT * FROM gd_${name}`);
+        if (!rows.length) throw new Error(`gd_${name} is empty`);
+        return rows.map(r => Object.fromEntries(Object.entries(r).filter(([, v]) => v !== null && v !== '')));
+    }
+
+    public async getGameVersion(): Promise<string | null> {
+        await this.tryOpen();
+        return query<{ value: string }>("SELECT value FROM meta WHERE key = 'game_version'")[0]?.value ?? null;
+    }
+
     // mabitsequal bakes localized names into entity rows, so no separate string
     // table lookup is needed — names returned by getSortedListData are already
     // in the right language. Kept as identity for caller compatibility.

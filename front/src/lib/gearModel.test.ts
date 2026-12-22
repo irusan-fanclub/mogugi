@@ -1,0 +1,172 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { gearModel, loadGearTables } from './gearModel';
+import type { GearInput } from './gearCode';
+import { MabiDB } from '@/mabidb';
+import { query } from '@/lib/sqliteDb';
+import { TABLES, buildGearData } from '@/vendor/gear/data.js';
+import type { ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
+import code from '@/vendor/gear/fixture/code.txt?raw';
+import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
+import expected from '@/vendor/gear/fixture/expected.json?raw';
+
+vi.mock('@/lib/sqliteDb', () => ({ openSqliteDb: vi.fn(async () => {}), query: vi.fn() }));
+
+async function inflateToText(base64url: string): Promise<string> {
+    const bin = atob(base64url.replace(/-/g, '+').replace(/_/g, '/'));
+    const bytes = Uint8Array.from(bin, c => c.charCodeAt(0));
+    const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+    return new Response(stream).text();
+}
+
+const input = (over: Partial<GearInput> = {}): GearInput => ({
+    name: 'x', panel: null, profile: null, equipment: [], totems: null, farm: null,
+    version: 'v1', now: new Date(2026, 0, 1),
+    ...over,
+});
+
+const worn = (pocket: number, id = 1): ownerEquipmentItem => ({
+    pocket, eid: `e${pocket}`, item: { id, attackMax: 10 } as ownerEquipmentItem['item'],
+});
+
+const emptyData = () => ({ data: buildGearData({}) });
+const rowsOf = (model: ReturnType<typeof gearModel>) => model.groups.flatMap(g => g.rows);
+const group = (model: ReturnType<typeof gearModel>, id: string) => model.groups.find(g => g.id === id)!;
+
+/** talent_title has talent_id2 NULL for a single-talent title; NULL columns must not get through. */
+const DB_ROWS: Record<string, Record<string, unknown>[]> = {
+    gd_talent: [{ talent_id: 1, local_name: '近距離戰鬥' }],
+    gd_talent_title: [{ talent_title_id: 10116, talent_id1: 1, talent_level1: 16, talent_id2: null, local_name: '' }],
+    gd_talent_level_bonus: [{ talent_id: 1, talent_level: 16, race_mask: 7, bonus: ': : SetParamOnEquip(Str, +130);' }],
+};
+
+/** Every table has one row except those in `missing`. */
+function fakeQuery(missing: string[] = []) {
+    vi.mocked(query).mockImplementation((sql: string) => {
+        if (sql.includes('FROM meta')) return [{ value: '17502' }];
+        const name = /FROM (\w+)/.exec(sql)![1]!;
+        if (missing.includes(name)) throw new Error(`no such table: ${name}`);
+        return (DB_ROWS[name] ?? [{ unused: 1 }]).map(r => ({ ...r }));
+    });
+}
+
+const newDb = () => new MabiDB('tw', 'zh');
+
+beforeEach(() => {
+    vi.mocked(query).mockReset();
+    fakeQuery();
+});
+
+describe('MabiDB gear tables', () => {
+    it('leaves out NULL and empty columns', async () => {
+        expect(await newDb().getGearTable('talent_title'))
+            .toEqual([{ talent_title_id: 10116, talent_id1: 1, talent_level1: 16 }]);
+        expect(query).toHaveBeenCalledWith('SELECT * FROM gd_talent_title');
+    });
+
+    it('rejects a table without rows', async () => {
+        vi.mocked(query).mockReturnValue([]);
+        await expect(newDb().getGearTable('title')).rejects.toThrow('gd_title');
+    });
+
+    it('reads the game version, or null', async () => {
+        expect(await newDb().getGameVersion()).toBe('17502');
+        vi.mocked(query).mockReturnValue([]);
+        expect(await newDb().getGameVersion()).toBeNull();
+    });
+});
+
+describe('loadGearTables', () => {
+    it('loads once, also for concurrent callers', async () => {
+        const db = newDb();
+        const [a, b] = await Promise.all([loadGearTables(db), loadGearTables(db)]);
+        expect(a).toBe(b);
+        expect(a.failed).toEqual([]);
+        expect(a.version).toBe('17502');
+        const calls = vi.mocked(query).mock.calls.length;
+        expect(await loadGearTables(db)).toBe(a);
+        expect(query).toHaveBeenCalledTimes(calls);
+    });
+
+    it('lists a missing table, still computes the rest, and tries again', async () => {
+        fakeQuery(['gd_title']);
+        const db = newDb();
+        const tables = await loadGearTables(db);
+        expect(tables.failed).toEqual(['title']);
+        expect(tables.data.talents[1]?.local_name).toBe('近距離戰鬥');
+        fakeQuery();
+        expect((await loadGearTables(db)).failed).toEqual([]);
+    });
+
+    it('does not reject when the database cannot be opened', async () => {
+        vi.mocked(query).mockImplementation(() => { throw new Error('sqliteDb: not open'); });
+        const tables = await loadGearTables(newDb());
+        expect(tables.failed).toEqual(TABLES);
+        expect(tables.version).toBeNull();
+    });
+});
+
+describe('gearModel', () => {
+    it('gives unknown attributes without a panel and profile', () => {
+        const model = gearModel(input(), emptyData(), 0);
+        for (const key of ['str', 'int', 'dex', 'will', 'luck'] as const) expect(model.totals[key].value).toBeNull();
+    });
+
+    it('adds the talent bonus to the base', async () => {
+        const panel = { charType: 10001, parts: { str: [100, 0, 0, 0, 0] } } as unknown as ownerPanel;
+        const profile = { talent: { ownedTitleIds: [10116] } } as unknown as ownerProfile;
+        const model = gearModel(input({ panel, profile }), await loadGearTables(newDb()), 0);
+        expect(model.totals.str.value).toBe(230);
+        expect(model.totals.str).not.toHaveProperty('base');
+        expect(group(model, 'talent').rows[0]).toMatchObject({ key: 'talent:0', label: 'Lv.16', name: '近距離戰鬥', stats: { str: 130 } });
+    });
+
+    it('uses weapon set I for 0 and II for 1', () => {
+        const equipment = [worn(10, 1), worn(11, 2)];
+        const main = (set: 0 | 1) => group(gearModel(input({ equipment }), emptyData(), set), 'weapon').rows[0]!;
+        expect(main(0)).toMatchObject({ key: 'p:10', pocket: 10, itemId: 1, name: null, inBase: false, unmapped: 0 });
+        expect(main(1)).toMatchObject({ key: 'p:11', pocket: 11, itemId: 2 });
+    });
+
+    it('keeps row keys unique, and suffixes a second row on a pocket', () => {
+        const profile = { egoWeapons: [{ eid: 'e10', type: 15, options: '101:5' }] } as unknown as ownerProfile;
+        const model = gearModel(input({ equipment: [worn(10)], profile }), emptyData(), 0);
+        const keys = rowsOf(model).map(r => r.key);
+        expect(new Set(keys).size).toBe(keys.length);
+        expect(group(model, 'weapon').rows.map(r => r.key)).toEqual(['p:10', 'weapon:1', 'p:10:2']);
+        expect(group(model, 'ogham').rows.map(r => r.key)).toEqual([1, 2, 3, 4, 5].map(n => `ogham:${n}`));
+    });
+
+    it('marks a group inBase only when it has rows and all of them are', () => {
+        const profile = { skillRanks: { 100: 1 } } as unknown as ownerProfile;
+        const data = buildGearData({ skill_rank: [{ skill_id: 100, skill_level: 1, race: 'base', bonus_str: 3 }] });
+        const model = gearModel(input({ profile }), { data }, 0);
+        expect(group(model, 'skill').inBase).toBe(true);
+        expect(group(model, 'farm')).toMatchObject({ rows: [], inBase: false });
+        expect(group(model, 'armour').inBase).toBe(false);
+    });
+
+    it('gives the agreed totals for the fixture character', async () => {
+        const gear = JSON.parse(await inflateToText(code.trim().replace('mogugi-gear:1:', '')));
+        const entry = (e: any) => ({ ...e, eid: `e${e.pocket}` });
+        const full = input({
+            name: gear.name,
+            panel: gear.panel,
+            profile: {
+                ...gear.profile,
+                ogham: gear.ogham,
+                skillRanks: gear.skillRanks,
+                egoWeapons: gear.egoWeapons?.map((w: any) => ({ eid: `e${w.pocket}`, type: w.type, options: w.options })),
+            },
+            equipment: gear.items.map(entry),
+            totems: gear.totems?.map(entry) ?? null,
+            farm: gear.farm && { recorded: true, count: gear.farm.length, at: 0,
+                items: gear.farm.map((f: any) => ({ facilityId: f.facility, metadata: f.text })) },
+        });
+        const data = buildGearData(JSON.parse(fixtureTables));
+        for (const [set, name] of [[0, 'I'], [1, 'II']] as const) {
+            const { totals } = gearModel(full, { data }, set);
+            const values = Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, v.value]));
+            expect(values, name).toEqual(JSON.parse(expected)[name]);
+        }
+    });
+});

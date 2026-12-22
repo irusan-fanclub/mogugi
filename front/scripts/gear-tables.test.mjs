@@ -1,7 +1,8 @@
 // gear-tables.test.mjs — writeGearTables() against small in-memory sqlite files.
 import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
-import { GEAR_TABLES, writeGearTables } from './gear-tables.mjs';
+import { GEAR_TABLES, RATE_SKILLS, writeGearTables } from './gear-tables.mjs';
 
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
 const VARS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
@@ -98,5 +99,15 @@ describe('writeGearTables', () => {
 
     it.each(['talent', 'skill', 'skill_rank', 'item'])('fails when upstream has no %s table', name => {
         expect(() => write(upstream(name))).toThrow(name);
+    });
+});
+
+describe('RATE_SKILLS', () => {
+    it('covers every skill the vendored rates.js reads', () => {
+        const source = readFileSync(new URL('../src/vendor/gear/rates.js', import.meta.url), 'utf8');
+        // The keys of its base-rate map and the skill of each row.
+        const used = [...source.matchAll(/\b(\d{4,}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
+        expect(used.length).toBeGreaterThan(0);
+        expect(used.filter(id => !RATE_SKILLS.includes(id))).toEqual([]);
     });
 });
