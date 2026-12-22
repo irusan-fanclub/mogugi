@@ -3,7 +3,7 @@ import { armourKind } from './armour-kind.js';
 import { CONDITION_KEYS, ITEM_KEYS, SET_ROLLS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
-import { ALCHEMY, PARAM, sumEffects } from './sources.js';
+import { ALCHEMY, PARAM, readLines, sumEffects } from './sources.js';
 import { raceOf } from './info.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -44,6 +44,32 @@ export function metalwareList(item, data) {
     const row = data.metalware[id];
     return row ? { id, ...abilityLine(row, level) } : { id, level, name: null, code: null, value: null, effects: [] };
   });
+}
+
+/** Artisan upgrades. where: { pocket, unmet } for conditions the code cannot tell. */
+export function artisanEffects(item, gear, { pocket = '', unmet } = {}) {
+  return readLines(item.artisanEffects, { name: `${pocket}:artisan`, gear, unmet });
+}
+
+/** Effects other upgrades and holy fire put on an item. From the records of items only, not checked against the stat window. */
+export function upgradeEffects(item, gear, { pocket = '', unmet } = {}) {
+  const [up, fire] = [['upgrade', item.upgradeEffects], ['fire', item.fireEffects]].map(([name, lines]) => readLines(lines, { name: `${pocket}:${name}`, gear, unmet }));
+  return Object.fromEntries(Object.keys(up).map((key) => [key, [...up[key], ...fire[key]]]));
+}
+
+// What base_var1 raises, by weapon set: lines 0 to 17 of ergenhance.txt are sets 1 to 18. 4 is the attack of the puppet.
+// The text of 19 and 20 is not known. Attack is checked against one gun, magic and alchemy are not.
+const ERG_STATS = { 8: ['magicAttack'], 9: ['magicAttack'], 10: ALCHEMY };
+for (const set of [1, 2, 3, 5, 6, 7, 11, 12, 13, 14, 15, 16, 17, 18]) ERG_STATS[set] = ['attackMin', 'attackMax'];
+
+/** Basic effect of the (not dark) erg of a weapon, or null: { level, effects, unmapped }. */
+export function ergEffects(item, data) {
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const set = Number(meta.IMEWSI);
+  const level = Number(meta.IMEEL);
+  const value = data.erg({ dark: false, type: Number(meta.IMEET), level, weaponSet: set })?.base_var1;
+  if (!value) return null;
+  return ERG_STATS[set] ? { level, effects: same(ERG_STATS[set], value), unmapped: [] } : { level, effects: [], unmapped: [{ set, value }] };
 }
 
 export function blessEffects(item) {

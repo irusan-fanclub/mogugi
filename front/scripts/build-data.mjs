@@ -13,7 +13,7 @@ import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
 import { writeGearTables } from './gear-tables.mjs';
 
-const BUILD_VERSION = 10;
+const BUILD_VERSION = 11;
 
 const REGION = 'tw';
 const VER = 'v175';

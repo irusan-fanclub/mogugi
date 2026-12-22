@@ -1,4 +1,4 @@
-// Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg.
+// Arcana skill rates, all in %. Total = base + max(reforge, echo stone) + ogham + circle + relic + erg + weapon.
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { weaponPockets, wornItems } from './sources.js';
@@ -40,9 +40,9 @@ const CROSS_NOTE = '另加十字槍擊傷害';
 const ROWS = {
   7: [
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
-    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', ergSet: 1 },
+    { key: 'bulletHit', name: '彈雨（每發）', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet' },
     { key: 'bulletCap', name: '彈雨（倍率上限）', skill: 54307, part: 'cap', code: 'SkillVar8:54307', circle: 'circleBulletCap' },
-    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge' },
+    { key: 'charge', name: '衝射（每發）', skill: 54306, part: 'hit', code: 'SkillVar2:54306', circle: 'circleCharge', erg: { set: 1, column: 'add_var2' } },
     { key: 'retreat', name: '退遠（每發）', skill: 54305, part: 'hit', code: 'SkillVar2:54305', circle: 'circleRetreat' },
     { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', note: CROSS_NOTE },
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', note: '另加衝射傷害' },
@@ -55,7 +55,7 @@ const ROWS = {
     { key: 'act2c', name: '第二幕（第 3 段）', skill: 54101, part: 'hit3', code: 'marionette_smash_damage' },
     { key: 'act4', name: '第四幕', skill: 54103, part: 'hit', code: 'SkillVar1:54103', circle: 'circleAct4' },
     { key: 'act6', name: '第六幕', skill: 54104, part: 'hit', code: 'SkillVar1:54104' },
-    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', ergSet: 4 },
+    { key: 'act7First', name: '第七幕（首次被擊）', skill: 54105, part: 'first', code: 'SkillVar1:54105', circle: 'circleAct7', darkErg: 4 },
     { key: 'act7Rest', name: '第七幕（之後被擊）', skill: 54105, part: 'rest', pending: '沒有實測資料' },
     { key: 'act9', name: '第九幕', skill: 54106, part: 'hit', pending: '沒有實測資料' },
     { key: 'strong', name: '重拍強音', skill: 59161, part: 'hit', code: 'SkillVar1:59161', note: '另加第二幕傷害' },
@@ -73,12 +73,24 @@ export function rateNames(classId) {
   return out;
 }
 
-/** Erg of the main weapon. Dark erg replaced the normal one in the only measured case, so the larger counts. */
-export function ergRate(item, weaponSet, data) {
+/**
+ * bullet_storm_damage and xml_shooting_rush_damage of itemDB_Weapon.xml (tw171, not in gamedata): a gun adds the first to the
+ * rate of each bullet and multiplies the charge by the second. Only these guns have them.
+ */
+const GUN_OWN = {
+  __proto__: null,
+  1270006: { bullet: 15 }, 1270036: { bullet: 15 }, 1270040: { bullet: 15 }, 1270045: { bullet: 15 },
+  1270029: { bullet: 20, charge: 20 }, 1270049: { bullet: 20, charge: 20 },
+};
+export const gunOwn = (itemId) => GUN_OWN[itemId] ?? {};
+
+/** Erg of the main weapon: the dark one raises a skill, the normal one does so only in its extra columns. */
+function ergRate(item, { darkErg, erg }, data) {
   const meta = parseMeta(item?.metadata, ITEM_KEYS);
-  if (Number(meta.IMEWSI) !== weaponSet) return 0;
-  const value = (dark, type, level) => data.erg({ dark, type: Number(type), level: Number(level), weaponSet })?.base_var1 ?? 0;
-  return Math.max(value(false, meta.IMEET, meta.IMEEL), value(true, meta.IMDEET, meta.IMDEEL));
+  const set = Number(meta.IMEWSI);
+  if (darkErg === set) return data.erg({ dark: true, type: Number(meta.IMDEET), level: Number(meta.IMDEEL), weaponSet: set })?.base_var1 ?? 0;
+  if (erg?.set === set) return Number(data.erg({ dark: false, type: Number(meta.IMEET), level: Number(meta.IMEEL), weaponSet: set })?.[erg.column]) || 0;
+  return 0;
 }
 
 /** { [ability code]: { level, value, echo } }: the worn reforges added up, or the echo stone when it is larger. */
@@ -126,11 +138,12 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const ogham = round(oghams[d.code] ?? 0);
     const circle = Number(manual[d.circle]) || 0;
     const relic = relics.filter((r) => r.skillId === d.skill).reduce((n, r) => n + (r.value ?? 0), 0);
-    const erg = d.ergSet ? ergRate(main, d.ergSet, data) : 0;
+    const erg = ergRate(main, d, data);
+    const weapon = gunOwn(main?.id)[d.weapon] ?? 0;
     return {
       key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
-      ogham, circle, relic, erg, total: base === null ? null : round(base + reforge + ogham + circle + relic + erg),
+      ogham, circle, relic, erg, weapon, total: base === null ? null : round(base + reforge + ogham + circle + relic + erg + weapon),
     };
   });
 }

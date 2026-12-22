@@ -1,6 +1,8 @@
 // A code is text pasted from anyone. Everything after this step may trust the types: ids, levels and values are
 // finite numbers, lists hold only objects of the expected shape. A field of the wrong type is dropped, which
 // the page shows as "not read".
+import { EFFECT_LISTS } from './keys.js';
+
 const MAX_RANK = 100; // skills end at 18; loops run up to the rank
 
 const isObject = (v) => typeof v === 'object' && v !== null && !Array.isArray(v);
@@ -67,7 +69,7 @@ const effects = listOf((v) => {
 
 const item = (v) => {
   const out = scalars(v);
-  for (const key of ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects']) take(out, v, key, effects);
+  for (const key of EFFECT_LISTS) take(out, v, key, effects);
   take(out, v, 'metalware', rows('id', 'level'));
   take(out, v, 'awakening', rows('code', 'level'));
   take(out, v, 'metadata', text);

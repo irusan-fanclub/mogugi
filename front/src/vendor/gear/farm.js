@@ -20,14 +20,10 @@ function enhancement(text) {
 }
 
 /**
- * Which models compete, from the game text of the model: ordinary ones among themselves, special ones likewise, and the
- * two add up. Actors count as special: one character has 5 strength too much otherwise. Dolls apart is a guess.
+ * Which models compete: ordinary ones among themselves, and special ones, dolls and actors among themselves; the two add up.
+ * The game tables only tell them apart by the "ex" before the bonus id (AdditionalBonusID of PrivateFarm.xml).
  */
-export function modelKind({ local_name: name = '', description: text = '', is_enhanceable: special }) {
-  if (!special) return 'ordinary';
-  if (/特別模型間|臨時演員模型/.test(text)) return 'special';
-  return /人形模偶/.test(name + text) ? 'doll' : 'special';
-}
+export const modelKind = ({ additional_bonus_raw: id }) => (/^ex/i.test(id ?? '') ? 'special' : 'ordinary');
 
 /** For models the tables do not know. */
 const guessKind = (name, text) => (/特別模型$/.test(name ?? '') || parseMeta(text, FARM_KEYS).ETL !== undefined || enhancement(text).effects.length ? 'special' : 'ordinary');

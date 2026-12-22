@@ -43,7 +43,7 @@ export const GEAR_TABLES = [
         'arcana_awakening_level', 'arcana_awakening_bonus', 'set_element', 'item_set_element',
         'erg_weapon_ability', 'erg_weapon_set', 'echostone_ability',
         'ogham_script', 'ogham_ability', 'ogham_combination', 'ego_ability'].map(name => ({ name })),
-    { name: 'farm_facility', columns: ['facility_id', 'kit_item_id', 'additional_bonus_id', 'is_enhanceable',
+    { name: 'farm_facility', columns: ['facility_id', 'kit_item_id', 'additional_bonus_id', 'additional_bonus_raw',
         'local_name', 'description'] },
     { name: 'farm_set_bonus', columns: ['set_bonus_id', 'local_name', 'set_effect'] },
 ];

@@ -53,7 +53,7 @@ export function buildGearData(tables) {
     if (f.additional_bonus_id) giving.add(f.kit_item_id);
     const slots = petSlots(f.description);
     if (slots.length) farm.pets[f.facility_id] = { itemId: f.kit_item_id ?? null, name: f.local_name ?? null, slots };
-    if (f.kit_item_id && f.is_enhanceable !== undefined) farm.kinds[f.kit_item_id] = modelKind(f);
+    if (f.kit_item_id && f.additional_bonus_raw) farm.kinds[f.kit_item_id] = modelKind(f);
     if (f.facility_id === GODDESS && f.kit_item_id) farm.kinds[f.kit_item_id] = 'goddess';
   }
   for (const r of rows('gear_item_name')) {

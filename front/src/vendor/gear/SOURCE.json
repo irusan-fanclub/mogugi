@@ -1,24 +1,24 @@
 {
     "repo": "moguforge",
-    "commit": "4206dc7e443765013d2370d14b7a7fb5fa6fc992",
+    "commit": "895111eb27309ef6cd06899ff33e74e5bd188175",
     "files": {
-        "total.js": "de18cc31d08fce29dea60b588b28a79639c4c933799ead1b64886d4395528863",
+        "total.js": "61ec622334d2656e32dc3ac36df8c451c1739aa265ac6722b17d0f9e5c6d2ebb",
         "info.js": "c98836db72c4f1e405fde3b963539578cf7c8014fb517938233a9f5e2ed9d8e4",
-        "sources.js": "26c083494d156a9ac42870b754ea8296d22f5336ebd7e165a99dfb2233fc141a",
-        "bonuses.js": "d2bab2634be48e86a85e861fb9c0e0c816e82b591143394f7ce62a0a911bd8fc",
-        "farm.js": "72fb8ae649fbbd6bcb17b681b022e51263326d147efada87ce51d3737580e23c",
-        "effects.js": "b70035662a5b6b8f56c322771198684bda398ee294186540e3b515705e457251",
+        "sources.js": "4328d6e50cdaa59f40e1e129d727c824d4fa1d964c03c458bacc4fa3b089360e",
+        "bonuses.js": "74db1f1d07fd41bb141cb78c4b0fb289fdd4d6ad5d2f1df6697ab122b25b26ba",
+        "farm.js": "0aa2fa7e76c4142c9b974774f5d02ac415267979f54226224bb62c6b5932f2b9",
+        "effects.js": "0ef30b1f5941f5ee6ed5d8eb4e96b8f27b3bc8cb8094132cfc77709bec53c842",
         "meta.js": "908c661f43afa112c8512d6b4552cc2e527a9840cd89fd3ff4e1200ff4b2dadf",
-        "rates.js": "14540be82fa55c5cd32708174c40aa4faacc19b275384a7a6dd2aa211a93c648",
-        "data.js": "ad230fc2926d7346d915f5ddd49ec1d052e67cda9f80d0b77f09ce1924cead73",
-        "normalize.js": "3a6bbb8d1a948372ba52538a7382e97e77c2a274d140fdb788d30c7ac16ef44f",
+        "rates.js": "7929bb449c04219de69d9b5f73fdc4adea752783113bc0c5b41d8811df380096",
+        "data.js": "52292731f05244b3280a5dc1c7113381c61f945150c28beb5e523e8a2fc61eee",
+        "normalize.js": "36f5c3b7e1d85c9582b93d8507aaacf9e7d293e0dbdc332c2273940d4c81870f",
         "attack.js": "7192e7a3c0a085e2012263b6f94e41b4f5f5d34b086979d78a791ecc9342696b",
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
         "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "conditions.js": "a14b53f9a9ef43e42b709047e796c1e2854e936884c6d223b91f2533a6cda42c",
-        "keys.js": "e1297f5a5ab29c656449781d997e1a25d5078dc8f5acdd9c832eeb8e6f7fa30b",
-        "fixture/code.txt": "04f48869dea663a5f3e3c2cf71915ca8e7df92feaf6cac47686f27d93dac221e",
-        "fixture/tables.json": "4e1b4de5233f5b10acda620c0f24628e4067899af2047859530c1eb1c47d018b",
-        "fixture/expected.json": "c3741aa39ad674dde38c1eebed17560472109249c2d5cd3a29275acf7eb69fb9"
+        "keys.js": "edecb19b1ad09cec15e0f9d3ddf771bc6b91a6cdc5ab161718770b759decdda8",
+        "fixture/code.txt": "49d0d3fdf143f8cf56e68f5b1ac34bf41ed0636f9e278441836ab28ae62ef0f5",
+        "fixture/tables.json": "b882d04dbc4adc59915856ed1a879a55cf315c1d81d2d6148e9897e277ba887f",
+        "fixture/expected.json": "9f48871c0919d546f3a67cfb25b95da4ca2d3489b5fe7eaad5ffd005e57c78cb"
     }
 }

@@ -44,7 +44,7 @@ export function parseParams(text, { classId } = {}) {
 export function parseFarmText(text) {
   const out = [];
   for (const [, block] of String(text ?? '').matchAll(/\[\*([^\]]*)\]/g)) {
-    for (const [, name, amount] of block.matchAll(/([^\s,:：+\-[\]*\d.%][^,:：+\-[\]*\d.%]*?)\s*[:：]?\s*([+-]\s*\d+(?:\.\d+)?%?)/g)) {
+    for (const [, name, amount] of block.matchAll(/([^\s,:：+\-[\]*\d.%][^,:：+\-[\]*\d.%]*?)\s*[:：]?\s*([+-]?\s*\d+(?:\.\d+)?%?)/g)) {
       const stat = LABEL[name];
       out.push(stat ? { stat, value: parseFloat(amount.replace(/\s/g, '')) } : { raw: `${name} ${amount}` });
     }

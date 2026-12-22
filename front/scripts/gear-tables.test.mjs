@@ -13,7 +13,7 @@ const COLUMNS = {
     skill_rank: ['skill_id', 'race', 'skill_level', 'effect_description', ...VARS, ...BONUS],
     metalware_ability: ['ability_id', 'name', 'ability_code', 'initial_value', 'value_per_level',
         'base_max_level', 'standard', 'is_float', 'sub_desc'],
-    farm_facility: ['facility_id', 'local_name', 'description', 'kit_item_id', 'additional_bonus_id', 'is_enhanceable'],
+    farm_facility: ['facility_id', 'local_name', 'description', 'kit_item_id', 'additional_bonus_id', 'additional_bonus_raw'],
     farm_set_bonus: ['set_bonus_id', 'local_name', 'local_name_key', 'set_effect', 'source_it'],
     title: ['title_id', 'local_name', 'effect'],
     character_condition: ['condition_id', 'local_name', 'description'],
@@ -71,7 +71,7 @@ describe('writeGearTables', () => {
     it('ships what the farm rules of the module read', () => {
         const dst = write(upstream());
         expect(columnsOf(dst, 'gd_farm_facility'))
-            .toEqual(['facility_id', 'kit_item_id', 'additional_bonus_id', 'is_enhanceable', 'local_name', 'description']);
+            .toEqual(['facility_id', 'kit_item_id', 'additional_bonus_id', 'additional_bonus_raw', 'local_name', 'description']);
         expect(columnsOf(dst, 'gd_farm_set_bonus')).toEqual(['set_bonus_id', 'local_name', 'set_effect']);
     });
 
@@ -86,14 +86,14 @@ describe('writeGearTables', () => {
         const src = upstream();
         src.exec(`DROP TABLE farm_facility;
             CREATE TABLE farm_facility (facility_id INTEGER, local_name TEXT, description TEXT,
-                kit_item_id INTEGER, additional_bonus_id INTEGER, is_enhanceable INTEGER);
+                kit_item_id INTEGER, additional_bonus_id INTEGER, additional_bonus_raw TEXT);
             DROP TABLE farm_set_bonus;
             CREATE TABLE farm_set_bonus (set_bonus_id INTEGER, local_name TEXT, local_name_key TEXT,
                 set_effect TEXT, source_it TEXT);`);
         const house = { facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果\n - 生命值 +10, 力量 +5',
-            kit_item_id: 54000, additional_bonus_id: null, is_enhanceable: 0 };
+            kit_item_id: 54000, additional_bonus_id: null, additional_bonus_raw: null };
         const goddess = { facility_id: 693, local_name: '示範女神像', description: '[力量 +3]',
-            kit_item_id: 54001, additional_bonus_id: 7, is_enhanceable: 0 };
+            kit_item_id: 54001, additional_bonus_id: 7, additional_bonus_raw: 'ex7' };
         insert(src, 'farm_facility', house);
         insert(src, 'farm_facility', goddess);
         const set = { set_bonus_id: 1, local_name: '示範組合', set_effect: '<SetBonus SetFacility="602,693"/>' };
@@ -102,7 +102,7 @@ describe('writeGearTables', () => {
         expect(dst.prepare('SELECT * FROM gd_farm_facility ORDER BY facility_id').all()).toEqual([house, goddess]);
         expect(dst.prepare('SELECT * FROM gd_farm_set_bonus').all()).toEqual([set]);
         const types = table => dst.prepare(`PRAGMA table_info(${table})`).all().map(c => c.type);
-        expect(types('gd_farm_facility')).toEqual(['INTEGER', 'INTEGER', 'INTEGER', 'INTEGER', 'TEXT', 'TEXT']);
+        expect(types('gd_farm_facility')).toEqual(['INTEGER', 'INTEGER', 'INTEGER', 'TEXT', 'TEXT', 'TEXT']);
         expect(types('gd_farm_set_bonus')).toEqual(['INTEGER', 'TEXT', 'TEXT']);
     });
 
@@ -157,8 +157,8 @@ const vendored = name => readFileSync(new URL(`../src/vendor/gear/${name}`, impo
 
 describe('RATE_SKILLS', () => {
     it('is the set of skills the vendored rates.js reads', () => {
-        // The keys of its base-rate map and the skill of each row.
-        const used = [...vendored('rates.js').matchAll(/\b(\d{4,}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
+        // The keys of its base-rate map (item ids have seven digits) and the skill of each row.
+        const used = [...vendored('rates.js').matchAll(/\b(\d{4,5}): \{|\bskill: (\d+)/g)].map(m => Number(m[1] ?? m[2]));
         expect(sorted(used)).toEqual(sorted(RATE_SKILLS));
     });
 });

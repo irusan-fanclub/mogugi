@@ -39,6 +39,29 @@ export function sumEffects(effects) {
 }
 
 /**
+ * Effect lines of an item with their conditions judged. name: a key for the open conditions; option: the optionset, for the text.
+ * inactive = conditions the character does not meet; unmapped = no column, or ranks unread; open = see itemEffects().
+ */
+export function readLines(lines, { name = '', option, gear = {}, unmet = new Set() } = {}) {
+  const out = { effects: [], unmapped: [], inactive: [], open: [] };
+  list(lines).forEach((line, i) => {
+    if (line.code === NO_VALUE_CODE) return;
+    const stats = PARAM[line.code];
+    if (!stats) { out.unmapped.push(line); return; }
+    const effects = effectsOf(stats, line.value);
+    const { met, skill, text } = enchantCondition(line, stats[0], option, gear);
+    if (met === null) {
+      const key = `${name}:${i}`;
+      out.open.push({ key, text, met: !unmet.has(key) });
+      if (!unmet.has(key)) out.effects.push(...effects);
+    } else if (met === 'unread') out.unmapped.push(line);
+    else if (met) out.effects.push(...effects);
+    else out.inactive.push({ code: line.code, value: line.value, skill, text });
+  });
+  return out;
+}
+
+/**
  * Effects of the item itself and its enchants. optionsets: by id.
  * unmet: keys of the open conditions the player switched off.
  * inactive = conditions the character does not meet: [{ code, value, skill, text }]; unmapped = no column, or ranks unread;
@@ -54,27 +77,10 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
   add('magicDefense', Number(meta.MDEF));
   add('magicProtection', Number(meta.MPROT));
 
-  const enchant = [];
-  const inactive = [];
-  const unmapped = [];
-  const open = [];
-  const read = (side, lines, id) => list(lines).forEach((line, i) => {
-    if (line.code === NO_VALUE_CODE) return;
-    const stats = PARAM[line.code];
-    if (!stats) { unmapped.push(line); return; }
-    const effects = effectsOf(stats, line.value);
-    const { met, skill, text } = enchantCondition(line, stats[0], optionsets[id], gear);
-    if (met === null) {
-      const key = `${pocket}:${side}:${i}`;
-      open.push({ key, text, met: !unmet.has(key) });
-      if (!unmet.has(key)) enchant.push(...effects);
-    } else if (met === 'unread') unmapped.push(line);
-    else if (met) enchant.push(...effects);
-    else inactive.push({ code: line.code, value: line.value, skill, text });
-  });
-  read('p', item.prefixEffects, item.enchantPrefix);
-  read('s', item.suffixEffects, item.enchantSuffix);
-  return { base, enchant, open, inactive, unmapped };
+  const [p, s] = [['p', item.prefixEffects, item.enchantPrefix], ['s', item.suffixEffects, item.enchantSuffix]]
+    .map(([side, lines, id]) => readLines(lines, { name: `${pocket}:${side}`, option: optionsets[id], gear, unmet }));
+  const both = (key) => [...p[key], ...s[key]];
+  return { base, enchant: both('effects'), open: both('open'), inactive: both('inactive'), unmapped: both('unmapped') };
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.

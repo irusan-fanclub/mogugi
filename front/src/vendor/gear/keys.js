@@ -17,6 +17,15 @@ export const ITEM_KEYS = new RegExp(`^(?:${[
   'EHLV', 'EHTY', 'MIESBG',
 ].join('|')})$`);
 
+/**
+ * Effect lists of an item, not metadata: { code, value } and cond when the line has one. A list is left out when empty.
+ * artisanEffects: artisan upgrades, record kind 6; codes seen 1, 5, 10, 11, 14, 15, 16, 22, 113.
+ * upgradeEffects: kind 3; one code may come several times and adds up. Seen 1, 3, 5, 94 to 97, 113, 179, 181, 184, 185, 224 to 226, 242, 243, 281, 282.
+ * fireEffects: holy fire, kind 5; seen 10, 12, 13, 16.
+ * Codes are those of PARAM in sources.js; one without a stat column is listed as not counted.
+ */
+export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
+
 /** metadata of totems */
 export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG)|IMITAAD|IMITBD|IMITCD|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 

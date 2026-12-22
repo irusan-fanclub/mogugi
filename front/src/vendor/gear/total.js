@@ -3,7 +3,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
-import { blessEffects, conditionList, echoList, egoList, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects } from './bonuses.js';
+import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { rateNames } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
@@ -23,14 +23,23 @@ export function itemRow(label, entry, gear, data, unmet) {
   const own = itemEffects(entry, gear, { optionsets: data.optionsets, unmet });
   const bless = blessEffects(item);
   const reforge = metalwareList(item, data);
+  const upgrade = upgradeEffects(item, gear, { pocket, unmet });
   const names = rateNames(gear.profile?.multiClass?.currentClassId);
   return {
     label, pocket, itemId: item.id, name: data.names[item.id] ?? null,
-    stats: statsOf([...own.base, ...own.enchant, ...bless.effects, ...reforge.flatMap((r) => r.effects)]),
+    stats: statsOf([...own.base, ...own.enchant, ...bless.effects, ...upgrade.effects, ...reforge.flatMap((r) => r.effects)]),
     rates: reforge.flatMap((r) => (names[r.code] ? [{ name: names[r.code], value: r.value }] : [])),
-    unmapped: own.unmapped.length + bless.unmapped.length,
-    assumed: own.open.filter((o) => o.met).length,
+    unmapped: own.unmapped.length + bless.unmapped.length + upgrade.unmapped.length,
+    assumed: [...own.open, ...upgrade.open].filter((o) => o.met).length,
   };
+}
+
+/** Artisan upgrades of worn items, a row each. */
+function artisanRows(entries, gear, data, unmet) {
+  return entries.filter((e) => e?.item.artisanEffects?.length).map(({ item, pocket }) => {
+    const { effects, unmapped, open } = artisanEffects(item, gear, { pocket, unmet });
+    return { label: '工匠改造', name: data.names[item.id] ?? `#${item.id}`, stats: statsOf(effects), unmapped: unmapped.length, assumed: open.filter((o) => o.met).length };
+  });
 }
 
 function skillRows(gear, data) {
@@ -106,6 +115,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const weapon = [
     itemRow('主手', at(main), gear, data, unmet),
     ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data, unmet)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data, unmet)]),
+    ...[main, ...offHeld].map(at).flatMap((e) => {
+      const erg = e && ergEffects(e.item, data);
+      return erg ? [{ label: '聚能', name: `${erg.level} 級`, stats: statsOf(erg.effects), unmapped: erg.unmapped.length }] : [];
+    }),
+    ...artisanRows([main, ...offHeld].map(at), gear, data, unmet),
     ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
     ...(bullets.length ? [{ label: '子彈（假設已裝填）', name: null, stats: statsOf(bullets), pocket: main }] : []),
   ];
@@ -140,6 +154,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     { id: 'weapon', name: '武器', rows: weapon },
     { id: 'armour', name: '防具・飾品', rows: [
       ...ARMOUR.map(([p, label]) => itemRow(label, at(p), gear, data, unmet)),
+      ...artisanRows(ARMOUR.map(([p]) => at(p)), gear, data, unmet),
       ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) })),
       ...(rarity.length ? [{ label: '裝備等級', name: rarity.map((e) => `${labelOf(e.stat)} ${e.percent}%`).join('、'), stats: statsOf(rarity) }] : [])] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
