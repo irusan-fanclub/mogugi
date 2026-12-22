@@ -44,7 +44,7 @@ function lineName(r: GearRow): string {
 /** A farm row that is out says why; a house slot needs no stats beside its name. */
 function effect(r: GearRow): string {
     if (kind.value === 'farm' && (r.state || r.pet)) return r.state ?? '';
-    return statLines(r.stats).join('、') || '—';
+    return [...statLines(r.stats), ...(r.extra ? [r.extra] : [])].join('、') || '—';
 }
 function line(r: GearRow) {
     return {

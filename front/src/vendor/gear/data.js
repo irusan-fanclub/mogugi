@@ -7,7 +7,7 @@ export const TABLES = [
   'skill', 'skill_rank', 'talent', 'talent_title', 'talent_level_bonus', 'talent_grandmaster_bonus',
   'arcana', 'arcana_level', 'arcana_class_level', 'arcana_class_level_bonus', 'arcana_awakening_level', 'arcana_awakening_bonus',
   'set_element', 'item_set_element', 'erg_weapon_ability', 'erg_weapon_set', 'echostone_ability',
-  'ogham_script', 'ogham_ability', 'ogham_combination', 'ego_ability', 'farm_facility', 'farm_set_bonus',
+  'ogham_script', 'ogham_ability', 'ogham_combination', 'ego_ability', 'magic_circle_ability', 'farm_facility', 'farm_set_bonus',
 ];
 
 const RACE_MASK = { human: 1, elf: 2, giant: 4 };
@@ -115,6 +115,7 @@ export function buildGearData(tables) {
     oghamScript: objectBy(rows('ogham_script'), 'ogham_script_id'),
     oghamAbility: objectBy(rows('ogham_ability'), 'ogham_ability_id'),
     oghamCombos: rows('ogham_combination'),
+    circles: objectBy(rows('magic_circle_ability'), 'ability_id'),
     setElements: objectBy(rows('set_element'), 'set_element_id'),
     itemSets,
 

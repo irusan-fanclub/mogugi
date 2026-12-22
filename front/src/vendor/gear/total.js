@@ -101,7 +101,7 @@ function farmLabel({ covered, pet }) {
 }
 
 /**
- * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified }.
+ * { groups: [{ name, note, rows, sum, inBase }], totals, unclassified, finalDamage: [{ name, percent }], bullets: stats of the loaded bullets }.
  * inBase rows are listed but not added: the server already counts them in the character base.
  */
 export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], blessing = null, unmet } = {}) {
@@ -175,7 +175,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
-    ...(conditions.length ? [{ id: 'condition', name: '活動增益', note: '輸出代碼當下的狀態，到期就沒有', rows: conditions.map((r) => ({ label: r.label, ...plain(r) })) }] : []),
+    ...(conditions.length ? [{ id: 'condition', name: '活動增益', note: '輸出代碼當下的狀態，到期就沒有', rows: conditions.map((r) => ({ label: r.label, ...plain(r), ...(r.finalDamage ? { finalDamage: r.finalDamage } : {}) })) }] : []),
     // The game text gives every attribute +1 per stage.
     ...(BLESSING_STAGES.includes(stage) ? [{ id: 'blessing', name: '布蘿妮的祝福', note: stageFrom, rows: [
       { label: stageFrom, name: `第 ${stage} 階`, stats: Object.fromEntries(['str', 'int', 'dex', 'will', 'luck'].map((k) => [k, stage])) }] }] : []),
@@ -246,5 +246,6 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     if (ours[k] === undefined || (rest[k] === null && k !== 'armorPierce' && !ALCHEMY.includes(k))) continue;
     rest[k] = Math.round(((rest[k] ?? 0) + v - ours[k]) * 100) / 100;
   }
-  return { groups, totals, unclassified: rest };
+  const finalDamage = conditions.filter((r) => r.finalDamage).map((r) => ({ name: r.name, percent: r.finalDamage }));
+  return { groups, totals, unclassified: rest, finalDamage, bullets: statsOf(bullets) };
 }

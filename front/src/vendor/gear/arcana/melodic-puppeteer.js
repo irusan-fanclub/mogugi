@@ -16,5 +16,6 @@ export default {
     { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', note: '採計第四幕傷害的比例' },
     { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', note: '另加第七幕傷害', pending: '倍率尚未核對' },
   ],
+  circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105' },
   derived: ['puppetAttack'],
 };

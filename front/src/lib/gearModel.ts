@@ -37,6 +37,8 @@ export interface GearRow {
     covered: boolean;
     /** A pet house slot among the farm rows. */
     pet: boolean;
+    /** What it gives besides stats, like a multiplier of the finished damage. */
+    extra?: string;
     /** Why a farm row gives nothing, in short. */
     state?: string;
     /** Texts of enchant conditions that cannot be told, so their lines are counted. */
@@ -138,6 +140,7 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
+        if (r.finalDamage) row.extra = `最終傷害 ×${Number((1 + r.finalDamage / 100).toFixed(4))}（獨立乘區）`;
         const state = group.id === 'farm' ? farmState(r) : undefined;
         if (state) row.state = state;
         return row;
@@ -229,7 +232,7 @@ export function blankModel({ groups, totals, unclassified }: GearModel): GearMod
     return {
         groups: groups.map(g => ({
             ...g, sum: {},
-            rows: g.rows.map(({ open: _open, inactive: _inactive, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+            rows: g.rows.map(({ open: _open, inactive: _inactive, extra: _extra, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
         })),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),

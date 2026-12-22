@@ -14,6 +14,7 @@ const COLUMNS = {
     metalware_ability: ['ability_id', 'name', 'ability_code', 'initial_value', 'value_per_level',
         'base_max_level', 'standard', 'is_float', 'sub_desc'],
     farm_facility: ['facility_id', 'local_name', 'description', 'kit_item_id', 'additional_bonus_id', 'additional_bonus_raw'],
+    magic_circle_ability: ['ability_id', 'skill_id', 'ability_code', 'description', 'source_it'],
     farm_set_bonus: ['set_bonus_id', 'local_name', 'local_name_key', 'set_effect', 'source_it'],
     title: ['title_id', 'local_name', 'effect'],
     character_condition: ['condition_id', 'local_name', 'description'],

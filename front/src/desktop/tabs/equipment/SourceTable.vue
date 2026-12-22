@@ -59,6 +59,7 @@ function toggleAll() {
                     <!-- The label of a farm row is long and repeats what its name and state say. -->
                     <span v-if="g.id !== 'farm' || r.name === null" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
                     <span v-if="r.name !== null" class="name">{{ r.name }}</span>
+                    <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
                     <span v-if="r.unmapped && !r.pet" class="extra">另有 {{ r.unmapped }} 項未計入</span>
                     <span v-if="r.inBase && !g.inBase" class="in-base">（{{ IN_BASE_LABEL }}）</span>

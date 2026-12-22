@@ -33,6 +33,8 @@ export interface SourceRow {
     inBase?: true;
     /** Lines that have no stat column. */
     unmapped?: number;
+    /** Condition rows only: % by which the finished damage is multiplied, part of no stat. */
+    finalDamage?: number;
     /** Item rows only: enchant conditions that cannot be told and are counted as met. */
     assumed?: number;
     /** Arcana skill rates of the reforges. */

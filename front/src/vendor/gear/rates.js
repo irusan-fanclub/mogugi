@@ -118,9 +118,9 @@ function oghamTotals(gear, data) {
 
 /**
  * Rows for the current arcana, or null when it is not supported. missing: what the total lacks because the tables do not have it.
- * ranks: { [skillId]: rank } picked by the player; manual: the circle fields.
+ * ranks: { [skillId]: rank } picked by the player; manual: typed circle fields; circles: from pickCircles().
  */
-export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} } = {}) {
+export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {}, circles = null } = {}) {
   const defs = arcanaOf(gear.profile?.multiClass?.currentClassId).rates;
   if (!defs) return null;
   const reforges = reforgeTotals(gear, data, weaponSet);
@@ -138,14 +138,15 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {} 
     const base = baseRate(data, d.skill, rank)?.[d.part] ?? null;
     const reforge = reforges[d.code]?.value ?? 0;
     const ogham = round(oghams[d.code] ?? 0);
-    const circle = Number(manual[d.circle]) || 0;
+    const circle = Number(manual[d.circle] ?? circles?.values[d.circle]) || 0;
+    const circleUnread = d.circle && circles && manual[d.circle] === undefined && circles.values[d.circle] === undefined ? circles.missing : [];
     const relic = relics.filter((r) => r.skillId === d.skill).reduce((n, r) => n + (r.value ?? 0), 0);
     const ergs = [...(d.darkErg ? [ergValue(main, data, { set: d.darkErg, dark: true })] : []), ...(d.erg ? [ergValue(main, data, d.erg)] : [])];
     const erg = ergs.reduce((n, e) => n + e.value, 0);
     const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
     // Each set is a condition of its own, and the client multiplies by them one after the other.
     const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
-    const missing = [...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...(d.code ? unread(d.code) : []), ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
+    const missing = [...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...(d.code ? unread(d.code) : []), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
       missing, key: d.key, name: d.name, skill: d.skill, circleField: d.circle ?? null, note: d.note ?? null, pending: d.pending ?? null, fromClient: d.fromClient ?? false,
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,

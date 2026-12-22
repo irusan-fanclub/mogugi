@@ -240,6 +240,13 @@ describe('gearModel', () => {
         }
     });
 
+    it('tells the battle service as a multiplier, not as extra damage', () => {
+        const model = gearModel(input({ conditions: [{ id: 747, params: '' }] }), { data: buildGearData({}) }, 0);
+        const g = group(model, 'condition');
+        expect(g?.rows.map(r => [r.name, r.stats, r.extra])).toEqual([['優質戰鬥服務', {}, '最終傷害 ×1.01（獨立乘區）']]);
+        expect(g?.sum.extraDamage).toBeUndefined();
+    });
+
     it('lists on a row the conditions taken as met and the lines that do not count', () => {
         const data = buildGearData({ optionset: [{
             optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',

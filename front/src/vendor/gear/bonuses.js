@@ -282,11 +282,12 @@ const MEDAL_STATS = {
 };
 const MEDAL_OTHERS = [12, 13, 14, 18]; // music effect and duration, speed, critical chance
 const EVENT_MEDAL = 1175;
-export const BATTLE_SERVICE = 747; // its text: extra damage +1%
+export const BATTLE_SERVICE = 747; // bonusdmg="1" in CharacterCondition.xml
 
 /**
  * What conditions on the character give. Only the two that no other source holds: 324 and 388 are set effects,
  * 629 comes from titles, and those are counted there.
+ * finalDamage: % by which the row multiplies the finished damage. The client does that apart from the extra damage (iruneko bonus-damage.md).
  */
 export function conditionList(gear, data) {
   const at = (id) => list(gear.conditions).find((c) => c?.id === id);
@@ -299,6 +300,6 @@ export function conditionList(gear, data) {
     const unmapped = given.filter(([key]) => MEDAL_OTHERS.includes(key)).map(([key, value]) => `${key}:${value}`);
     if (Object.keys(effects).length || unmapped.length) rows.push({ label: '活動期間', name: name(EVENT_MEDAL), effects: Object.entries(effects).map(([stat, value]) => ({ stat, value })), unmapped });
   }
-  if (at(BATTLE_SERVICE)) rows.push({ label: '商城服務', name: name(BATTLE_SERVICE), effects: [{ stat: 'extraDamage', value: 1 }], unmapped: [] });
+  if (at(BATTLE_SERVICE)) rows.push({ label: '商城服務', name: name(BATTLE_SERVICE) ?? '優質戰鬥服務', effects: [], unmapped: [], finalDamage: 1 });
   return rows;
 }

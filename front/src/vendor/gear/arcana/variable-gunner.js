@@ -13,5 +13,9 @@ export default {
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', note: '另加衝射傷害' },
     { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', note: '另加退遠傷害' },
   ],
+  circles: {
+    circleCross: 'SkillVar2:54303', circleBulletCap: 'SkillVar8:54307', circleCharge: 'SkillVar2:54306', circleRetreat: 'SkillVar2:54305',
+    circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command
+  },
   tools: ['procat'],
 };

@@ -88,12 +88,20 @@ const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined
 const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
 const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
 
+/** 4 sets of 3 cells, by position. One wrong cell drops the field, so the player fills the numbers in. */
+const count = (v) => Number.isInteger(v) && v >= 0;
+const circles = object(({ sets }) => {
+  const cell = (c) => c === null || (isObject(c) && count(c.ability) && count(c.level));
+  if (!Array.isArray(sets) || sets.length !== 4 || !sets.every((s) => Array.isArray(s) && s.length === 3 && s.every(cell))) return undefined;
+  return { sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
+});
+
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
   return out;
