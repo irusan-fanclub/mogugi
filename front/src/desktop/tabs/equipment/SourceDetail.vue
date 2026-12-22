@@ -71,6 +71,8 @@ const sections = computed(() => {
     <template v-if="kind === 'p'">
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
+      <div v-for="(t, i) in row?.open" :key="`open:${i}`" class="dim" data-condition>假設條件成立：{{ t }}</div>
+      <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符，未計入：{{ t }}</div>
     </template>
 
     <template v-else-if="kind === 'ogham'">

@@ -1,15 +1,17 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
-import { normalizeGear } from '@/vendor/gear/normalize.js';
+import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
-import { totemList } from '@/vendor/gear/sources.js';
+import { itemEffects, totemList } from '@/vendor/gear/sources.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
 
 export const IN_BASE_LABEL = '已含在基礎素質';
 /** The groups the source board lists under 其他加成. */
-export const OTHER_SOURCES: GroupId[] = ['title', 'skill', 'passive', 'talent', 'arcana', 'mastery', 'eweca'];
+export const OTHER_SOURCES: GroupId[] = [
+    'title', 'skill', 'passive', 'condition', 'blessing', 'talent', 'arcana', 'mastery', 'eweca',
+];
 
 export interface GearTotal {
     value: number | null;
@@ -34,6 +36,10 @@ export interface GearRow {
     covered: boolean;
     /** A pet house slot among the farm rows. */
     pet: boolean;
+    /** Texts of enchant conditions that cannot be told, so their lines are counted. */
+    open?: string[];
+    /** Texts of enchant lines whose condition is not met. */
+    inactive?: string[];
 }
 
 /** Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet). */
@@ -94,6 +100,7 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
 export const REWORDED: Record<string, string> = {
     由代碼帶入: '由封包帶入',
     '代碼沒有這一項，當作 0': '沒讀到，當作 0',
+    '輸出代碼當下的狀態，到期就沒有': '目前的狀態，到期就沒有',
 };
 const reword = (text: string) => REWORDED[text] ?? text;
 
@@ -123,9 +130,22 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
     });
 }
 
+/** The groups whose rows are worn items, so their enchants have conditions to tell. */
+const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
+
+/** The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing. */
+function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean) {
+    const entry = gear.items?.find(e => e.pocket === row.pocket);
+    if (!entry) return;
+    const { open, inactive } = itemEffects(entry, gear, { optionsets: data.optionsets });
+    if (assumed) row.open = open.map(o => o.text);
+    if (inactive.length) row.inactive = inactive.map(l => l.text);
+}
+
 /** set: 0 = weapon set I, 1 = II. */
 export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, set: 0 | 1): GearModel {
-    const table = sourceTable(normalizeGear(buildGear(input)), tables.data, { weaponSet: set ? 'II' : 'I' });
+    const gear = normalizeGear(buildGear(input));
+    const table = sourceTable(gear, tables.data, { weaponSet: set ? 'II' : 'I' });
     const pockets = new Map<number, number>();
     const emptyPockets: Partial<Record<GroupId, number[]>> = {
         weapon: [WEAPON_POCKETS.wl[set], WEAPON_POCKETS.wr[set]],
@@ -138,6 +158,11 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         .map(t => t.eid);
     const groups = table.groups.map(g => {
         const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
+        rows.forEach((row, i) => {
+            if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
+                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed);
+            }
+        });
         const group: GearGroup = {
             id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
         };
@@ -158,7 +183,10 @@ export function blankModel({ groups, totals, unclassified }: GearModel): GearMod
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     return {
-        groups: groups.map(g => ({ ...g, sum: {}, rows: g.rows.map(r => ({ ...r, stats: {}, unmapped: 0 })) })),
+        groups: groups.map(g => ({
+            ...g, sum: {},
+            rows: g.rows.map(({ open: _open, inactive: _inactive, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        })),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),
     };

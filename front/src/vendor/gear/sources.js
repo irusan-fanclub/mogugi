@@ -1,3 +1,4 @@
+import { enchantCondition } from './conditions.js';
 import { parseMeta } from './meta.js';
 
 export const ALCHEMY = ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
@@ -37,10 +38,12 @@ export function sumEffects(effects) {
 }
 
 /**
- * Effects of the item itself and its enchants. skillRanks: raw ranks from the code, undefined if unread.
- * inactive = the character does not meet the skill condition; unmapped = no column, or condition unknown.
+ * Effects of the item itself and its enchants. optionsets: by id.
+ * unmet: keys of the open conditions the player switched off.
+ * inactive = conditions the character does not meet: [{ code, value, skill, text }]; unmapped = no column, or ranks unread;
+ * open = conditions the code cannot tell, taken as met unless switched off: [{ key, text, met }].
  */
-export function itemEffects({ pocket, item }, skillRanks) {
+export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = new Set() } = {}) {
   const base = [];
   const add = (stat, value) => { if (Number.isFinite(value) && value) base.push({ stat, value }); };
   if (WEAPON_POCKETS.includes(pocket)) for (const stat of ['attackMin', 'attackMax', 'balance']) add(stat, item[stat]);
@@ -53,13 +56,24 @@ export function itemEffects({ pocket, item }, skillRanks) {
   const enchant = [];
   const inactive = [];
   const unmapped = [];
-  for (const line of [...list(item.prefixEffects), ...list(item.suffixEffects)]) {
-    if (line.code === NO_VALUE_CODE) continue;
-    if (!PARAM[line.code] || (line.condSkill && !skillRanks)) unmapped.push(line);
-    else if (line.condSkill && !(skillRanks[line.condSkill] >= (line.condRank ?? 0))) inactive.push(line);
-    else enchant.push(...effectsOf(PARAM[line.code], line.value));
-  }
-  return { base, enchant, inactive, unmapped };
+  const open = [];
+  const read = (side, lines, id) => list(lines).forEach((line, i) => {
+    if (line.code === NO_VALUE_CODE) return;
+    const stats = PARAM[line.code];
+    if (!stats) { unmapped.push(line); return; }
+    const effects = effectsOf(stats, line.value);
+    const { met, skill, text } = enchantCondition(line, stats[0], optionsets[id], gear);
+    if (met === null) {
+      const key = `${pocket}:${side}:${i}`;
+      open.push({ key, text, met: !unmet.has(key) });
+      if (!unmet.has(key)) enchant.push(...effects);
+    } else if (met === 'unread') unmapped.push(line);
+    else if (met) enchant.push(...effects);
+    else inactive.push({ code: line.code, value: line.value, skill, text });
+  });
+  read('p', item.prefixEffects, item.enchantPrefix);
+  read('s', item.suffixEffects, item.enchantSuffix);
+  return { base, enchant, open, inactive, unmapped };
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.

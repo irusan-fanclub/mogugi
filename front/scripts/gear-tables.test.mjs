@@ -75,6 +75,13 @@ describe('writeGearTables', () => {
         expect(columnsOf(dst, 'gd_farm_set_bonus')).toEqual(['set_bonus_id', 'local_name', 'set_effect']);
     });
 
+    it('ships what the condition and enchant rules of the module read', () => {
+        const dst = write(upstream());
+        expect(columnsOf(dst, 'gd_character_condition')).toEqual(['condition_id', 'local_name', 'description']);
+        expect(columnsOf(dst, 'gd_optionset'))
+            .toEqual(['optionset_id', 'local_name', 'description', 'option_list', 'level']);
+    });
+
     it('copies the farm rows with their values and types', () => {
         const src = upstream();
         src.exec(`DROP TABLE farm_facility;

@@ -2,7 +2,7 @@
 import { armourKind } from './armour-kind.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
-import { ALCHEMY, PARAM } from './sources.js';
+import { ALCHEMY, PARAM, sumEffects } from './sources.js';
 import { raceOf } from './info.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -247,4 +247,35 @@ export function rarityEffects(worn, base) {
     if (stat && Number.isFinite(Number(meta.IMRBV))) percent[stat] = (percent[stat] ?? 0) + Number(meta.IMRBV);
   }
   return Object.entries(percent).filter(([stat]) => Number.isFinite(base?.[stat])).map(([stat, p]) => ({ stat, value: base[stat] * round(p) / 100, percent: round(p) }));
+}
+
+// The numbers of the event condition (several events use the same one): key = ID of StatInfo in EventBuffInfo.xml (tw v171; the coordinator read the same
+// in data_01830.it), value = what it gives. Keys from 23 on are drops and experience.
+const FIVE = ['str', 'int', 'dex', 'will', 'luck'];
+const MEDAL_STATS = {
+  1: ['str'], 2: ['int'], 3: ['dex'], 4: ['will'], 5: ['luck'], 6: FIVE, 7: ['life'], 8: ['mana'], 9: ['stamina'], 10: ['life', 'mana', 'stamina'],
+  11: ['extraDamage'], 15: ['attackMax'], 16: ['magicAttack'], 17: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  19: ['defense'], 20: ['protection'], 21: ['magicDefense'], 22: ['magicProtection'],
+};
+const MEDAL_OTHERS = [12, 13, 14, 18]; // music effect and duration, speed, critical chance
+const EVENT_MEDAL = 1175;
+export const BATTLE_SERVICE = 747; // its text: extra damage +1%
+
+/**
+ * What conditions on the character give. Only the two that no other source holds: 324 and 388 are set effects,
+ * 629 comes from titles, and those are counted there.
+ */
+export function conditionList(gear, data) {
+  const at = (id) => list(gear.conditions).find((c) => c?.id === id);
+  const name = (id) => data.conditions?.[id]?.local_name ?? null;
+  const rows = [];
+  const medal = at(EVENT_MEDAL);
+  if (medal) {
+    const given = Object.entries(parseMeta(medal.params)).filter(([, v]) => Number(v)).map(([k, v]) => [Number(k), Number(v)]);
+    const effects = sumEffects(given.flatMap(([key, value]) => (MEDAL_STATS[key] ?? []).map((stat) => ({ stat, value }))));
+    const unmapped = given.filter(([key]) => MEDAL_OTHERS.includes(key)).map(([key, value]) => `${key}:${value}`);
+    if (Object.keys(effects).length || unmapped.length) rows.push({ label: '活動期間', name: name(EVENT_MEDAL), effects: Object.entries(effects).map(([stat, value]) => ({ stat, value })), unmapped });
+  }
+  if (at(BATTLE_SERVICE)) rows.push({ label: '商城服務', name: name(BATTLE_SERVICE), effects: [{ stat: 'extraDamage', value: 1 }], unmapped: [] });
+  return rows;
 }

@@ -19,13 +19,12 @@ function enhancement(text) {
 }
 
 /**
- * Which models compete, from the game text of the model: ordinary ones among themselves, and so do special models,
- * dolls and actors. Kinds add up; for dolls, actors and special models with each other the text does not say it.
+ * Which models compete, from the game text of the model: ordinary ones among themselves, special ones likewise, and the
+ * two add up. Actors count as special: one character has 5 strength too much otherwise. Dolls apart is a guess.
  */
 export function modelKind({ local_name: name = '', description: text = '', is_enhanceable: special }) {
   if (!special) return 'ordinary';
-  if (/特別模型間/.test(text)) return 'special';
-  if (/臨時演員模型/.test(text)) return 'actor';
+  if (/特別模型間|臨時演員模型/.test(text)) return 'special';
   return /人形模偶/.test(name + text) ? 'doll' : 'special';
 }
 
@@ -47,8 +46,8 @@ function keepHighest(rows) {
 }
 
 /**
- * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models (confirmed in the game).
- * That only the highest of a stat counts among them is inferred: with sums one character has 10 life too much.
+ * One row per slot; only a slot with a pet in it gives its effect. The slots add to the models,
+ * and only the highest of a stat counts among them. A player confirmed both.
  */
 function petRows(placed, houses) {
   return placed.flatMap(({ facility, text }) => {

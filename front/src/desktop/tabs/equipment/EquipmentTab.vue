@@ -115,6 +115,8 @@ function named(row: GearRow): GearRow {
     else if (row.key === `p:${row.pocket}`) name = entries.value.get(row.pocket!)?.name;
     return name === undefined ? row : { ...row, name };
 }
+const assumed = computed(() => model.value.groups
+    .flatMap(g => g.rows).reduce((n, r) => n + (r.open?.length ?? 0), 0));
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
 /** Null when the arcana or the ranks were not read. */
@@ -128,7 +130,8 @@ const skills = computed((): ArcanaSkill[] | null => {
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
-const selectable = (id: string) => id === 'farm' || OTHER_SOURCES.includes(id as GroupId)
+const selectable = (id: string) => id === 'farm'
+    || (OTHER_SOURCES.includes(id as GroupId) && groups.value.some(g => g.id === id))
     || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
     ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
@@ -194,6 +197,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
+          :assumed="assumed"
           @copy="copy"
         />
       </section>

@@ -12,6 +12,8 @@ const props = defineProps<{
     version: string | null;
     /** Game data that is missing; '' when complete. */
     warning: string;
+    /** Enchant conditions that cannot be told and are counted as met. */
+    assumed: number;
 }>();
 const emit = defineEmits<{ copy: [text: string] }>();
 const ctx = useContextMenu();
@@ -76,6 +78,7 @@ function menu(e: MouseEvent, s: Entry) {
       由基礎素質與讀得到的來源相加，遊戲改版後可能失真。<template v-if="version">遊戲資料 v{{ version }}。</template>
       <template v-if="capsUnknown">上限未知。</template>
     </div>
+    <div v-if="assumed" class="note" data-assumed>有 {{ assumed }} 項附魔條件無法判斷，當作成立</div>
   </div>
 </template>
 

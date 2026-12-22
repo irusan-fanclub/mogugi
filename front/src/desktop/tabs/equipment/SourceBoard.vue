@@ -54,8 +54,11 @@ function summary({ inBase, sum }: GearGroup): string {
     const lines = statLines(sum);
     return lines.slice(0, 3).join('、') + (lines.length > 3 ? '…' : '') || '—';
 }
-const others = computed(() => OTHER_SOURCES.map(id => (
-    { id, label: group(id).label, value: summary(group(id)) })));
+// The event and blessing groups exist only while the character has one.
+const others = computed(() => OTHER_SOURCES.flatMap(id => {
+    const g = props.groups.find(x => x.id === id);
+    return g ? [{ id, label: g.label, value: summary(g) }] : [];
+}));
 </script>
 
 <template>

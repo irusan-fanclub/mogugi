@@ -381,6 +381,43 @@ describe('EquipmentTab', () => {
                 ['稱號', '技能加成', '技能被動', '才能等級加成', '秘法等級加成', '武器傷害加成', '艾維卡']);
             for (const id of ids) expect(source(id).textContent).toContain('—');
         });
+        it('lists the event and blessing bonuses among the others only while there are any', async () => {
+            const others = () => qa('.sources > [data-source]').map(e => e.dataset.source)
+                .filter(id => ['passive', 'condition', 'blessing', 'talent'].includes(id!));
+            useDb({ character_condition: [{ condition_id: 1175, local_name: '示範活動' }] });
+            ownerEquipment.value = [worn(10, 2)];
+            await mountTab();
+            expect(others()).toEqual(['passive', 'talent']);
+            ownerProfile.value = profile({ blessing: 2 });
+            ownerConditions.value = [{ id: 1175, params: '6:f:36;' }];
+            await nextTick();
+            expect(others()).toEqual(['passive', 'condition', 'blessing', 'talent']);
+            expect(source('condition').textContent).toContain('活動增益');
+            await select('condition');
+            expect(title()).toBe('活動增益');
+            expect(detail()).toContain('示範活動');
+            expect(detail()).toContain('力量 36');
+            expect(q('[data-detail-note]').textContent).toBe('目前的狀態，到期就沒有');
+            ownerConditions.value = []; await nextTick();
+            expect(title()).toBe('長劍');
+            await select('blessing');
+            expect(detail()).toContain('第 2 階');
+        });
+        it('tells under an item which enchant conditions are assumed or not met', async () => {
+            useDb({ optionset: [{
+                optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',
+            }] });
+            const line = (value: number, func: number) => ({ code: 10, value, cond: { func, a: 5, b: 0 } });
+            ownerEquipment.value = [worn(10, 2, { enchantPrefix: 9, prefixEffects: [line(5, 99), line(7, 16)] })];
+            ownerConditions.value = [];
+            await mountTab();
+            expect(qa('[data-detail] [data-condition]').map(e => e.textContent)).toEqual(
+                ['假設條件成立：示範甲時力量+5', '條件不符，未計入：示範乙時力量+7']);
+            expect(q('[data-assumed]').textContent).toBe('有 1 項附魔條件無法判斷，當作成立');
+            ownerEquipment.value = [worn(10, 2)]; await nextTick();
+            expect(qa('[data-condition]')).toEqual([]);
+            expect(document.querySelector('[data-assumed]')).toBeNull();
+        });
         it('Eweca: dashes until the character is read, then the values from the packet', async () => {
             await mountTab();
             await select('eweca');

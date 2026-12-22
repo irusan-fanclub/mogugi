@@ -214,6 +214,44 @@ describe('gearModel', () => {
         expect(group(model, 'armour').inBase).toBe(false);
     });
 
+    it('adds the blessing stage and the event condition of the gear code', () => {
+        const panel = { charType: 10001, parts: { str: [100, 0, 0, 0, 0], attackMax: [0] } } as unknown as ownerPanel;
+        const profile = { blessing: 3 } as unknown as ownerProfile;
+        const conditions = [{ id: 1175, params: '6:f:36;15:f:42;' }];
+        const data = buildGearData({ character_condition: [{ condition_id: 1175, local_name: '示範活動' }] });
+        const model = gearModel(input({ panel, profile, conditions }), { data }, 0);
+        const five = (n: number) => ({ str: n, int: n, dex: n, will: n, luck: n });
+        expect(group(model, 'blessing')).toMatchObject({ label: '布蘿妮的祝福', note: '由封包帶入', sum: five(3) });
+        expect(group(model, 'condition')).toMatchObject({
+            label: '活動增益', note: '目前的狀態，到期就沒有', sum: { ...five(36), attackMax: 42 },
+            rows: [{ label: '活動期間', name: '示範活動' }],
+        });
+        expect(model.totals.str.value).toBe(139);
+    });
+
+    it('has no blessing group without a stage, so nothing asks for one', () => {
+        for (const profile of [{}, { blessing: 0 }] as unknown as ownerProfile[]) {
+            const ids = gearModel(input({ profile }), emptyData(), 0).groups.map(g => g.id);
+            expect(ids).not.toContain('blessing');
+        }
+    });
+
+    it('lists on a row the conditions taken as met and the lines that do not count', () => {
+        const data = buildGearData({ optionset: [{
+            optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',
+        }] });
+        const line = (value: number, func: number) => ({ code: 10, value, cond: { func, a: 5, b: 0 } });
+        const equipment = [{ pocket: 8, eid: 'e8', item: {
+            id: 1, enchantPrefix: 9, prefixEffects: [line(5, 99), line(7, 16)],
+        } as unknown as ownerEquipmentItem['item'] }];
+        const model = gearModel(input({ equipment, conditions: [] }), { data }, 0);
+        const head = rowsOf(model).find(r => r.key === 'p:8')!;
+        expect(head.stats).toEqual({ str: 5 });
+        expect(head.open).toEqual(['示範甲時力量+5']);
+        expect(head.inactive).toEqual(['示範乙時力量+7']);
+        expect(rowsOf(model).filter(r => r.open || r.inactive)).toHaveLength(1);
+    });
+
     it('gives the agreed totals for the fixture character', async () => {
         const gear = JSON.parse(await inflateToText(code.trim().replace('mogugi-gear:1:', '')));
         const entry = (e: any) => ({ ...e, eid: `e${e.pocket}` });
