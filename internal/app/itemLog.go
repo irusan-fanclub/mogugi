@@ -49,6 +49,27 @@ type IndexEnchantEffect struct {
 	Value     int32  `json:"value"`
 	CondSkill uint32 `json:"condSkill,omitempty"`
 	CondRank  uint32 `json:"condRank,omitempty"`
+	// Cond is only known for live items; the store does not keep it.
+	Cond *IndexEffectCond `json:"cond,omitempty"`
+}
+
+// IndexEffectCond is packet.EnchantEffect's condition, as read.
+type IndexEffectCond struct {
+	Func uint8  `json:"func"`
+	A    uint16 `json:"a"`
+	B    uint16 `json:"b"`
+}
+
+// liveEffects is the stored form of the lines plus their conditions.
+func liveEffects(list []packet.EnchantEffect) []IndexEnchantEffect {
+	// The text form round-trips every line, so the indexes match.
+	out := decodeEffects(encodeEffects(list))
+	for i, e := range list {
+		if e.Func != 10 { // 10 is "no condition"
+			out[i].Cond = &IndexEffectCond{Func: e.Func, A: e.A, B: e.B}
+		}
+	}
+	return out
 }
 
 type IndexItem struct {
@@ -102,10 +123,10 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		Colors:        decodeColors(encodeColors(it.Colors)),
 		Metalware:     indexMetalware(it.Metalware),
 		Awakening:     indexAwakening(it.Awakening),
-		PrefixEffects: decodeEffects(encodeEffects(it.PrefixEffects)),
-		SuffixEffects: decodeEffects(encodeEffects(it.SuffixEffects)),
-		BlessEffects:  decodeEffects(encodeEffects(it.BlessEffects)),
-		RelicEffects:  decodeEffects(encodeEffects(it.RelicEffects)),
+		PrefixEffects: liveEffects(it.PrefixEffects),
+		SuffixEffects: liveEffects(it.SuffixEffects),
+		BlessEffects:  liveEffects(it.BlessEffects),
+		RelicEffects:  liveEffects(it.RelicEffects),
 		Metadata:      it.Metadata,
 	}
 }

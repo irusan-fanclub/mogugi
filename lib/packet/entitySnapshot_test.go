@@ -183,7 +183,7 @@ func TestParseEntitySnapshot_MetalwareAndStats(t *testing.T) {
 	if it.EnchantSuffix != 30105 {
 		t.Fatalf("suffix=%d", it.EnchantSuffix)
 	}
-	if len(it.SuffixEffects) != 1 || it.SuffixEffects[0] != (EnchantEffect{Code: 19, Value: 1, CondSkill: 10030, CondRank: 6}) {
+	if len(it.SuffixEffects) != 1 || it.SuffixEffects[0] != (EnchantEffect{Code: 19, Value: 1, CondSkill: 10030, CondRank: 6, A: 10030, B: 0x0600}) {
 		t.Fatalf("suffix effects=%+v", it.SuffixEffects)
 	}
 	if len(it.PrefixEffects) != 1 || it.PrefixEffects[0] != (EnchantEffect{Code: 53, Value: -20}) {

@@ -63,6 +63,10 @@ func (t *eventPublisher) handleEquipTitleReply(p *packet.GamePacket) {
 	}
 	next := *t.ownerProfile
 	next.Titles = &packet.OwnerTitles{TitleId: first, OptionTitleId: second}
+	if next.SupportRace != nil {
+		race := packet.SupportRaceOf(next.SupportHeld, *next.Titles)
+		next.SupportRace = &race
+	}
 	if reflect.DeepEqual(*t.ownerProfile, next) {
 		t.Unlock()
 		return

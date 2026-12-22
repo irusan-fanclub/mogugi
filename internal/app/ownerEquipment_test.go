@@ -69,10 +69,10 @@ func TestIndexItemFromInventory_MatchesStore(t *testing.T) {
 		Balance: 60, Critical: 30, BagItemID: 5500008,
 		Colors:        [6]uint32{0xB3946E},
 		Metalware:     []packet.MetalwareEntry{{AbilityID: 4300106, Level: 8}},
-		PrefixEffects: []packet.EnchantEffect{{Code: 1, Value: 20, CondSkill: 21001, CondRank: 6}},
-		SuffixEffects: []packet.EnchantEffect{{Code: 16, Value: 5}},
-		BlessEffects:  []packet.EnchantEffect{{Code: 3, Value: 15}},
-		RelicEffects:  []packet.EnchantEffect{{Code: 178, Value: 7}},
+		PrefixEffects: []packet.EnchantEffect{{Code: 1, Value: 20, CondSkill: 21001, CondRank: 6, Func: 10}},
+		SuffixEffects: []packet.EnchantEffect{{Code: 16, Value: 5, Func: 10}},
+		BlessEffects:  []packet.EnchantEffect{{Code: 3, Value: 15, Func: 10}},
+		RelicEffects:  []packet.EnchantEffect{{Code: 178, Value: 7, Func: 10}},
 		Metadata:      "MDEF:f:3.5;MPROT:f:1.2;",
 	}
 	meta := entityMeta{Id: 7, Name: "測試角色", RaceId: 10002}

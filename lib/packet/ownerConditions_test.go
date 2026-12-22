@@ -13,7 +13,7 @@ func withKeywordsAndConditions(t *testing.T, keywords []uint16, conds []OwnerCon
 	w := &profileWalker{msg: msg}
 	w.skip("bq")
 	w.parameter()
-	w.titleMgr()
+	w.titleMgr(&OwnerProfile{})
 	w.skip("qSqhb")
 	w.optionWeapon()
 	w.skip("iii")

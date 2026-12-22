@@ -390,3 +390,10 @@ func TestPanelPartsArmorPierceUpdate(t *testing.T) {
 		t.Errorf("armorPierce = %v, want [-5]", got)
 	}
 }
+
+func TestPanel_ExploLevel(t *testing.T) {
+	st := ParseStatUpdate(statUpdateMsg(1, NewMessageElemInt(171), NewMessageElemShort(51)))
+	if got := st.Panel(nil).ExploLevel; got != 51 {
+		t.Errorf("exploLevel = %v, want 51", got)
+	}
+}

@@ -3,7 +3,8 @@ package packet
 import "fmt"
 
 // OwnerProfile is the slice of the 0x5209 owner snapshot with titles, talent,
-// arcana, ogham runes, skill ranks, ego weapons, blessing stage and conditions.
+// arcana, ogham runes, skill ranks, ego weapons, blessing stage, conditions and
+// supported race.
 // A section is nil when the walker could not reach or read it.
 type OwnerProfile struct {
 	Titles     *OwnerTitles     `json:"titles"`
@@ -16,8 +17,40 @@ type OwnerProfile struct {
 	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
 	// Blessing is the stage (1..4) of 布蘿妮的祝福, 0 for none.
 	Blessing *uint8 `json:"blessing"`
+	// SupportRace is 1 for elf, 2 for giant, 0 for none or undecided.
+	SupportRace *uint8 `json:"supportRace"`
+	// SupportHeld is the sides whose titles are held, as SupportElf|SupportGiant.
+	SupportHeld uint8 `json:"-"`
 	// Conditions are sent in their own event, as they change far more often.
 	Conditions []OwnerCondition `json:"-"`
+}
+
+// Sides of OwnerProfile.SupportHeld, numbered like SupportRace.
+const (
+	SupportElf   uint8 = 1
+	SupportGiant uint8 = 2
+)
+
+// supportSide is the side a title stands for, 0 for other titles.
+func supportSide(titleId uint32) uint8 {
+	switch titleId {
+	case 10053, 10054:
+		return SupportElf
+	case 10055, 10056:
+		return SupportGiant
+	}
+	return 0
+}
+
+// SupportRaceOf picks the held side; with both, the equipped titles decide.
+func SupportRaceOf(held uint8, titles OwnerTitles) uint8 {
+	if held != SupportElf|SupportGiant {
+		return held
+	}
+	if side := supportSide(titles.TitleId); side != 0 {
+		return side
+	}
+	return supportSide(titles.OptionTitleId)
 }
 
 // OwnerCondition is one active condition; Expiry is MabiTime, all ones for none.
@@ -86,7 +119,7 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 
 	w.skip("bq") // result, character id
 	w.parameter()
-	p.Titles = w.titleMgr()
+	w.titleMgr(&p)
 	w.skip("qSqh") // CMateMgr
 	w.skip("b")    // CJobComponent
 	w.optionWeapon()
@@ -281,16 +314,28 @@ func (w *profileWalker) parameter() {
 	w.skip("ffffffff") // feature 0x790
 }
 
-func (w *profileWalker) titleMgr() *OwnerTitles {
+// titleMgr sets the titles and, from the title list, the supported race.
+func (w *profileWalker) titleMgr(p *OwnerProfile) {
 	t := OwnerTitles{TitleId: w.u32()}
 	w.skip("q")
-	w.each(int(w.u16()), func() { w.skip("ibq") })
+	var held uint8
+	w.each(int(w.u16()), func() {
+		id, state := w.u32(), w.u8()
+		w.skip("q")
+		if state == 1 {
+			held |= supportSide(id)
+		}
+	})
+	listRead := w.err == nil
 	t.OptionTitleId = w.u32()
-	w.skip("ii") // MCDT1, MCDT2 (costume titles)
-	if w.err != nil {
-		return nil
+	if listRead {
+		race := SupportRaceOf(held, t)
+		p.SupportRace, p.SupportHeld = &race, held
 	}
-	return &t
+	w.skip("ii") // MCDT1, MCDT2 (costume titles)
+	if w.err == nil {
+		p.Titles = &t
+	}
 }
 
 func (w *profileWalker) optionWeapon() {

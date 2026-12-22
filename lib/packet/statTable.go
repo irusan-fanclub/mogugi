@@ -41,6 +41,7 @@ const (
 	StatLuck           uint16 = 55
 	StatLuckMod        uint16 = 56
 	StatAbilityPoints  uint16 = 65
+	StatExploLevel     uint16 = 171 // CExploLevel
 
 	// Dual-wield block: populated only while two weapons are equipped, and
 	// zeroed the moment a single weapon is.
@@ -176,6 +177,7 @@ type Panel struct {
 	StaminaMax    float64 `json:"staminaMax"`
 	StaminaMaxMod float64 `json:"staminaMaxMod"`
 	Level         float64 `json:"level"`
+	ExploLevel    float64 `json:"exploLevel"`
 	// CumulatedLevel is the rebirth total without the current level; CharType is CType.
 	CumulatedLevel float64 `json:"cumulatedLevel"`
 	CharType       float64 `json:"charType"`
@@ -353,6 +355,7 @@ func (t StatTable) Panel(limits *StatLimits) Panel {
 		StaminaMax:     t[StatStaminaMaxBse] + t[StatStaminaMaxMod],
 		StaminaMaxMod:  t[StatStaminaMaxMod],
 		Level:          t[StatLevel],
+		ExploLevel:     t[StatExploLevel],
 		CumulatedLevel: t[StatCumulatedLevel],
 		CharType:       t[StatType],
 		AbilityPoints:  t[StatAbilityPoints],

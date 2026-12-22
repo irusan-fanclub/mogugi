@@ -1,0 +1,42 @@
+package app
+
+import (
+	"encoding/json"
+	"testing"
+
+	"github.com/irusan-fanclub/mogugi/lib/packet"
+)
+
+func TestEffectConditionInJSON(t *testing.T) {
+	line := func(fn uint8) packet.EnchantEffect {
+		return packet.EnchantEffect{Code: 16, Value: 5, CondSkill: 10015, CondRank: 6, Func: fn, A: 10015, B: 0x0600}
+	}
+	item := indexItemFromInventory(packet.InventoryItem{
+		PrefixEffects: []packet.EnchantEffect{line(14), line(10), line(35)},
+		SuffixEffects: []packet.EnchantEffect{line(14)},
+		BlessEffects:  []packet.EnchantEffect{line(14)},
+		RelicEffects:  []packet.EnchantEffect{line(14)},
+	})
+	got, err := json.Marshal(item.PrefixEffects)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const base = `{"code":16,"value":5,"condSkill":10015,"condRank":6`
+	want := "[" + base + `,"cond":{"func":14,"a":10015,"b":1536}},` + base + `},` +
+		base + `,"cond":{"func":35,"a":10015,"b":1536}}]`
+	if string(got) != want {
+		t.Errorf("got %s\nwant %s", got, want)
+	}
+	for _, list := range [][]IndexEnchantEffect{item.SuffixEffects, item.BlessEffects, item.RelicEffects} {
+		if len(list) != 1 || list[0].Cond == nil {
+			t.Errorf("cond lost: %+v", list)
+		}
+	}
+	// The database text keeps its four fields.
+	if s := encodeIndexEffects(item.PrefixEffects[:1]); s != "16:5:10015:6" {
+		t.Errorf("stored as %q", s)
+	}
+	if stored := decodeEffects("16:5:10015:6"); stored[0].Cond != nil {
+		t.Errorf("read back with cond %+v", stored[0].Cond)
+	}
+}

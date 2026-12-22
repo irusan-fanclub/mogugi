@@ -39,6 +39,10 @@ type EnchantEffect struct {
 	Value     int32  // actual value (i16, may be negative)
 	CondSkill uint32 // condition skill id (0=none)
 	CondRank  uint32 // condition skill rank (6=A ...)
+	// Func is the condition's function (10=none) with parameters A and B, whose
+	// meaning depends on it; CondSkill and CondRank only fit 14 (skill rank).
+	Func uint8
+	A, B uint16
 }
 
 // InventoryItem is one item extracted from the 0x5209 inventory.
@@ -161,9 +165,9 @@ func parseAwakeningBin(b []byte) (Awakening, bool) {
 }
 
 // parseEffectBin parses a kind=0/1/10/11 40-byte record (equipment effect
-// line actual value): param code u16@12, value i16@14, condition skill
-// u16@36, condition rank u8@39. Returns kind for caller routing (0=prefix,
-// 1=suffix, 10=bless, 11=relic).
+// line actual value): param code u16@12, value i16@14, condition function
+// u8@32 and parameters u16@36, u16@38. Returns kind for caller routing
+// (0=prefix, 1=suffix, 10=bless, 11=relic).
 func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 	if len(b) < 40 {
 		return 0, EnchantEffect{}, false
@@ -177,6 +181,9 @@ func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 		Value:     int32(int16(le.Uint16(b[14:]))),
 		CondSkill: uint32(le.Uint16(b[36:])),
 		CondRank:  uint32(b[39]),
+		Func:      b[32],
+		A:         le.Uint16(b[36:]),
+		B:         le.Uint16(b[38:]),
 	}
 	// All-zero record (padding / unknown) is not an effect line.
 	if e.Code == 0 && e.Value == 0 && e.CondSkill == 0 {
