@@ -260,4 +260,15 @@ describe('buildGear pass-through', () => {
         expect(gear.profile).toMatchObject({ supportRace: 0 });
         expect(gear.v).toBe(1);
     });
+
+    it('carries artisan, upgrade and holy fire effects under version 1', () => {
+        const w = worn(10);
+        w.item.artisanEffects = [{ code: 22, value: 9 }];
+        w.item.upgradeEffects = [{ code: 16, value: 12, cond: { func: 6, a: 40, b: 200 } }];
+        w.item.fireEffects = [{ code: 70000, value: 8 }];
+        const { artisanEffects, upgradeEffects, fireEffects } = w.item;
+        const gear = buildGear(input({ equipment: [w] }));
+        expect(gear.items).toMatchObject([{ item: { artisanEffects, upgradeEffects, fireEffects } }]);
+        expect(gear.v).toBe(1);
+    });
 });

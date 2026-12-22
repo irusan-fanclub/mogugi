@@ -17,6 +17,10 @@ interface ItemExtra {
     suffixEffects?: IndexEnchantEffect[];
     blessEffects?: IndexEnchantEffect[];
     relicEffects?: IndexEnchantEffect[];
+    /** Artisan upgrade, upgrade and holy fire lines; only on live items, the store does not keep them. */
+    artisanEffects?: IndexEnchantEffect[];
+    upgradeEffects?: IndexEnchantEffect[];
+    fireEffects?: IndexEnchantEffect[];
     bagItemId?: number;  // 所在袋子的 item id（0/undefined = 非袋內）
     bagName?: string;    // display name for named containers such as bank tabs
     pocket?: number;     // 原始 pocket id

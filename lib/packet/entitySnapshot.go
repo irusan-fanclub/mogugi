@@ -175,6 +175,12 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 							it.BlessEffects = append(it.BlessEffects, eff)
 						case 11:
 							it.RelicEffects = append(it.RelicEffects, eff)
+						case 6:
+							it.ArtisanEffects = append(it.ArtisanEffects, eff)
+						case 3:
+							it.UpgradeEffects = append(it.UpgradeEffects, eff)
+						case 5:
+							it.FireEffects = append(it.FireEffects, eff)
 						}
 					}
 				}

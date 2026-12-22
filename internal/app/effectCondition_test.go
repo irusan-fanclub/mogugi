@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/irusan-fanclub/mogugi/lib/packet"
@@ -38,5 +39,35 @@ func TestEffectConditionInJSON(t *testing.T) {
 	}
 	if stored := decodeEffects("16:5:10015:6"); stored[0].Cond != nil {
 		t.Errorf("read back with cond %+v", stored[0].Cond)
+	}
+}
+
+func TestArtisanUpgradeFireEffectsInJSON(t *testing.T) {
+	item := indexItemFromInventory(packet.InventoryItem{
+		ArtisanEffects: []packet.EnchantEffect{{Code: 22, Value: 9, Func: 10}},
+		UpgradeEffects: []packet.EnchantEffect{{Code: 16, Value: -12, Func: 6, A: 40, B: 200}},
+		FireEffects:    []packet.EnchantEffect{{Code: 70000, Value: 8, Func: 10}},
+	})
+	got, err := json.Marshal(item)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`"artisanEffects":[{"code":22,"value":9}]`,
+		`"upgradeEffects":[{"code":16,"value":-12,"cond":{"func":6,"a":40,"b":200}}]`,
+		`"fireEffects":[{"code":70000,"value":8}]`,
+	} {
+		if !strings.Contains(string(got), want) {
+			t.Errorf("missing %s in %s", want, got)
+		}
+	}
+	empty, err := json.Marshal(indexItemFromInventory(packet.InventoryItem{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, key := range []string{"artisanEffects", "upgradeEffects", "fireEffects"} {
+		if strings.Contains(string(empty), key) {
+			t.Errorf("empty item has %s: %s", key, empty)
+		}
 	}
 }

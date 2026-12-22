@@ -101,8 +101,12 @@ type IndexItem struct {
 	SuffixEffects []IndexEnchantEffect `json:"suffixEffects,omitempty"`
 	BlessEffects  []IndexEnchantEffect `json:"blessEffects,omitempty"`
 	RelicEffects  []IndexEnchantEffect `json:"relicEffects,omitempty"`
-	Colors        []string             `json:"colors,omitempty"`   // six 0xRRGGBB hex colors (omitted if all 0)
-	Metadata      string               `json:"metadata,omitempty"` // raw MetaData1 KV
+	// Only known for live items; the store does not keep these three.
+	ArtisanEffects []IndexEnchantEffect `json:"artisanEffects,omitempty"`
+	UpgradeEffects []IndexEnchantEffect `json:"upgradeEffects,omitempty"`
+	FireEffects    []IndexEnchantEffect `json:"fireEffects,omitempty"`
+	Colors         []string             `json:"colors,omitempty"`   // six 0xRRGGBB hex colors (omitted if all 0)
+	Metadata       string               `json:"metadata,omitempty"` // raw MetaData1 KV
 }
 
 // indexItemFromInventory converts a parsed item to the /api/item-index JSON
@@ -120,14 +124,17 @@ func indexItemFromInventory(it packet.InventoryItem) IndexItem {
 		InjuryMin: it.InjuryMin, InjuryMax: it.InjuryMax,
 		Balance: it.Balance, Critical: it.Critical,
 		BagItemID: it.BagItemID, Pocket: it.Pocket, BagPocket: it.BagPocket,
-		Colors:        decodeColors(encodeColors(it.Colors)),
-		Metalware:     indexMetalware(it.Metalware),
-		Awakening:     indexAwakening(it.Awakening),
-		PrefixEffects: liveEffects(it.PrefixEffects),
-		SuffixEffects: liveEffects(it.SuffixEffects),
-		BlessEffects:  liveEffects(it.BlessEffects),
-		RelicEffects:  liveEffects(it.RelicEffects),
-		Metadata:      it.Metadata,
+		Colors:         decodeColors(encodeColors(it.Colors)),
+		Metalware:      indexMetalware(it.Metalware),
+		Awakening:      indexAwakening(it.Awakening),
+		PrefixEffects:  liveEffects(it.PrefixEffects),
+		SuffixEffects:  liveEffects(it.SuffixEffects),
+		BlessEffects:   liveEffects(it.BlessEffects),
+		RelicEffects:   liveEffects(it.RelicEffects),
+		ArtisanEffects: liveEffects(it.ArtisanEffects),
+		UpgradeEffects: liveEffects(it.UpgradeEffects),
+		FireEffects:    liveEffects(it.FireEffects),
+		Metadata:       it.Metadata,
 	}
 }
 

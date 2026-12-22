@@ -31,7 +31,7 @@ type Awakening struct {
 }
 
 // EnchantEffect is the rolled actual value of one equipment effect line
-// (40-byte record, classified by kind: 0=prefix, 1=suffix, 10=bless).
+// (40-byte record, classified by kind: see parseEffectBin).
 // Range effects (e.g. +(50~55)) store the rolled value; may be negative
 // (e.g. magic attack -20).
 type EnchantEffect struct {
@@ -93,6 +93,10 @@ type InventoryItem struct {
 	SuffixEffects []EnchantEffect
 	BlessEffects  []EnchantEffect
 	RelicEffects  []EnchantEffect
+	// Kind-6 artisan upgrade / kind-3 upgrade / kind-5 holy fire lines.
+	ArtisanEffects []EnchantEffect
+	UpgradeEffects []EnchantEffect
+	FireEffects    []EnchantEffect
 	// Metadata is the raw MetaData1 KV string (MDEF/MPROT/OWNER/IMRBV/HOWA...);
 	// the frontend interprets known keys, kept for forward compatibility.
 	Metadata string
@@ -166,17 +170,26 @@ func parseAwakeningBin(b []byte) (Awakening, bool) {
 
 // parseEffectBin parses a 40-byte effect line: param code u16@12, value i16@14,
 // condition function u8@32, its parameters u16@36 and @38. Returns kind for
-// caller routing (0=prefix, 1=suffix, 10=bless, 11=relic).
+// caller routing (0=prefix, 1=suffix, 3=upgrade, 5=fire, 6=artisan, 10=bless, 11=relic).
 func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 	if len(b) < 40 {
 		return 0, EnchantEffect{}, false
 	}
 	kind = le.Uint32(b[0:])
-	if kind != 0 && kind != 1 && kind != 10 && kind != 11 {
+	var code uint32
+	switch kind {
+	case 0, 1, 10, 11:
+		code = uint32(le.Uint16(b[12:]))
+	case 3, 5, 6:
+		// The code is u8@12; 254 escapes to the u32@20.
+		if code = uint32(b[12]); code == 254 {
+			code = le.Uint32(b[20:])
+		}
+	default:
 		return kind, EnchantEffect{}, false
 	}
 	e = EnchantEffect{
-		Code:      uint32(le.Uint16(b[12:])),
+		Code:      code,
 		Value:     int32(int16(le.Uint16(b[14:]))),
 		CondSkill: uint32(le.Uint16(b[36:])),
 		CondRank:  uint32(b[39]),
