@@ -130,7 +130,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
     }) },
     { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data), itemRow('星塵', at(54), gear, data)] },
-    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: '農場', key: r.key, itemId: r.itemId, ...plain(r) })) },
+    { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: r.covered ? '農場（有更高的，未生效）' : '農場', covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
     { id: 'passive', name: '技能被動', rows: passiveList(gear, data).map((p) => ({ label: `${p.level} 段`, ...plain(p) })) },
@@ -139,7 +139,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [] } = {
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
     { id: 'arcana', name: '秘法等級加成', rows: arcanaRows(gear, data, sync) },
     { id: 'mastery', name: '武器傷害加成', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))) }] },
-    { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '由代碼帶入', name: '艾維卡', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
+    { id: 'eweca', name: '艾維卡', note: '由代碼帶入', rows: [{ label: '生命、魔法、耐力由力量推算（推定）', name: '艾維卡的月光', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
   const total = (rows) => round(rows.reduce((sum, r) => {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;

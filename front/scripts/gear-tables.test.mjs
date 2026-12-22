@@ -2,6 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import Database from 'better-sqlite3';
+import { TABLES } from '../src/vendor/gear/data.js';
 import { GEAR_TABLES, PASSIVE_SKILLS, RATE_SKILLS, writeGearTables } from './gear-tables.mjs';
 
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
@@ -12,7 +13,8 @@ const COLUMNS = {
     skill_rank: ['skill_id', 'race', 'skill_level', 'effect_description', ...VARS, ...BONUS],
     metalware_ability: ['ability_id', 'name', 'ability_code', 'initial_value', 'value_per_level',
         'base_max_level', 'standard', 'is_float', 'sub_desc'],
-    farm_facility: ['facility_id', 'local_name', 'kit_item_id', 'additional_bonus_id'],
+    farm_facility: ['facility_id', 'local_name', 'description', 'kit_item_id', 'additional_bonus_id', 'is_enhanceable'],
+    farm_set_bonus: ['set_bonus_id', 'local_name', 'local_name_key', 'set_effect', 'source_it'],
     title: ['title_id', 'local_name', 'effect'],
     character_condition: ['condition_id', 'local_name', 'description'],
     optionset: ['optionset_id', 'local_name', 'description', 'option_list', 'level'],
@@ -48,7 +50,7 @@ describe('writeGearTables', () => {
     it('writes one gd_ table per entry', () => {
         const dst = write(upstream());
         const tables = dst.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all();
-        expect(GEAR_TABLES).toHaveLength(28);
+        expect(GEAR_TABLES.map(t => t.name).sort()).toEqual([...TABLES].sort());
         expect(tables.sort()).toEqual(GEAR_TABLES.map(t => `gd_${t.name}`).sort());
     });
 
@@ -64,6 +66,13 @@ describe('writeGearTables', () => {
         const dst = write(upstream());
         expect(columnsOf(dst, 'gd_skill')).toEqual(['skill_id', 'local_name']);
         expect(columnsOf(dst, 'gd_title')).toEqual(['title_id', 'local_name', 'effect']);
+    });
+
+    it('ships what the farm rules of the module read', () => {
+        const dst = write(upstream());
+        expect(columnsOf(dst, 'gd_farm_facility'))
+            .toEqual(['facility_id', 'kit_item_id', 'additional_bonus_id', 'is_enhanceable', 'local_name', 'description']);
+        expect(columnsOf(dst, 'gd_farm_set_bonus')).toEqual(['set_bonus_id', 'local_name', 'set_effect']);
     });
 
     it('keeps skill ranks that have a bonus, override a base one or carry a skill rate', () => {
@@ -126,7 +135,7 @@ describe('RATE_SKILLS', () => {
 describe('PASSIVE_SKILLS', () => {
     it('is the set of skills of the vendored passive list', () => {
         const list = /const PASSIVE = \[([\s\S]*?)\n\];/.exec(vendored('bonuses.js'))?.[1] ?? '';
-        const used = [...list.matchAll(/\[(\d+), /g)].map(m => Number(m[1]));
+        const used = [...list.matchAll(/\bid: (\d+)/g)].map(m => Number(m[1]));
         expect(sorted(used)).toEqual(sorted(PASSIVE_SKILLS));
     });
 });

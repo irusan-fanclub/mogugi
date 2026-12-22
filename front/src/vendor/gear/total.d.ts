@@ -24,6 +24,8 @@ export interface SourceRow {
     itemId?: number | null;
     /** Farm rows only. */
     key?: string;
+    /** Farm rows only: a better model of its kind gives more, so this one counts for nothing. */
+    covered?: boolean;
     /** Ogham rows only. */
     kind?: number;
     text?: string | null;

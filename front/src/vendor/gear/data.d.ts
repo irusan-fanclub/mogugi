@@ -12,7 +12,13 @@ export const TABLES: string[];
 
 export interface GearData {
     names: Record<number, string | undefined>;
-    farm: { facilities: Record<number, number | undefined>; items: Record<number, TextEffect[] | undefined> };
+    farm: {
+        facilities: Record<number, number | undefined>;
+        items: Record<number, TextEffect[] | undefined>;
+        /** Which models compete, by kit item. */
+        kinds: Record<number, 'ordinary' | 'special' | 'actor' | 'doll' | 'goddess' | undefined>;
+        sets: { id: number; name: string; facilities: number[]; steps: { count: number; effects: TextEffect[] }[] }[];
+    };
     talentTitle: Record<number, { talent: number; level: number } | undefined>;
     titles: ById;
     optionsets: ById;

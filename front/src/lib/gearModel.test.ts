@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { adaptRows, gearModel, loadGearTables } from './gearModel';
+import { adaptRows, gearModel, loadGearTables, REWORDED } from './gearModel';
 import type { GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
@@ -57,14 +57,13 @@ beforeEach(() => {
 });
 
 const vendored = import.meta.glob<string>('@/vendor/gear/*.js', { query: '?raw', import: 'default', eager: true });
-const REWORDED = ['由代碼帶入', '代碼沒有這一項，當作 0'];
 
 describe('texts about a pasted code', () => {
     it('are all reworded: the vendored source has no other one', () => {
         expect(Object.keys(vendored).length).toBeGreaterThan(0);
         for (const [file, source] of Object.entries(vendored)) {
             const code = source.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '');
-            const rest = REWORDED.reduce((text, known) => text.split(`'${known}'`).join(''), code);
+            const rest = Object.keys(REWORDED).reduce((text, known) => text.split(`'${known}'`).join(''), code);
             expect(rest.split('\n').filter(line => line.includes('代碼')), file).toEqual([]);
         }
     });

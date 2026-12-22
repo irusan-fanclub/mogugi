@@ -1,4 +1,5 @@
 // Sources that need the gamedata tables. Each returns rows to list, with `effects` for the stat columns.
+import { armourKind } from './armour-kind.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM } from './sources.js';
@@ -202,17 +203,36 @@ export function grandmaster(gear, data) {
   return bonus.length ? { talent: id, name: data.talents[id]?.local_name ?? null, ...split(bonus) } : null;
 }
 
-// Skills whose text of the current rank gives a stat outright. The windows of two characters have room for all of them.
+// Skills whose text of the current rank gives a stat outright, some only with the right body armour.
+const BASIC = { defense: /基本防禦\s*\+\s*([\d.]+)/ };
+const MANA = { mana: /最大魔法值\s*\+\s*([\d.]+)/ };
+const raised = (name) => new RegExp(`(?:^|\\n|\\\\n)${name}\\s*([\\d.]+)\\s*增加`);
+const GUARD = { defense: raised('防禦'), protection: raised('保護'), magicDefense: raised('魔法防禦'), magicProtection: raised('魔法保護') };
 const PASSIVE = [
-  [20001, 'defense', /基本防禦\s*\+\s*([\d.]+)/], [59023, 'defense', /基本防禦\s*\+\s*([\d.]+)/],
-  [23002, 'life', /生命值\s*\+\s*([\d.]+)/], [27209, 'mana', /最大魔法值\s*\+\s*([\d.]+)/], [27211, 'mana', /最大魔法值\s*\+\s*([\d.]+)/],
+  { id: 20001, gives: BASIC }, { id: 59023, gives: BASIC }, { id: 23002, gives: { life: /生命值\s*\+\s*([\d.]+)/ } },
+  { id: 27209, gives: MANA }, { id: 27211, gives: MANA }, { id: 58003, gives: GUARD },
+  { id: 23019, gives: GUARD, armour: 'light' }, { id: 23018, gives: GUARD, armour: 'heavy' },
 ];
 
+/** Heavy armour takes a share of the dexterity from base, talents and eweca. Inferred from one giant, exact there. */
+function dexterityLost(text, gear, data) {
+  const share = Number(/敏捷\s*([\d.]+)\s*%\s*減少/.exec(text)?.[1]);
+  const parts = gear.panel?.parts?.dex;
+  if (!share || !Number.isFinite(parts?.[0])) return [];
+  const talents = talentList(gear, data).flatMap((t) => t.effects).filter((e) => e.stat === 'dex').reduce((sum, e) => sum + e.value, 0);
+  return [{ stat: 'dex', value: -round((parts[0] + talents + (parts[4] ?? 0)) * share / 100) }];
+}
+
 export function passiveList(gear, data) {
-  return PASSIVE.flatMap(([id, stat, pattern]) => {
+  const body = (Array.isArray(gear.items) ? gear.items : []).find((i) => i?.pocket === 5);
+  const worn = armourKind(body?.item?.id);
+  return PASSIVE.flatMap(({ id, gives, armour }) => {
     const level = gear.skillRanks?.[id];
-    const value = level ? Number(pattern.exec(data.rank(id, level, raceOf(gear))?.effect_description ?? '')?.[1]) : 0;
-    return value ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects: [{ stat, value }] }] : [];
+    if (!level || (armour && armour !== worn)) return [];
+    const text = data.rank(id, level, raceOf(gear))?.effect_description ?? '';
+    const effects = Object.entries(gives).map(([stat, pattern]) => ({ stat, value: Number(pattern.exec(text)?.[1]) })).filter((e) => e.value);
+    if (armour) effects.push(...dexterityLost(text, gear, data));
+    return effects.length ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects }] : [];
   });
 }
 

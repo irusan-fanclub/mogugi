@@ -1,4 +1,5 @@
 import { paramToStat, parseParams, parseFarmText } from './effects.js';
+import { modelKind } from './farm.js';
 
 // gamedata tables the page reads. Not item or race: they are too big for a phone.
 export const TABLES = [
@@ -6,7 +7,7 @@ export const TABLES = [
   'skill', 'skill_rank', 'talent', 'talent_title', 'talent_level_bonus', 'talent_grandmaster_bonus',
   'arcana', 'arcana_level', 'arcana_class_level', 'arcana_class_level_bonus', 'arcana_awakening_level', 'arcana_awakening_bonus',
   'set_element', 'item_set_element', 'erg_weapon_ability', 'erg_weapon_set', 'echostone_ability',
-  'ogham_script', 'ogham_ability', 'ogham_combination', 'ego_ability', 'farm_facility',
+  'ogham_script', 'ogham_ability', 'ogham_combination', 'ego_ability', 'farm_facility', 'farm_set_bonus',
 ];
 
 const RACE_MASK = { human: 1, elf: 2, giant: 4 };
@@ -17,22 +18,42 @@ const lookup = (entries) => Object.assign(Object.create(null), Object.fromEntrie
 const objectBy = (rows, key) => lookup(rows.map((r) => [r[key], r]));
 const key = (...parts) => parts.join('|');
 
+const GODDESS = 693; // its text has no star, and gives a second line only while a guard item is in use
+const SET_STATS = { Strength: 'str', Intelligence: 'int', Dexterity: 'dex', Will: 'will', Luck: 'luck', Life: 'life', Mana: 'mana', Stamina: 'stamina', AttackMax: 'attackMax', MagicAttack: 'magicAttack' };
+
+function farmSet({ set_bonus_id: id, local_name: name, set_effect: xml }) {
+  const attributes = (tag) => [...tag.matchAll(/(\w+)="([^"]*)"/g)].map(([, k, v]) => [k, v]);
+  const text = String(xml ?? '');
+  return {
+    id, name,
+    facilities: (/SetFacility="([^"]*)"/.exec(text)?.[1] ?? '').split(',').map(Number),
+    steps: [...text.matchAll(/<SetEffect [^>]*>/g)].map(([tag]) => ({
+      count: Number(/Count="(\d+)"/.exec(tag)?.[1] ?? Infinity),
+      effects: attributes(tag).filter(([k]) => k !== 'Count').map(([k, v]) => (SET_STATS[k] ? { stat: SET_STATS[k], value: Number(v) } : { raw: `${k} +${v}` })),
+    })),
+  };
+}
+
 /** tables: { [name]: rows }. A missing table makes its lookups return null (or nothing), never throw. */
 export function buildGearData(tables) {
   const rows = (name) => tables[name] ?? [];
 
   const names = lookup(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
-  const farm = { facilities: {}, items: {} };
+  const farm = { facilities: {}, items: {}, kinds: {}, sets: rows('farm_set_bonus').map(farmSet) };
   const giving = new Set();
   for (const f of rows('farm_facility')) {
     if (f.kit_item_id) farm.facilities[f.facility_id] = f.kit_item_id;
     if (f.additional_bonus_id) giving.add(f.kit_item_id);
+    if (f.kit_item_id && f.is_enhanceable !== undefined) farm.kinds[f.kit_item_id] = modelKind(f);
+    if (f.facility_id === GODDESS && f.kit_item_id) farm.kinds[f.kit_item_id] = 'goddess';
   }
   for (const r of rows('gear_item_name')) {
     const effects = parseFarmText(r.description);
     if (effects.length) farm.items[r.item_id] = effects;
     else if (giving.has(r.item_id)) farm.items[r.item_id] = [{ raw: '說明沒有寫數值' }];
   }
+  const goddess = rows('farm_facility').find((f) => f.facility_id === GODDESS && f.kit_item_id);
+  if (goddess) farm.items[goddess.kit_item_id] = parseFarmText(`[*${/\[([^\]]*)\]/.exec(goddess.description ?? '')?.[1] ?? ''}]`);
 
   const talentTitle = {};
   for (const t of rows('talent_title')) {

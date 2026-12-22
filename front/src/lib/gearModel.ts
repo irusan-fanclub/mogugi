@@ -85,7 +85,7 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
 }
 
 // The module's texts assume a pasted code; here the values come from the packets.
-const REWORDED: Record<string, string> = {
+export const REWORDED: Record<string, string> = {
     由代碼帶入: '由封包帶入',
     '代碼沒有這一項，當作 0': '沒讀到，當作 0',
 };
@@ -107,9 +107,7 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         }
         const row: GearRow = {
             key, label: reword(r.label), name: r.name ? reword(r.name) : null,
-            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, 
-            // Sent by the next module version on farm rows; the vendored types do not have it yet.
-            covered: !!(r as SourceRow & { covered?: boolean }).covered,
+            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
         };
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;

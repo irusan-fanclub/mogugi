@@ -19,7 +19,52 @@ function enhancement(text) {
 }
 
 /**
+ * Which models compete, from the game text of the model: ordinary ones among themselves, and so do special models,
+ * dolls and actors. Kinds add up; for dolls, actors and special models with each other the text does not say it.
+ */
+export function modelKind({ local_name: name = '', description: text = '', is_enhanceable: special }) {
+  if (!special) return 'ordinary';
+  if (/特別模型間/.test(text)) return 'special';
+  if (/臨時演員模型/.test(text)) return 'actor';
+  return /人形模偶/.test(name + text) ? 'doll' : 'special';
+}
+
+/** For models the tables do not know. */
+const guessKind = (name, text) => (/特別模型$/.test(name ?? '') || parseMeta(text).ETL !== undefined || enhancement(text).effects.length ? 'special' : 'ordinary');
+
+/** Of each kind only the highest value of a stat counts; the first one wins a tie. */
+function keepHighest(rows) {
+  const best = {};
+  const slot = (row, stat) => `${row.kind}:${stat}`;
+  for (const row of rows) {
+    for (const [stat, value] of Object.entries(row.best)) if (!(best[slot(row, stat)]?.best[stat] >= value)) best[slot(row, stat)] = row;
+  }
+  return rows.map((row) => {
+    const { best: own, kind, ...rest } = row;
+    const effects = Object.entries(own).filter(([stat]) => best[slot(row, stat)] === row).map(([stat, value]) => ({ stat, value }));
+    return { ...rest, effects, covered: !effects.length && Object.keys(own).length > 0 };
+  });
+}
+
+/** Set effects of the models placed; the game text says they compete with ordinary models. */
+function setRows(placed, sets) {
+  return sets.flatMap(({ id, name, facilities, steps }) => {
+    const count = facilities.filter((f) => placed.has(f)).length;
+    const best = {};
+    const unmapped = [];
+    for (const step of steps.filter((s) => s.count <= count)) {
+      for (const { stat, value, raw } of step.effects) {
+        if (stat) best[stat] = Math.max(best[stat] ?? -Infinity, value);
+        else unmapped.push(raw);
+      }
+    }
+    return Object.keys(best).length || unmapped.length ? [{ key: `set:${id}`, itemId: null, name: `${name}（組合效果）`, best, unmapped, kind: 'ordinary' }] : [];
+  });
+}
+
+/**
  * One row per model that gives stats. Copies of a model do not stack: each stat takes its best copy.
+ * covered: other models give more of everything this one has, so it counts for nothing.
  * data: { farm: { facilities: { [facility]: itemId }, items: { [itemId]: Effect[] } }, names }
  */
 export function farmList(gear, data, manual = []) {
@@ -33,20 +78,19 @@ export function farmList(gear, data, manual = []) {
     const unmapped = [...own.filter((e) => e.raw).map((e) => e.raw), ...extra.unmapped];
     if (!Object.keys(stats).length && !unmapped.length) continue;
     const key = itemId ? `item:${itemId}` : `facility:${placed.facility}`;
-    if (!rows.has(key)) rows.set(key, { key, itemId, name: data.names[itemId] ?? null, best: {}, unmapped: [] });
+    if (!rows.has(key)) rows.set(key, { key, itemId, name: data.names[itemId] ?? null, best: {}, unmapped: [], kind: data.farm.kinds?.[itemId] ?? guessKind(data.names[itemId], placed.text) });
     const row = rows.get(key);
     for (const [stat, value] of Object.entries(stats)) row.best[stat] = Math.max(row.best[stat] ?? -Infinity, value);
     row.unmapped = [...new Set([...row.unmapped, ...unmapped])];
   }
+  const placed = new Set((Array.isArray(gear.farm) ? gear.farm : []).map((p) => p?.facility));
   return [
-    ...[...rows.values()].map(({ best, ...row }) => ({
-      ...row, effects: Object.entries(best).map(([stat, value]) => ({ stat, value })),
-    })),
+    ...keepHighest([...rows.values(), ...setRows(placed, data.farm.sets ?? [])]),
     ...manual.map((m, i) => ({ key: `manual:${i}`, itemId: null, name: m.name, effects: m.effects, unmapped: [] })),
   ];
 }
 
-/** Different models add up. */
+/** The rows hold only what counts, so they add up. */
 export function farmTotal(list) {
   return sumEffects(list.flatMap((row) => row.effects));
 }

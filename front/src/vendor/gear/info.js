@@ -143,9 +143,15 @@ export function raceOf(gear) {
   return type % 1000 <= 2 ? RACES[Math.floor(type / 1000)] ?? null : null;
 }
 
+// The code has the attributes of Shine of Eweca but not its life, mana and stamina. At rank 1 it gives 447 strength
+// and these; other ranks keep the ratio within 1 (tables: wikiwiki.jp, highest race of each stat).
+const EWECA_POOLS = { life: 352 / 447, mana: 352 / 447, stamina: 283 / 447 };
+
 /** The server's eweca bonus. No client table explains it, so it is a source of its own. null = not read. */
 export function ewecaPart(gear) {
-  return Object.fromEntries(ATTRIBUTES.map((key) => [key, num(gear.panel?.parts?.[key]?.[4])]));
+  const out = Object.fromEntries(ATTRIBUTES.map((key) => [key, num(gear.panel?.parts?.[key]?.[4])]));
+  for (const [key, ratio] of Object.entries(EWECA_POOLS)) out[key] = out.str === null ? null : Math.round(out.str * ratio);
+  return out;
 }
 
 /** Server sum minus base, eweca and sources, all before caps: what no source explains. For comparison only. */

@@ -1,21 +1,22 @@
 {
     "repo": "moguforge",
-    "commit": "44cd1dd43ff34d3bc39ef82722f4dbbf77b048f5",
+    "commit": "afc8294f15ba0ad669c1a40c91c8189b56d2cda0",
     "files": {
-        "total.js": "179d63021c7aee35b8a9365e620586de90abbbebbaf877ba2866927e0eba2f66",
-        "info.js": "21fd58feb29d4cca031e5d4ede38366c45566221131490ad8c1edc467a9bb6ef",
+        "total.js": "25e33a046d594e8738dcd6566032191d402ada9e1fb36765ec20ea232a40f2aa",
+        "info.js": "c98836db72c4f1e405fde3b963539578cf7c8014fb517938233a9f5e2ed9d8e4",
         "sources.js": "ad7fdaa823c913572c6fef22e1836205fc11c92c018746764a9ac61846c9218f",
-        "bonuses.js": "1e606b7bb5bd3ee51f2d16316872ede2e3456dc00be0419561d97e98f997aee1",
-        "farm.js": "225f143838237b52223226e241d3f9652906b6ad98529a4d54720c2c2c4a70d4",
+        "bonuses.js": "d1ba6648d2c09d7e0af63d96ead5dfc44aef3ac2d50e4712f8bb2d2f226afc56",
+        "farm.js": "8e1cdc8874a9d8e4b3242d4cb3f8fd8ec3c62cf9acf073bfa43118747e4342d6",
         "effects.js": "b70035662a5b6b8f56c322771198684bda398ee294186540e3b515705e457251",
         "meta.js": "6f9e170934a4a63407db8cb560ae97951dd88697c424fdf3447d3183f523af89",
         "rates.js": "2c6449e03e5b91fab05ea7a14379ecd4c40ddc2a3a797d34ca46d1d7fec9c7f0",
-        "data.js": "15f7ab80a9d36bc8838bf610527f7a21928f5cc43dcb710fca4364631466fd71",
+        "data.js": "c0a6cce19281b18595b197aa6469002ee360ec066af2e273910a799344a0ae55",
         "normalize.js": "9f3b8167d3e8d1f2980b6eae8606581b1529e491956f1bab46f0922391809977",
         "attack.js": "7192e7a3c0a085e2012263b6f94e41b4f5f5d34b086979d78a791ecc9342696b",
         "weapon-kind.js": "57df05f0a66fd74d871aba9ccbf7be1c638e33792f822701449e2593bd8d6cce",
+        "armour-kind.js": "6f27394958ac8c80ceb4889fd8e29a5e64783086d0b3f45b3da69762a8a0c515",
         "fixture/code.txt": "9ba2e9f2e9eb75ba79ba694ea3935654a8b40c2c70740f3d91743457db23626c",
         "fixture/tables.json": "6516539a1d79c0f620f4a88d50e5dedecb1346888866e197a1384d356297a1ff",
-        "fixture/expected.json": "5f87dd638291faa855d2cdebf4e99aeeaa1db50c12708b886c7cfbb92054d4ab"
+        "fixture/expected.json": "48209c2309ccd790aaf4afa1d1a119e31fc7667adcaeacc98ac93a57d5e5d1c3"
     }
 }
