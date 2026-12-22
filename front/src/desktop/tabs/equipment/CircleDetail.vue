@@ -1,0 +1,38 @@
+<script setup lang="ts">
+import type { CircleInfo } from '@/lib/magicCircles';
+
+// The magic circle sets. They raise skills, so they are in none of the totals.
+defineProps<{ circles: CircleInfo | null; loading: boolean }>();
+</script>
+
+<template>
+  <div data-detail>
+    <div class="title" data-detail-title>魔法陣</div>
+    <div v-if="!circles" class="dim">沒有魔法陣資料，請開著 mogugi 重新登入</div>
+    <div v-else-if="loading" class="dim">讀取遊戲資料中</div>
+    <template v-else>
+      <div v-if="!circles.sets.length" class="dim">無</div>
+      <div v-if="circles.unchosen" class="dim" data-circle-unchosen>{{ circles.unchosen }}</div>
+      <div v-for="s in circles.sets" :key="s.no" :class="{ dim: !s.chosen }" :data-circle-set="s.no">
+        <h4>第 {{ s.no }} 組{{ s.chosen ? '（自動選到）' : '' }}</h4>
+        <div v-for="(c, i) in s.cells" :key="i" class="line" data-circle>
+          <span v-if="c.text === null" class="warn">讀不到這個魔法陣{{ c.id ? `（#${c.id}）` : '' }}</span>
+          <template v-else><span>{{ c.text }}</span><span class="level">{{ c.level }} 級</span></template>
+        </div>
+      </div>
+      <div class="dim note" data-circle-note>
+        組合取自登入時（{{ circles.at }}），在遊戲裡改過的話要重新登入。自動會選第一個有目前秘法技能的組合。魔法陣加的是技能效果，不算進素質合計。
+      </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+.title { margin-bottom: var(--space-3); font-size: var(--fs-lg); font-weight: bold; }
+h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weight: normal; color: var(--c-text-dim); }
+.line { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; overflow-wrap: anywhere; }
+.level { flex: none; }
+.dim { color: var(--c-text-dim); }
+.warn { color: var(--c-warn); }
+.note { margin-top: var(--space-4); font-size: var(--fs-sm); }
+</style>

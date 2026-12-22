@@ -11,6 +11,7 @@ import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } fr
 import {
     OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
 } from '@/lib/gearModel';
+import { circleInfo } from '@/lib/magicCircles';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
 import type { GroupId } from '@/vendor/gear/total.js';
@@ -18,6 +19,7 @@ import DButton from '../../ui/DButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
 import { useContextMenu, type MenuItem } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
+import CircleDetail from './CircleDetail.vue';
 import CharacterInfo from './CharacterInfo.vue';
 import GearCodeBar from './GearCodeBar.vue';
 import SourceBoard from './SourceBoard.vue';
@@ -124,6 +126,8 @@ const assumed = computed(() => model.value.groups
     .flatMap(g => g.rows).reduce((n, r) => n + (r.open?.length ?? 0), 0));
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
+const circles = computed(() => circleInfo(data.value.magicCircles, classId.value, (tables.value ?? NO_TABLES).data));
+
 /** Null when the arcana or the ranks were not read. */
 const skills = computed((): ArcanaSkill[] | null => {
     const { multiClass, skillRanks } = data.value.profile ?? {};
@@ -135,7 +139,7 @@ const skills = computed((): ArcanaSkill[] | null => {
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
-const selectable = (id: string) => id === 'farm'
+const selectable = (id: string) => id === 'farm' || id === 'circles'
     || (OTHER_SOURCES.includes(id as GroupId) && groups.value.some(g => g.id === id))
     || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
@@ -215,6 +219,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :groups="groups"
           :selected="selected"
           :farm="data.farm"
+          :circles="circles"
           :runes="runes"
           :read="!!data.profile && !!data.totems"
           :worn="worn"
@@ -226,7 +231,9 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <!-- Keyed so that another source starts scrolled to the top. -->
       <section :key="selected" class="block detail-block">
         <h3 data-block-title>明細</h3>
+        <CircleDetail v-if="selected === 'circles'" :circles="circles" :loading="!tables" />
         <SourceDetail
+          v-else
           :row="selectedRow"
           :group="selectedGroup"
           :tip="selectedTip"

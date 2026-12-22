@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import type { BoardCell } from '@/lib/equipBoard';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
+import type { CircleInfo } from '@/lib/magicCircles';
 import { IN_BASE_LABEL, OTHER_SOURCES, type GearGroup } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
 import type { GroupId } from '@/vendor/gear/total.js';
@@ -14,6 +15,7 @@ const props = defineProps<{
     groups: GearGroup[];
     selected: string;
     farm: FarmRecord | null;
+    circles: CircleInfo | null;
     runes: ownerProfile['ogham'];
     /** The snapshot and its totems were read, so an empty list means none. */
     read: boolean;
@@ -45,6 +47,13 @@ const runeSlots = computed(() => group('ogham').rows.map(r => {
         extra: rune ? `等級 ${rune.level}` : '',
     };
 }));
+const circleText = computed(() => {
+    if (!props.circles) return '沒有資料';
+    if (props.loading) return '—';
+    const [first] = props.circles.sets;
+    if (!first) return '無';
+    return first.chosen ? `第 ${first.no} 組，${first.cells.length} 個效果` : props.circles.unchosen;
+});
 const farm = computed(() => farmText(props.farm));
 const totems = computed(() => group('totem').rows.map(r => (
     { id: r.key, name: r.name ?? r.label, effect: statLines(r.stats).join('、') })));
@@ -148,6 +157,10 @@ const others = computed(() => OTHER_SOURCES.flatMap(id => {
     >
       <span>{{ o.label }}</span>
       <span class="dim">{{ o.value }}</span>
+    </button>
+    <button type="button" class="src line" data-source="circles" :aria-pressed="selected === 'circles'" @click="emit('select', 'circles')">
+      <span>魔法陣</span>
+      <span class="dim">{{ circleText }}</span>
     </button>
   </div>
 </template>

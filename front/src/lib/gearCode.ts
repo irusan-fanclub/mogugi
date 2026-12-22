@@ -39,7 +39,7 @@ function gearCondition({ id, params }: ownerCondition) {
 }
 
 /** The game does not send later changes of the sets, so they carry the time of the login. */
-function gearMagicCircles({ at, sets }: ownerMagicCircles) {
+export function gearMagicCircles({ at, sets }: ownerMagicCircles) {
     const cell = (c: magicCircle | null) => c && { ability: c.ability, level: c.level };
     return { setsAt: localIso(new Date(at * 1000)), sets: sets.map(set => set.map(cell)) };
 }

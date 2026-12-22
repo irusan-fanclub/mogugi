@@ -1,0 +1,175 @@
+// What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows }] }.
+// A row is { label, value, note } or { text }.
+import { STATS } from './info.js';
+import { ITEM_KEYS } from './keys.js';
+import { parseMeta } from './meta.js';
+import { specialUpgrade } from './special.js';
+import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
+
+const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
+const POCKET_LABEL = {
+  5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
+};
+const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
+
+export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
+export const signed = (v) => (v > 0 ? `+${shown(v)}` : shown(v));
+/** "[*3%]" is the step of each level, "[5%]" a fixed number. */
+const atLevel = (text, level) => plainText(text).replace(/\[(\*?)([\d.]+)([^\]]*)\]/g, (_, step, n, unit) => `${shown(Number(n) * (step ? level : 1))}${unit}`);
+const range = (min, max) => (min || max ? `${min ?? 0} ~ ${max ?? 0}` : null);
+const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n', '\n').trim();
+
+/** A bonus that is not part of any stat of the panel. */
+export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}（獨立乘區）`;
+
+/** Stat rows in column order. */
+export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
+const lineRow = (r) => ({ label: r.name ?? r.code ?? `#${r.id}`, value: r.value === null ? '—' : `${shown(r.value)}${r.unit ?? ''}`, note: `Lv.${r.level}` });
+const section = (title, rows) => ({ title, rows: rows.filter(Boolean) });
+const row = (label, value) => (value === null || value === undefined || value === '' ? null : { label, value });
+const unmappedRow = (n) => (n ? { text: `另有 ${n} 項效果不在素質欄位裡，沒有計入。` } : null);
+
+function enchantRows(title, side, entry, gear, data, unmet) {
+  const [idKey, linesKey] = side;
+  const id = entry.item[idKey];
+  if (!id) return [];
+  const only = { pocket: entry.pocket, item: { [idKey]: id, [linesKey]: entry.item[linesKey] } };
+  const { enchant, open, inactive, unmapped } = itemEffects(only, gear, { optionsets: data.optionsets, unmet });
+  const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill || l.cond).length;
+  return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
+    ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
+    ...inactive.map((l) => ({ text: l.skill ? `${data.skills[l.skill]?.local_name ?? `#${l.skill}`}段位不足，有一項加成沒有生效。` : `條件不符合，沒有生效：${l.text}` })),
+    unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
+}
+
+const enchantSection = (entry, gear, data, unmet) => section('魔力賦予', [
+  ...enchantRows('接頭', ['enchantPrefix', 'prefixEffects'], entry, gear, data, unmet),
+  ...enchantRows('接尾', ['enchantSuffix', 'suffixEffects'], entry, gear, data, unmet)]);
+
+function blessSection(item) {
+  const bless = blessEffects(item);
+  return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
+}
+
+/** Lines with conditions, as in the enchant section; what has no column is named by its code. */
+function linesSection(title, { effects, open, inactive, unmapped }) {
+  return section(title, [...statRows(sumEffects(effects)), ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
+    ...inactive.map((l) => ({ text: `條件不符合，沒有生效：${l.text}` })),
+    unmapped.length ? { text: `另有 ${unmapped.length} 項效果沒有計入（代碼 ${[...new Set(unmapped.map((l) => l.code))].join('、')}）。` } : null]);
+}
+
+function ergSection(item, data) {
+  const erg = ergEffects(item, data);
+  return section('聚能基本效果', erg ? [...statRows(sumEffects(erg.effects)), unmappedRow(erg.unmapped.length)] : []);
+}
+
+function specialSection(up) {
+  if (!up) return section('特殊改造', []);
+  const note = !up.type ? '代碼看不出是 R 型還是 S 型，沒有計入。' : !up.known ? '沒有這把武器在這個階段的數值，沒有計入。'
+    : up.type === 'S' ? '數值依 Mabinogi World Wiki，未對面板。' : '數值依 Mabinogi World Wiki。';
+  return section(`特殊改造 ${up.label}`, [...statRows(sumEffects(up.effects)), { text: note }]);
+}
+
+/** Special upgrade and erg in one line, '' for none. */
+function upgradeText(item) {
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const special = specialUpgrade(item);
+  return [
+    special ? `特殊改造 ${special.label}` : null,
+    ERG_TYPE[meta.IMEET] && Number(meta.IMEEL) ? `聚能 ${ERG_TYPE[meta.IMEET]}${meta.IMEEL}` : null,
+    Number(meta.IMDEET) && Number(meta.IMDEEL) ? `黑暗聚能 ${meta.IMDEEL} 級` : null,
+  ].filter(Boolean).join('・');
+}
+
+/** { name, upgrades } of the weapon in the main hand, or null. */
+export function mainWeapon(gear, data, weaponSet) {
+  const item = (gear.items ?? []).find((e) => e.pocket === weaponPockets(weaponSet)[0])?.item;
+  return item ? { name: data.names[item.id] ?? `#${item.id}`, upgrades: upgradeText(item) } : null;
+}
+
+function itemDetail(entry, gear, data, weaponSet, unmet) {
+  const { item, pocket } = entry;
+  const meta = parseMeta(item.metadata, ITEM_KEYS);
+  const special = specialUpgrade(item);
+  const percent = (v) => (v ? `${shown(v)}%` : null);
+  const sub = upgradeText(item);
+  const ego = egoList(gear, data).find((e) => e.pocket === pocket);
+  const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
+  const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));
+  return {
+    label: POCKET_LABEL[pocket] ?? '裝備', name: data.names[item.id] ?? `#${item.id}`, sub,
+    sections: [
+      section('道具屬性', [
+        row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
+        row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
+        Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
+      enchantSection(entry, gear, data, unmet),
+      section('細工', metalwareList(item, data).map(lineRow)),
+      blessSection(item),
+      specialSection(special),
+      ergSection(item, data),
+      linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet })),
+      linesSection('改造・聖火（依資料推定，未對面板）', upgradeEffects(item, gear, { pocket, unmet })),
+      section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
+      section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
+    ],
+  };
+}
+
+function echoDetail(stone) {
+  return {
+    label: '回音石', name: `回音石（${STONE[stone.colour] ?? '—'}）`, sub: stone.level ? `${stone.level} 級` : '',
+    sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '生命、魔法、耐力怎麼分配還不清楚，沒有計入。' }]),
+      section('覺醒能力', stone.awakening.map(lineRow))],
+  };
+}
+
+/** Rune frames 1, 3 and 5 form a combination; its strength is the sum of their levels. */
+export function oghamCombo(gear, data) {
+  const at = (slot) => (gear.ogham ?? []).find((o) => o.slot === slot);
+  const frames = [1, 3, 5].map(at);
+  if (frames.some((f) => !f)) return null;
+  const points = frames.reduce((n, f) => n + f.level, 0);
+  return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
+    && c.frame1_id === frames[0].kind && c.frame3_id === frames[1].kind && c.frame5_id === frames[2].kind && c.rarity_point === points) ?? null;
+}
+
+function groupDetail(group) {
+  return { label: group.inBase ? '已含在基礎素質' : '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
+    section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') })))] };
+}
+
+const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
+
+/** selected: p:<pocket>, ogham:<slot>, farm:<key>, totem:<index> or group:<id>. */
+export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
+  const [kind, ...rest] = selected.split(':');
+  const id = rest.join(':');
+  const pocket = Number(id);
+  const row = (rows) => rows.find((r) => r.key === id);
+  if (kind === 'group') return groupDetail(groups.find((g) => g.id === id));
+  if (kind === 'ogham') {
+    const o = oghamList(gear, data).find((x) => x.slot === pocket);
+    if (!o) return NOTHING(`歐甘符文 ${id}`);
+    const combo = oghamCombo(gear, data);
+    return { label: `歐甘符文 ${id}`, name: o.name ?? `#${o.kind}`, sub: `${o.level} 級`, sections: [
+      section('效果', o.lines.map((text) => ({ text }))),
+      section('組合效果', combo ? [{ text: combo.local_name }, { text: plainText(combo.effect_description) }] : [])] };
+  }
+  if (kind === 'farm' || kind === 'totem') {
+    const r = kind === 'farm' ? row(groups.find((g) => g.id === 'farm').rows) : groups.find((g) => g.id === 'totem').rows[pocket];
+    const label = kind === 'farm' ? '農場物品' : '圖騰';
+    if (!r) return NOTHING(label);
+    const lines = kind === 'totem' ? totemList(gear, data.names)[pocket].unmapped.length : r.unmapped;
+    return { label, name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('素質', [...statRows(r.stats), unmappedRow(lines)])] };
+  }
+  const entry = (gear.items ?? []).find((e) => e.pocket === pocket);
+  if (pocket >= 62 && pocket <= 64) return entry ? echoDetail(echoList(gear, data).find((e) => e.pocket === pocket)) : NOTHING('回音石');
+  if (pocket >= 32 && pocket <= 35) {
+    const r = relicList(gear, data).find((e) => e.pocket === pocket);
+    return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
+      enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
+  }
+  return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
+}

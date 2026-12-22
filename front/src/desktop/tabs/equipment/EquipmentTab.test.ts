@@ -7,7 +7,7 @@ import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import {
-    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems, skillNameMap,
 } from '@/store';
 import { encodeGear } from '@/lib/gearCode';
 import { gearModel } from '@/lib/gearModel';
@@ -65,7 +65,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
+    ownerMagicCircles.value = null; ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
     ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {}; ownerConditions.value = null;
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
@@ -282,6 +282,52 @@ describe('EquipmentTab', () => {
             w!.unmount(); document.body.innerHTML = '';
             await mountTab();
             expect(document.querySelector('[data-pocket="10"]')).not.toBeNull();
+        });
+        it('magic circles: not read, then the chosen set before the others', async () => {
+            const ability = (id: number, skill: number, name: string) => ({
+                ability_id: id, skill_id: skill, ability_code: `addskillvar(${skill}, var1, *4);`, description: `${name}增加 [*4]% (*1等級)`,
+            });
+            useDb({ magic_circle_ability: [ability(1, 21007, '毒雲'), ability(274, 54102, '第一幕')] });
+            ownerProfile.value = profile({ multiClass: arcana(9) });
+            await mountTab();
+            const totals = () => qa('.group [data-value]').map(e => e.textContent);
+            const before = totals();
+            await select('circles');
+            expect(source('circles').textContent).toContain('沒有資料');
+            expect(detail()).toContain('沒有魔法陣資料，請開著 mogugi 重新登入');
+            const at = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
+            const cell = (id: number, level = 10) => ({ ability: id, level });
+            ownerMagicCircles.value = {
+                at, sets: [[cell(1), null, null], [cell(274), cell(0, 0), cell(999)], [null, null, null], [null, null, null]],
+            } as never;
+            await nextTick();
+            expect(title()).toBe('魔法陣');
+            expect(source('circles').textContent).toContain('第 2 組，3 個效果');
+            expect(qa('[data-circle-set]').map(e => [e.querySelector('h4')!.textContent, ...[...e.querySelectorAll('[data-circle]')].map(c => c.textContent)]))
+                .toEqual([
+                    ['第 2 組（自動選到）', '第一幕增加 40%10 級', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
+                    ['第 1 組', '毒雲增加 40%10 級'],
+                ]);
+            expect(detail()).toContain('組合取自登入時（2026-01-02 03:04）');
+            expect(totals()).toEqual(before);
+        });
+        it('magic circles: says why no set is chosen', async () => {
+            useDb({ magic_circle_ability: [{ ability_id: 1, skill_id: 21007, ability_code: '', description: '毒雲' }] });
+            const none = [null, null, null];
+            const sets = (ability: number) => ({ at: 1, sets: [[{ ability, level: 1 }, null, null], none, none, none] }) as never;
+            ownerProfile.value = profile({ multiClass: arcana(9) });
+            ownerMagicCircles.value = sets(1);
+            await mountTab();
+            const text = () => source('circles').textContent;
+            expect(text()).toContain('沒有和目前秘法相關的組合');
+            ownerMagicCircles.value = sets(5); await nextTick();
+            expect(text()).toContain('有讀不到的魔法陣，無法自動選組');
+            ownerProfile.value = profile(); await nextTick();
+            expect(text()).toContain('目前的秘法無法自動選組');
+            ownerMagicCircles.value = { at: 1, sets: [none, none, none, none] } as never; await nextTick();
+            expect(text()).toContain('無');
+            await select('circles');
+            expect(qa('[data-circle-set]')).toHaveLength(0);
         });
         it('farm: not recorded, with how to record it', async () => {
             ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
