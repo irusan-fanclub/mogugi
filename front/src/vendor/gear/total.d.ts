@@ -2,6 +2,7 @@
 import type { GearStatKey } from '@/lib/gearStats';
 import type { GearData } from './data.js';
 import type { StatTotal } from './info.js';
+import type { FinalDamage } from './final-damage.js';
 import type { Gear } from './normalize.js';
 import type { Effect } from './sources.js';
 
@@ -35,7 +36,7 @@ export interface SourceRow {
     unmapped?: number;
     /** A special upgrade whose numbers the game data lacks, so it counts for nothing. */
     noFigure?: boolean;
-    /** Condition rows only: % by which the finished damage is multiplied, part of no stat. */
+    /** Battle service, artisan bonus and power of Dagda: % by which the finished damage is multiplied, part of no stat. */
     finalDamage?: number;
     /** Item rows only: enchant conditions that cannot be told and are counted as met. */
     assumed?: number;
@@ -58,6 +59,8 @@ export interface SourceTable {
     totals: Record<GearStatKey, StatTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
+    /** What multiplies the finished damage, each by itself. */
+    finalDamage: FinalDamage[];
 }
 
 export function sourceTable(gear: Gear, data: GearData, options?: {

@@ -16,6 +16,6 @@ export default {
     { key: 'tripleFinal', name: '三重極限（終結）', short: '三重極限 終結', skill: 59064, part: 'final', code: 'SkillVar4:59064', oghamCode: 'SkillVar6:59064', relicVar: 4, leftOut: ALCHEMY },
   ],
   circles: { circleMagnum: 'SkillVar1:21002' },
-  highlights: ['balance', 'armorPierce', 'finalDamage', 'weapon', 'circles'],
+  highlights: ['balance', 'armorPierce', 'finalDamage', 'weapon', 'ogham', 'circles'],
   command: 'archer',
 };

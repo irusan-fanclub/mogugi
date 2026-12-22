@@ -19,7 +19,7 @@ import melodicPuppeteer from './melodic-puppeteer.js';
  * highlights: other facts of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name share an entry.
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
-const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance', 'finalDamage', 'weapon'] };
+const NOTHING = { headline: ['attackMax', 'attackMin'], others: [], rates: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance', 'finalDamage', 'weapon', 'ogham'] };
 const ARCANA = Object.fromEntries([bishop, darkMage, alchemicArcher, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

@@ -1,6 +1,7 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
 import { critOf, critParts, type Crit } from '@/vendor/gear/crit.js';
+import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from '@/vendor/gear/final-damage.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
@@ -40,6 +41,8 @@ export interface GearRow {
     pet: boolean;
     /** What it gives besides stats, like a multiplier of the finished damage. */
     extra?: string;
+    /** On a worn item: its multiplier of the finished damage, or that its time is over. */
+    finalNote?: string;
     /** Why a farm row gives nothing, in short. */
     state?: string;
     /** The game data lacks its numbers, so it is not counted. */
@@ -75,6 +78,8 @@ export interface GearModel {
     totals: Record<GearStatKey, GearTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
+    /** Multipliers of the finished damage, one line each, and all of them together when there are several. */
+    finalDamage: { label: string; value: string }[];
     /** The critical rate with its cap; null while the tables are loading. */
     crit: Crit | null;
 }
@@ -141,7 +146,7 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
-        if (r.finalDamage) row.extra = `最終傷害 ×${Number((1 + r.finalDamage / 100).toFixed(4))}`;
+        if (r.finalDamage) row.extra = `最終傷害 ${times(r.finalDamage)}`;
         const state = group.id === 'farm' ? farmState(r) : undefined;
         if (state) row.state = state;
         if (r.noFigure) row.noFigure = true;
@@ -167,6 +172,23 @@ function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolea
     const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
     const inactive = [...own, ...extra].flatMap(c => c.inactive);
     if (inactive.length) row.inactive = inactive.map(conditionText);
+}
+
+const times = (percent: number) => `×${Number((1 + percent / 100).toFixed(4))}`;
+
+function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
+    const lines = list.map(f => ({ label: f.name, value: times(f.percent) }));
+    return lines.length > 1 ? [...lines, { label: '最終傷害合計', value: finalTotalText(list) }] : lines;
+}
+
+/** main: the pocket of the main hand, the only one whose artisan bonus counts. */
+function addFinalNote(row: GearRow, gear: Gear, main: number) {
+    const item = gear.items?.find(e => e.pocket === row.pocket)?.item;
+    if (item?.id === DAGDA.id) row.finalNote = `所有攻擊　最終傷害 ${times(DAGDA.percent)}`;
+    const artisan = row.pocket === main ? artisanDamage(item, gear.capturedAt) : null;
+    if (!artisan) return;
+    row.finalNote = `${ARTISAN}　` + (artisan.active
+        ? `最終傷害 ${times(artisan.percent)}（到 ${artisan.until}）` : `已過期（${artisan.until.slice(0, 10)}）`);
 }
 
 /** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
@@ -208,6 +230,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         rows.forEach(row => {
             if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
                 addConditions(row, gear, tables.data, g.id === 'weapon' || g.id === 'armour');
+                addFinalNote(row, gear, WEAPON_POCKETS.wl[set]);
             }
         });
         return { id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum };
@@ -219,7 +242,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         return [key, total];
     })) as GearModel['totals'];
     const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
-    return { groups, totals, unclassified: table.unclassified, crit };
+    return { groups, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
@@ -229,10 +252,11 @@ export function blankModel({ groups, totals, unclassified }: GearModel): GearMod
     return {
         groups: groups.map(g => ({
             ...g, sum: {},
-            rows: g.rows.map(({ inactive: _inactive, extra: _extra, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+            rows: g.rows.map(({ inactive: _inactive, extra: _extra, finalNote: _finalNote, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
         })),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),
+        finalDamage: [],
         crit: null,
     };
 }

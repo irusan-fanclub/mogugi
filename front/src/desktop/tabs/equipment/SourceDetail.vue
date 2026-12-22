@@ -77,6 +77,7 @@ const folded = computed(() => {
     <div class="title" data-detail-title>{{ title }}</div>
 
     <template v-if="kind === 'p'">
+      <div v-if="row?.finalNote" data-final-note>{{ row.finalNote }}</div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
       <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>

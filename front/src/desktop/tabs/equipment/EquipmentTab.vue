@@ -109,7 +109,7 @@ const weaponSet = ref<0 | 1>(0);
 const cells = computed(() => buildBoard(data.value.equipment, weaponSet.value, deps.value, entries.value));
 const runes = computed(() => data.value.profile?.ogham ?? null);
 const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
-// The calculator does not use the time, so it is no dependency.
+// The time only tells whether the artisan bonus of a weapon is over, so it is read again with the next change.
 const model = computed(() => {
     const input = { ...gearInput.value, version: __APP_VERSION__, now: new Date() };
     const out = gearModel(input, tables.value ?? NO_TABLES, weaponSet.value);
@@ -202,6 +202,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
         <StatInfo
           :totals="model.totals"
           :class-id="classId"
+          :final-damage="model.finalDamage"
           :crit="model.crit"
           :crit-selected="selected === 'crit'"
           :loading="!tables"

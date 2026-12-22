@@ -23,6 +23,13 @@ const BASE = {
 };
 const TOP_RANK = 18;
 
+/** A rate the arcana sync gives instead of the rank, or null when the text of the level does not say it. */
+function syncRate(gear, data, { column, text }) {
+  const { currentClassId, classes = [] } = gear.profile.multiClass;
+  const row = data.arcanaSync(currentClassId, classes.find((c) => c.classId === currentClassId)?.arcanaLevel);
+  return text.test(row?.description ?? '') && Number.isFinite(row[column]) ? row[column] : null;
+}
+
 const round = (v) => Math.round(v * 100) / 100;
 
 /** Base rates of a skill rank, or null when a number is not in the official text of that rank. */
@@ -151,7 +158,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const known = ranks[d.skill] ?? gear.skillRanks?.[d.skill];
     let rank = known;
     if (rank === undefined) for (rank = TOP_RANK; rank > 0 && !data.rank(d.skill, rank, 'base'); rank--);
-    const base = baseRate(data, d.skill, rank)?.[d.part] ?? null;
+    const base = d.sync ? syncRate(gear, data, d.sync) : baseRate(data, d.skill, rank)?.[d.part] ?? null;
     const reforge = reforges[d.code]?.value ?? 0;
     const ogham = round(oghams[d.oghamCode ?? d.code] ?? 0);
     const circle = Number(manual[d.circle] ?? circles?.values[d.circle]) || 0;
@@ -163,9 +170,9 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const own = weaponOwn(main?.id)[d.weaponAdd] ?? 0;
     // Each set is a condition of its own, and the client multiplies by them one after the other.
     const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
-    const missing = [...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...new Set([d.code, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
+    const missing = [...(base === null && d.sync ? ['秘法同步等級的數值'] : []), ...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...new Set([d.code, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
-      missing, key: d.key, name: d.name, short: d.short ?? null, skill: d.skill, circleField: d.circle ?? null, leftOut: [...(d.leftOut ?? []), ...(combo?.skill_id === d.skill ? [`歐甘組合「${combo.local_name}」`] : [])], fromClient: d.fromClient ?? false,
+      missing, key: d.key, name: d.name, short: d.short ?? null, skill: d.skill, circleField: d.circle ?? null, leftOut: [...(d.leftOut ?? []), ...(combo?.skill_id === d.skill ? [`歐甘組合「${combo.local_name}」`] : [])], fromClient: d.fromClient ?? false, fromSync: Boolean(d.sync), ownName: d.ownName ?? '本身',
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
       ogham, circle, relic, erg, own, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg + own) * (1 + weapon / 100) * (1 + sets / 100)),
     };
@@ -180,12 +187,12 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
  */
 function borrow(row, borrows, rows) {
   if (!borrows) return { borrowed: null, combined: null };
-  const { from, how = 'add', hits = 1 } = borrows;
+  const { from, how = 'add', hits = 1, unit = '發' } = borrows;
   const used = from.map((key) => rows.find((r) => r.key === key));
   const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total, 0));
   const total = each === null ? null : round(each * hits);
   return {
-    borrowed: { name: borrows.name ?? used[0].name, how, hits, each, total, rows: used, missing: [...new Set(used.flatMap((r) => r.missing))] },
+    borrowed: { name: borrows.name ?? used[0].name, how, hits, unit, each, total, rows: used, missing: [...new Set(used.flatMap((r) => r.missing))] },
     combined: total === null || row.total === null ? null : round(how === 'share' ? total * row.total / 100 : total + row.total),
   };
 }
@@ -193,8 +200,8 @@ function borrow(row, borrows, rows) {
 /** What the total of a row is made of, as text; null without a base rate. */
 export function rateFormula(r) {
   if (r.base === null) return null;
-  const parts = [['技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own]]
-    .filter(([label, v]) => v || label === '技能').map(([label, v]) => `${label} ${v}`).join('＋');
+  const parts = [[r.fromSync ? '秘法同步' : '技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own]]
+    .filter(([label, v]) => v || v === r.base).map(([label, v]) => `${label} ${v}`).join('＋');
   const times = [['武器', r.weapon], ['套裝', r.sets]].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`).join(' ');
   return times ? `（${parts}）${times}` : parts;
 }

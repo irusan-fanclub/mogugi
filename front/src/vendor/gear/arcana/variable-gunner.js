@@ -20,6 +20,6 @@ export default {
     circleCross: 'SkillVar2:54303', circleBulletCap: 'SkillVar8:54307', circleCharge: 'SkillVar2:54306', circleRetreat: 'SkillVar2:54305',
     circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command
   },
-  highlights: ['balance', 'armorPierce', 'finalDamage', 'weapon', 'circles'],
+  highlights: ['balance', 'armorPierce', 'finalDamage', 'weapon', 'ogham', 'circles'],
   command: 'gunslinger',
 };

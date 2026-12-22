@@ -1,6 +1,7 @@
 // What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows, list }] }.
 // list: the id of the source whose single items the section has.
 // A row is { label, value, note } or { text }.
+import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
@@ -89,6 +90,14 @@ export function mainWeapon(gear, data, weaponSet) {
   return item ? { name: data.names[item.id] ?? `#${item.id}`, upgrades: upgradeText(item) } : null;
 }
 
+function artisanSection({ item, pocket }, gear, unmet) {
+  const own = linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet }));
+  const extra = [10, 11].includes(pocket) ? artisanDamage(item, gear.capturedAt) : null;
+  if (!extra) return own;
+  const text = { true: finalDamageText(extra.percent), false: `已過期（${extra.until.slice(0, 10)}）` }[extra.active] ?? '讀不到代碼的時間，沒有計入';
+  return { ...own, rows: [...own.rows, { label: ARTISAN, value: text, note: extra.active ? `到 ${extra.until}` : '' }] };
+}
+
 function itemDetail(entry, gear, data, weaponSet, unmet) {
   const { item, pocket } = entry;
   const meta = parseMeta(item.metadata, ITEM_KEYS);
@@ -104,13 +113,14 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
       section('道具屬性', [
         row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
         row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
+        item.id === DAGDA.id ? row('所有攻擊', finalDamageText(DAGDA.percent)) : null,
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
       enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
       blessSection(item),
       specialSection(special),
       ergSection(item, data),
-      linesSection('工匠改造', artisanEffects(item, gear, { pocket, unmet })),
+      artisanSection(entry, gear, unmet),
       linesSection('改造・聖火', upgradeEffects(item, gear, { pocket, unmet })),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
       section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),

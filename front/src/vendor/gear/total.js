@@ -3,6 +3,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
 import { farmList } from './farm.js';
+import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
@@ -114,6 +115,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   // The game adds these while the gun has bullets; the code does not say whether it has.
   const meta = parseMeta(at(main)?.item.metadata, ITEM_KEYS);
   const bullets = [{ stat: 'attackMax', value: Number(meta.GBAMAX) }, { stat: 'attackMin', value: Number(meta.GBAMIN) }].filter((e) => e.value);
+  const artisan = artisanDamage(at(main)?.item, gear.capturedAt);
   const weapon = [
     itemRow('主手', at(main), gear, data, unmet),
     ...(offHeld.length > 1 ? offHeld.map((p) => itemRow(`副手（${p}）`, at(p), gear, data, unmet)) : [itemRow('副手', at(offHeld[0] ?? off[0]), gear, data, unmet)]),
@@ -126,6 +128,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       return up ? [{ label: '特殊改造', name: up.label, stats: statsOf(up.effects), unmapped: up.known ? 0 : 1, noFigure: !up.known }] : [];
     }),
     ...artisanRows([main, ...offHeld].map(at), gear, data, unmet),
+    ...(artisan?.active ? [{ label: '工匠改造', name: ARTISAN, stats: {}, finalDamage: artisan.percent }] : []),
     ...egos.map((e) => ({ label: '精靈武器', name: null, stats: statsOf(e.effects), pocket: e.pocket })),
     ...(bullets.length ? [{ label: '子彈', name: null, stats: statsOf(bullets), pocket: main }] : []),
   ];
@@ -170,7 +173,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       const o = oghams.find((x) => x.slot === slot);
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
     }) },
-    { id: 'aura', name: '威光・星塵', rows: [itemRow('威光', at(51), gear, data, unmet), itemRow('星塵', at(54), gear, data, unmet)] },
+    { id: 'aura', name: '威光・星塵', rows: [{ ...itemRow('威光', at(51), gear, data, unmet), ...(at(51)?.item.id === DAGDA.id ? { name: DAGDA.name, finalDamage: DAGDA.percent } : {}) }, itemRow('星塵', at(54), gear, data, unmet)] },
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
     { id: 'totem', name: '圖騰', rows: totemList(gear, data.names).map((r) => ({ label: '圖騰', itemId: r.itemId, ...plain(r) })) },
     { id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
@@ -253,6 +256,6 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     if (ours[k] === undefined || (rest[k] === null && k !== 'armorPierce' && !ALCHEMY.includes(k))) continue;
     rest[k] = Math.round(((rest[k] ?? 0) + v - ours[k]) * 100) / 100;
   }
-  const finalDamage = conditions.filter((r) => r.finalDamage).map((r) => ({ name: r.name, percent: r.finalDamage }));
+  const finalDamage = groups.flatMap((g) => g.rows).filter((r) => r.finalDamage).map((r) => ({ name: r.name, percent: r.finalDamage }));
   return { groups, totals, unclassified: rest, finalDamage, bullets: statsOf(bullets) };
 }

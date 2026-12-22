@@ -1,4 +1,6 @@
-// Not checked with damage: the later hits of act 7, act 9. The rate of 壯麗終曲 is not known.
+// Not checked with damage: the later hits of act 7, act 9.
+// 壯麗終曲: its text says that each of three puppets deals the first hit of act 7, so all of that rate counts three times. The echo puppet, taken
+// as the last hit (the user says so of the relic), adds what the arcana sync (var13) and the relic say. That these add up with a rate of the puppet is assumed.
 // 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet; 間奏斬擊 is a share of act 4.
 export default {
   id: 9,
@@ -18,9 +20,10 @@ export default {
     { key: 'shock', name: '旋律衝擊', skill: 53001, part: 'hit', code: 'SkillVar4:53001', circle: 'circleShock', fromClient: true },
     { key: 'weave', name: '弦音編織', skill: 59164, part: 'hit', code: 'SkillVar1:59164', borrows: { from: ['shock'] } },
     { key: 'interlude', name: '間奏斬擊', skill: 59165, part: 'hit', code: 'SkillVar5:59165', borrows: { from: ['act4'], how: 'share' } },
-    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', borrows: { from: ['act7First'] } },
+    { key: 'finale', name: '壯麗終曲', skill: 59163, part: 'hit', ownName: '最後一下另加',
+      sync: { column: 'var13', text: /壯麗終曲回聲人偶攻擊時(?:\\n|\s)*追加角色傷害\{12\}%/ }, borrows: { from: ['act7First'], hits: 3, unit: '下' } },
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105', circleShock: 'SkillVar4:53001' },
   derived: ['puppetAttack', 'puppetCrit'],
-  highlights: ['derived', 'balance', 'finalDamage', 'weapon', 'circles'],
+  highlights: ['derived', 'balance', 'finalDamage', 'weapon', 'ogham', 'circles'],
 };

@@ -245,6 +245,43 @@ describe('gearModel', () => {
         expect(g?.sum.extraDamage).toBeUndefined();
     });
 
+    describe('multipliers of the finished damage', () => {
+        const until = 'FL_BonusDamage0:8:63933692400000;FL_BonusDamage0_t:s:x;'; // 2026-12-24 07:00 in Taiwan
+        const at = (now: string, set: 0 | 1 = 0) => gearModel(input({
+            now: new Date(now), conditions: [{ id: 747, params: '' }],
+            equipment: [10, 12, 51].map(pocket => ({
+                pocket, eid: `e${pocket}`, item: pocket === 51 ? { id: 85629 } : { id: 1, metadata: until },
+            })) as never,
+        }), { data: buildGearData({}) }, set);
+        const note = (m: ReturnType<typeof at>, pocket: number) =>
+            m.groups.flatMap(g => g.rows).find(r => r.key === `p:${pocket}`)?.finalNote;
+
+        it('lists each by itself and all together, and none as extra damage', () => {
+            const model = at('2026-12-24T06:59:59+08:00');
+            expect(model.finalDamage).toEqual([
+                { label: '工匠額外傷害', value: '×1.03' }, { label: '達可達的強力威光', value: '×1.05' },
+                { label: '優質戰鬥服務', value: '×1.01' }, { label: '最終傷害合計', value: '×1.0923' },
+            ]);
+            expect(model.totals.extraDamage.value ?? 0).toBe(0);
+            expect(note(model, 10)).toBe('工匠額外傷害　最終傷害 ×1.03（到 2026-12-24 07:00）');
+            expect(note(model, 12)).toBeUndefined();
+            expect(note(model, 51)).toBe('所有攻擊　最終傷害 ×1.05');
+        });
+        it('does not count the artisan bonus once its time is over, and says so', () => {
+            const model = at('2026-12-24T07:00:00+08:00');
+            expect(model.finalDamage.map(f => f.label)).toEqual(['達可達的強力威光', '優質戰鬥服務', '最終傷害合計']);
+            expect(note(model, 10)).toBe('工匠額外傷害　已過期（2026-12-24）');
+        });
+        it('takes the artisan bonus from the main hand of the chosen set only', () => {
+            expect(at('2026-12-22T12:00:00+08:00', 1).finalDamage.map(f => f.label)).not.toContain('工匠額外傷害');
+        });
+        it('has no line for all of them when there is one, and none without any', () => {
+            const one = gearModel(input({ conditions: [{ id: 747, params: '' }] }), { data: buildGearData({}) }, 0);
+            expect(one.finalDamage).toEqual([{ label: '優質戰鬥服務', value: '×1.01' }]);
+            expect(gearModel(input({}), { data: buildGearData({}) }, 0).finalDamage).toEqual([]);
+        });
+    });
+
     it('lists on a row the lines that do not count', () => {
         const data = buildGearData({ optionset: [{
             optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',

@@ -1,3 +1,4 @@
+import { DAGDA } from './final-damage.js';
 import { paramToStat, parseParams, parseFarmText } from './effects.js';
 import { modelKind } from './farm.js';
 
@@ -45,7 +46,8 @@ function petSlots(text) {
 export function buildGearData(tables) {
   const rows = (name) => tables[name] ?? [];
 
-  const names = lookup(rows('gear_item_name').map((r) => [r.item_id, r.local_name]));
+  const nameRows = rows('gear_item_name').map((r) => [r.item_id, r.local_name]);
+  const names = lookup(nameRows.length ? [[DAGDA.id, DAGDA.name], ...nameRows] : []);
   const farm = { facilities: {}, items: {}, kinds: {}, pets: {}, sets: rows('farm_set_bonus').map(farmSet) };
   const giving = new Set();
   for (const f of rows('farm_facility')) {

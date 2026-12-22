@@ -10,6 +10,7 @@ import { useContextMenu } from '../../ui/useContextMenu';
 const props = defineProps<{
     totals: GearModel['totals'];
     classId: number;
+    finalDamage: GearModel['finalDamage'];
     crit: GearModel['crit'];
     /** The detail shows the cap of the critical rate. */
     critSelected: boolean;
@@ -62,7 +63,7 @@ watch(othersOpen, v => saveSetting('equipmentOtherStats', v));
 /** A value may be over a cap that was not read, so it is not capped. */
 const capsUnknown = computed(() => Object.values(props.totals).some(t => t.capUnknown));
 
-function menu(e: MouseEvent, s: Entry) {
+function menu(e: MouseEvent, s: Pick<Entry, 'label' | 'value'>) {
     ctx.open(e, [{ label: '複製數值', action: () => emit('copy', `${s.label} ${s.value}`) }]);
 }
 </script>
@@ -86,6 +87,12 @@ function menu(e: MouseEvent, s: Entry) {
           >{{ critCap }}</button>
           <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
         </dd>
+      </div>
+    </dl>
+    <dl v-if="finalDamage.length" class="group" data-final-damage>
+      <div v-for="s in finalDamage" :key="s.label" class="row" @contextmenu="menu($event, s)">
+        <dt class="lab">{{ s.label }}</dt>
+        <dd>{{ s.value }}</dd>
       </div>
     </dl>
     <template v-if="others.length">
