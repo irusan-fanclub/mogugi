@@ -28,8 +28,12 @@ const limits: statLimits = {
 };
 
 const item = (over: Partial<IndexItem>) => ({ id: 1, ...over }) as IndexItem;
-const sources = (weapons: Record<number, Partial<IndexItem>> = {}, totemMeta: string[] = [], totemAttackMax = 0) =>
+const sources = (
+    weapons: Record<number, Partial<IndexItem>> = {}, totemMeta: string[] = [], totemAttackMax = 0,
+    charParts: panelParts | null = null,
+) =>
     buildSources({
+        parts: charParts,
         entries: new Map(Object.entries(weapons).map(([p, i]) => [Number(p), { item: item(i), name: 'x', brief: '', tip: null }])),
         set: 0,
         totems: [
@@ -99,6 +103,31 @@ describe('gearStats', () => {
                 attackMax: 7, magicDefense: 2,
             });
         }
+    });
+});
+
+describe('Eweca bonus', () => {
+    // Limit is 2450, so the total may reach 2750.
+    const str = (base: number, eweca: number, capped = true) => {
+        const p = parts({ str: [base, 0, 0, 0, eweca, 0] });
+        return gearStats(panel({ parts: p, limits: capped ? limits : null }), sources({}, [], 0, p)).str;
+    };
+    it('is added after the base side is capped, up to 300 over the limit', () => {
+        expect(str(1886, 100)).toBe(1986);
+        expect(str(2600, 100)).toBe(2550);
+        expect(str(2600, 447)).toBe(2750);
+        expect(str(2400, 447)).toBe(2750);
+    });
+    it('is not capped while the limits are unknown', () => {
+        expect(str(2600, 447, false)).toBe(3047);
+    });
+    it('is counted once and leaves the unsorted remainder smaller by itself', () => {
+        const p = parts({ str: [1886, 439, 0, 0, 447, 130] });
+        const c = panel({ parts: p, limits });
+        const groups = sources({}, ['ISBSTR:2:32;'], 0, p);
+        expect(gearStats(c, groups).str).toBe(2365);
+        expect(unsortedStats(c, groups).str).toBe(537);
+        expect(unsortedStats(c, sources({}, ['ISBSTR:2:32;'])).str).toBe(537 + 447);
     });
 });
 

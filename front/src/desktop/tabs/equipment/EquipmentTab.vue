@@ -80,6 +80,7 @@ const runes = computed(() => data.value.profile?.ogham ?? null);
 const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
 const groups = computed(() => buildSources({
     entries: entries.value, set: weaponSet.value, totems: totems.value, runes: runes.value,
+    parts: data.value.panel?.parts,
 }));
 const stats = computed(() => gearStats(data.value.panel, groups.value));
 const unsorted = computed(() => unsortedStats(data.value.panel, groups.value));

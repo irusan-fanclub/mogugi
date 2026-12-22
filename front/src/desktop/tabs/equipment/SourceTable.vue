@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IN_BASE_IDS, IN_BASE_LABEL, type SourceGroup, type SourceRow } from '@/lib/gearSources';
+import { IN_BASE_IDS, IN_BASE_LABEL, PACKET_LABEL, type SourceGroup, type SourceRow } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import DButton from '../../ui/DButton.vue';
 
@@ -43,6 +43,7 @@ function toggleAll() {
                   <i class="mdi" :class="open.has(g.id) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ g.label }}
                 </button>
                 <span v-if="IN_BASE_IDS.includes(g.id)" class="in-base">（{{ IN_BASE_LABEL }}）</span>
+                <span v-else-if="g.id === 'eweca'" class="in-base">（{{ PACKET_LABEL }}）</span>
               </th>
               <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(g.total[c.key], c.percent) }}</td>
             </tr>

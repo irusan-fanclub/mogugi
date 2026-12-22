@@ -1,23 +1,25 @@
 // gearSources.ts — where each stat comes from, grouped like the web page (pure).
-import type { ownerProfile } from '@/protocols';
+import type { ownerProfile, panelParts } from '@/protocols';
 import type { IndexItem } from './itemIndex';
 import { contributionsOf, type SlotEntry, type StatKey } from './equipStats';
 import { slotLabel, WEAPON_POCKETS } from './equipBoard';
 import { OGHAM_RUNE_NAMES } from './gearNames.gen';
 import { totemStats } from './totemStats';
-import type { GearStatKey } from './gearStats';
+import { EWECA_ID, type GearStatKey } from './gearStats';
 
-/** `p:<pocket>`, `ogham:<1-5>`, `farm`, `totem:<eid>`, `skill`, `talent`, `arcana`. */
+/** `p:<pocket>`, `ogham:<1-5>`, `farm`, `totem:<eid>`, `skill`, `talent`, `arcana`, `eweca`. */
 export type SourceId = string;
 type Stats = Partial<Record<GearStatKey, number>>;
 export type OwnerRune = NonNullable<ownerProfile['ogham']>[number];
-export interface SourceRow { id: SourceId; slot: string; name: string | null; stats: Stats }
+/** `read` is set on the Eweca row only: its source may be unread or all zero. */
+export interface SourceRow { id: SourceId; slot: string; name: string | null; stats: Stats; read?: boolean }
 /** `split` lists the stats both hands carry, which therefore have no total. */
 export interface SourceGroup { id: string; label: string; rows: SourceRow[]; total: Stats; split: GearStatKey[] }
 
 /** Sources whose bonus the character's base values already contain. */
 export const IN_BASE_IDS: SourceId[] = ['skill', 'arcana'];
 export const IN_BASE_LABEL = '已含在基礎素質';
+export const PACKET_LABEL = '由封包帶入';
 
 // Item stats without a column (critical) are not shown.
 const COLUMN_OF: Partial<Record<StatKey, GearStatKey>> = {
@@ -58,6 +60,7 @@ export function buildSources(i: {
     set: 0 | 1;
     totems: { eid: string; name: string; item: IndexItem }[];
     runes: OwnerRune[] | null;
+    parts?: panelParts | null;
 }): SourceGroup[] {
     const worn = (pocket: number, slot = slotLabel(pocket)): SourceRow => {
         const e = i.entries.get(pocket);
@@ -81,6 +84,13 @@ export function buildSources(i: {
         .map((t): SourceRow => ({ id: `totem:${t.eid}`, slot: '圖騰', name: t.name, stats: totemStats(t.item) }))
         .filter(row => Object.keys(row.stats).length);
 
+    // Element 4 of each of the five stats is its Eweca bonus.
+    const eweca: SourceRow = {
+        id: EWECA_ID, slot: '艾維卡加成', name: null, read: !!i.parts,
+        stats: Object.fromEntries((['str', 'int', 'dex', 'will', 'luck'] as const)
+            .flatMap(k => i.parts?.[k][4] ? [[k, i.parts[k][4]]] : [])),
+    };
+
     return [
         group('weapon', '武器', [worn(WEAPON_POCKETS.wl[i.set], '主手'), worn(WEAPON_POCKETS.wr[i.set], '副手')]),
         group('armor', '防具・飾品', ARMOR_POCKETS.map(p => worn(p))),
@@ -93,5 +103,6 @@ export function buildSources(i: {
         unread('skill', '技能加成'),
         unread('talent', '才能等級加成'),
         unread('arcana', '秘法等級加成'),
+        group(EWECA_ID, eweca.slot, [eweca]),
     ];
 }

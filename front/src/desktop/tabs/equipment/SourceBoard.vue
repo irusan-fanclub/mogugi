@@ -2,7 +2,7 @@
 import { computed } from 'vue';
 import type { BoardCell } from '@/lib/equipBoard';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
-import { IN_BASE_LABEL, type SourceGroup, type SourceId } from '@/lib/gearSources';
+import { IN_BASE_LABEL, PACKET_LABEL, type SourceGroup, type SourceId } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import DSegmented from '../../ui/DSegmented.vue';
 import EquipSlot from './EquipSlot.vue';
@@ -55,6 +55,7 @@ const others = computed(() => {
         { id: 'skill', label: '技能加成', value: skill },
         { id: 'talent', label: '才能等級加成', value: '—' },
         { id: 'arcana', label: '秘法等級加成', value: IN_BASE_LABEL },
+        { id: 'eweca', label: '艾維卡加成', value: groupRows('eweca')[0].read ? PACKET_LABEL : '—' },
     ];
 });
 </script>

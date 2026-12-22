@@ -14,7 +14,7 @@ const group = (label: string, over: Partial<Input> = {}) => build(over).find(g =
 describe('buildSources', () => {
     it('lists the groups in the web page order', () => {
         expect(build().map(g => g.label)).toEqual([
-            '武器', '防具・飾品', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成',
+            '武器', '防具・飾品', '遺物', '回音石', '歐甘符文', '威光・星塵', '農場物品', '圖騰', '技能加成', '才能等級加成', '秘法等級加成', '艾維卡加成',
         ]);
     });
     it('lists every slot, empty ones without a name or stats', () => {
@@ -30,6 +30,18 @@ describe('buildSources', () => {
         for (const [label, id] of [['農場物品', 'farm'], ['技能加成', 'skill'], ['才能等級加成', 'talent'], ['秘法等級加成', 'arcana']]) {
             expect(group(label).rows).toEqual([{ id, slot: label, name: null, stats: {} }]);
             expect(group(label).total).toEqual({});
+        }
+    });
+    it('takes the Eweca bonus of the five stats from the character parts', () => {
+        const six = (eweca: number) => [1, 2, 3, 4, eweca, 6];
+        const parts = { str: six(447), int: six(0), dex: six(3), will: six(4), luck: six(5) } as Input['parts'];
+        const stats = { str: 447, dex: 3, will: 4, luck: 5 };
+        expect(group('艾維卡加成', { parts })).toMatchObject({
+            id: 'eweca', total: stats, rows: [{ id: 'eweca', slot: '艾維卡加成', name: null, read: true, stats }],
+        });
+        for (const unread of [null, undefined]) {
+            expect(group('艾維卡加成', { parts: unread }).rows).toEqual(
+                [{ id: 'eweca', slot: '艾維卡加成', name: null, read: false, stats: {} }]);
         }
     });
     it('counts only the chosen weapon set', () => {

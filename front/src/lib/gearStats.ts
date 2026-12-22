@@ -37,6 +37,9 @@ export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean 
     { key: 'magicProtection', label: '魔保' },
 ];
 
+/** The source and group id of the Eweca bonus, which the five-stat cap treats apart. */
+export const EWECA_ID = 'eweca';
+
 const CAPPED = ['str', 'int', 'dex', 'will', 'luck'] as const;
 // Without the character's own value these columns cannot be totalled at all.
 const NEEDS_BASE: GearStatKey[] = [...CAPPED, 'life', 'mana', 'stamina'];
@@ -74,8 +77,12 @@ export function gearStats(panel: ownerPanel | null, groups: SourceGroup[]): Reco
 
     const limits = panel?.limits;
     if (limits) {
-        const cap = (key: GearStatKey, max: number) => { if (out[key] !== null) out[key] = Math.min(out[key], max); };
-        for (const key of CAPPED) cap(key, 1500 + limits[key]);
+        // Eweca goes on top of the capped rest and may pass the limit by 300.
+        const cap = (key: GearStatKey, max: number, eweca = 0, over = 0) => {
+            if (out[key] !== null) out[key] = Math.min(Math.min(out[key] - eweca, max) + eweca, max + over);
+        };
+        const eweca = groups.find(g => g.id === EWECA_ID)?.total;
+        for (const key of CAPPED) cap(key, 1500 + limits[key], eweca?.[key], 300);
         cap('balance', 80 + limits.balance);
     }
     return out;

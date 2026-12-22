@@ -6,7 +6,7 @@ export interface ArcanaSkill { id: string; name: string; rank: number }
 import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, type FarmRecord } from '@/lib/characterInfo';
-import { IN_BASE_IDS, IN_BASE_LABEL, type SourceRow } from '@/lib/gearSources';
+import { IN_BASE_IDS, IN_BASE_LABEL, PACKET_LABEL, type SourceRow } from '@/lib/gearSources';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import type { Tip } from '@/lib/itemTooltip';
 import { skillRankLabel } from '@/lib/totemStats';
@@ -27,7 +27,7 @@ const props = defineProps<{
 const kind = computed(() => props.row.id.split(':')[0]);
 const rune = computed(() => props.runes?.find(r => props.row.id === `ogham:${r.slot}`));
 const farmLine = computed(() => farmText(props.farm));
-const totemStats = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key]));
+const statLines = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key]));
 </script>
 
 <template>
@@ -60,7 +60,7 @@ const totemStats = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key
     </template>
 
     <template v-else-if="kind === 'totem'">
-      <div v-for="c in totemStats" :key="c.key">{{ c.label }} {{ fmtStat(row.stats[c.key], c.percent) }}</div>
+      <div v-for="c in statLines" :key="c.key">{{ c.label }} {{ fmtStat(row.stats[c.key], c.percent) }}</div>
       <ItemTip v-if="tip" :tip="tip" />
     </template>
 
@@ -73,6 +73,11 @@ const totemStats = computed(() => GEAR_COLUMNS.filter(c => props.row.stats[c.key
           <span>{{ skillRankLabel(s.rank) }}</span>
         </div>
       </template>
+    </template>
+
+    <template v-else-if="row.read">
+      <div class="dim" data-detail-note>{{ PACKET_LABEL }}</div>
+      <div v-for="c in statLines" :key="c.key">{{ c.label }} {{ fmtStat(row.stats[c.key], c.percent) }}</div>
     </template>
 
     <div v-else class="dim">—</div>

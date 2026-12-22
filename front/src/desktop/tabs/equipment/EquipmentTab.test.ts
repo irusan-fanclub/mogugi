@@ -303,6 +303,26 @@ describe('EquipmentTab', () => {
             expect(detail()).toContain('—');
             expect(detail()).not.toContain('基礎素質');
         });
+        it('Eweca bonus: a dash until the character is read, then the five values from the packet', async () => {
+            mountTab();
+            await select('eweca');
+            expect(source('eweca').textContent).toContain('艾維卡加成');
+            expect(source('eweca').textContent).toContain('—');
+            expect(detail()).toContain('—');
+            expect(detail()).not.toContain('由封包帶入');
+            const six = (eweca: number) => [0, 0, 0, 0, eweca, 0];
+            ownerStats.value = panel({ parts: {
+                str: six(447), int: six(0), dex: six(3), will: six(4), luck: six(5),
+                attackMin: [0], attackMax: [0], balance: [0],
+                base: { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 },
+            } });
+            await nextTick();
+            expect(source('eweca').textContent).toContain('由封包帶入');
+            expect(source('eweca').textContent).not.toContain('—');
+            expect(q('[data-detail-note]').textContent).toBe('由封包帶入');
+            for (const text of ['力量 447', '敏捷 3', '意志 4', '幸運 5']) expect(detail()).toContain(text);
+            expect(detail()).not.toContain('智力');
+        });
         it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
             ownerEquipment.value = [worn(10, 2)];
             ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 1, '')];
@@ -393,10 +413,10 @@ describe('EquipmentTab', () => {
         const names = () => itemRows().map(r => r.querySelector('th')!.textContent!);
         const expandAll = async () => { q('[data-expand-all]').click(); await nextTick(); };
 
-        it('starts with the eleven groups; expanding all lists every slot', async () => {
+        it('starts with the twelve groups; expanding all lists every slot', async () => {
             ownerEquipment.value = [worn(10, 2)];
             mountTab();
-            expect(groupRows()).toHaveLength(11);
+            expect(groupRows()).toHaveLength(12);
             expect(itemRows()).toHaveLength(0);
             expect(qa('[data-table] thead th')).toHaveLength(24);
             await expandAll();
@@ -426,8 +446,9 @@ describe('EquipmentTab', () => {
         it('labels the groups already in the base and keeps their cells empty', () => {
             mountTab();
             const labels = groupRows().map(r => r.querySelector('th')!.textContent!.trim());
-            expect(labels.slice(-3)).toEqual(['技能加成（已含在基礎素質）', '才能等級加成', '秘法等級加成（已含在基礎素質）']);
-            for (const r of groupRows().slice(-3)) {
+            expect(labels.slice(-4)).toEqual(
+                ['技能加成（已含在基礎素質）', '才能等級加成', '秘法等級加成（已含在基礎素質）', '艾維卡加成（由封包帶入）']);
+            for (const r of groupRows().slice(-4)) {
                 expect(new Set(Array.from(r.querySelectorAll('td'), c => c.textContent))).toEqual(new Set(['—']));
             }
         });
