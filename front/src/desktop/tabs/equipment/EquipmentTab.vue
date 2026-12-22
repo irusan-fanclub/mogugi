@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap,
-    ownerCharacterName, ownerEquipment, ownerProfile, ownerStats,
+    ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats,
 } from '@/store';
 import { isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -35,16 +35,19 @@ const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean 
 const frozenEquipment = ref<typeof ownerEquipment.value>([]);
 const frozenStats = ref<typeof ownerStats.value>(null);
 const frozenProfile = ref<typeof ownerProfile.value>(null);
+const frozenFarm = ref<typeof ownerFarm.value>(null);
 const frozenName = ref('');
 function refresh() {
     frozenEquipment.value = ownerEquipment.value.slice();
     frozenStats.value = ownerStats.value;
     frozenProfile.value = ownerProfile.value;
+    frozenFarm.value = ownerFarm.value;
     frozenName.value = ownerCharacterName.value;
 }
 const equipment = computed(() => autoFetch.value ? ownerEquipment.value : frozenEquipment.value);
 const stats = computed(() => autoFetch.value ? ownerStats.value : frozenStats.value);
 const profile = computed(() => autoFetch.value ? ownerProfile.value : frozenProfile.value);
+const farm = computed(() => autoFetch.value ? ownerFarm.value : frozenFarm.value);
 const charName = computed(() => autoFetch.value ? ownerCharacterName.value : frozenName.value);
 watch(autoFetch, (on, wasOn) => {
     if (wasOn && !on) refresh();
@@ -151,7 +154,7 @@ function headMenu(e: MouseEvent, name: string) {
       <div class="col" :style="{ '--eq-n': right.length }">
         <EquipSlot v-for="c in right" :key="c.pocket" :cell="c" side @contextmenu="slotMenu($event, c)" />
       </div>
-      <CharacterInfo :name="charName" :panel="stats" :profile="profile" />
+      <CharacterInfo :name="charName" :panel="stats" :profile="profile" :farm="farm" />
     </div>
 
     <label class="view">

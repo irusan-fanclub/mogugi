@@ -3,6 +3,7 @@ import { MabiDB } from '@/mabidb';
 import { ActorManager } from '@/eventActor';
 import { DamageCollectorManager } from '@/actionCollector';
 import type { TuairimReading } from '@/lib/tuairim';
+import type { FarmRecord } from '@/lib/characterInfo';
 import type { ownerEquipmentItem, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
 import { effectiveBossRaces, addBossRace, removeBossRace, hasBossRaceOverrides, type BossRaceOverrides } from '@/lib/bossRaces';
 import { settingsStorage } from '@/lib/settingsStorage';
@@ -68,6 +69,8 @@ export const captureStatus = ref<CaptureStatus | null>(null);
 export const ownerEquipment = ref<ownerEquipmentItem[]>([]);
 export const ownerStats = ref<ownerPanel | null>(null);
 export const ownerProfile = ref<OwnerProfile | null>(null);
+/** Whether the local character's farm is on record; null until the first snapshot. */
+export const ownerFarm = ref<FarmRecord | null>(null);
 /** The local character's latest 信念值 reading; null until the server sends one. */
 export const tuairim = ref<TuairimReading | null>(null);
 export const ownerCharacterName = ref('');

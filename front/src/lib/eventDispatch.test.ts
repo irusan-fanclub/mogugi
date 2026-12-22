@@ -5,7 +5,7 @@ import * as protocols from '@/protocols';
 function sink() {
     return {
         messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
-        ownerStats: vi.fn(), ownerProfile: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
+        ownerStats: vi.fn(), ownerProfile: vi.fn(), ownerFarm: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
         chestOpened: vi.fn(), partyChest: vi.fn(), party: vi.fn(),
     } satisfies EventSink;
@@ -42,6 +42,13 @@ describe('dispatchEvents', () => {
         const profile = { titles: { titleId: 1, optionTitleId: 2 }, talent: null, multiClass: null };
         dispatchEvents([{ EventId: protocols.eventIdOwnerProfile, At: 1, Id: '7', Profile: profile } as protocols.eventBase], s);
         expect(s.ownerProfile).toHaveBeenCalledWith(profile);
+        expect(s.battle).not.toHaveBeenCalled();
+    });
+
+    it('routes the farm record to its sink only', () => {
+        const s = sink();
+        dispatchEvents([{ EventId: protocols.eventIdOwnerFarm, At: 9, Id: '7', Recorded: true, Count: 44, RecordedAt: 5 } as protocols.eventBase], s);
+        expect(s.ownerFarm).toHaveBeenCalledWith({ recorded: true, count: 44, at: 5 });
         expect(s.battle).not.toHaveBeenCalled();
     });
 

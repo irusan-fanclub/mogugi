@@ -58,14 +58,18 @@ export type InfoRow = {
     label: string;
     value: string;
     state: InfoState;
-    /** Talents still to master, 、-joined; only on the last row and only when some are missing. */
+    /** What is still lacking, shown on a line of its own under the row. */
     missing?: string;
 };
+
+/** The farm record of the local character; `at` is unix seconds. */
+export type FarmRecord = { recorded: boolean; count: number; at: number };
 
 export type CharacterInfoInput = {
     name: string;
     panel: ownerPanel | null;
     profile: ownerProfile | null;
+    farm: FarmRecord | null;
 };
 
 const plain = (label: string, value: string | null): InfoRow =>
@@ -81,7 +85,7 @@ const thousands = (v: number) => v.toLocaleString('en-US');
 
 /** Null until some snapshot data exists, so the caller can show the empty hint. */
 export function buildCharacterInfo(input: CharacterInfoInput): InfoRow[] | null {
-    const { name, panel, profile } = input;
+    const { name, panel, profile, farm } = input;
     if (!panel && !profile) return null;
 
     const race = panel ? raceOf(panel.charType) : null;
@@ -107,8 +111,18 @@ export function buildCharacterInfo(input: CharacterInfoInput): InfoRow[] | null 
         capped('秘法綜合等級', race && arcanaTotal !== null ? arcanaTotal : null, race ? ARCANA_COUNT[race] * MAX_ARCANA_LEVEL : 0),
     ];
 
-    rows.push(masteryRow(race, talent));
+    rows.push(masteryRow(race, talent), farmRow(farm));
     return rows;
+}
+
+function farmRow(farm: FarmRecord | null): InfoRow {
+    const label = '農場物品';
+    if (!farm) return plain(label, null);
+    if (!farm.recorded) return { label, value: '未記錄', state: 'short', missing: '進一次自己的農場就會記錄' };
+    const d = new Date(farm.at * 1000);
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const when = `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+    return { label, value: `已記錄 ${farm.count} 件（${when}）`, state: 'ok' };
 }
 
 function masteryRow(race: Race | null, talent: ownerProfile['talent']): InfoRow {

@@ -81,6 +81,7 @@ type eventPublisher struct {
 	lastOwnerStatsAt int64                           // unix-second of lastOwnerPanel's publish, for the current-value throttle
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
+	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
 	preparingSkill   uint16                          // skillId from the last 0x6984; consumed and cleared by 0x698B
 	// Last published skill use, for collapsing the server's double-send of
@@ -409,6 +410,7 @@ drainLoop:
 	t.lastOwnerStatsAt = 0
 	t.lastOwnerEquip = nil
 	t.ownerProfile = nil
+	t.ownerFarm = nil
 	t.lastTuairim = nil
 	t.clock = serverClock{}
 	t.bardsongBuffs = nil
@@ -943,6 +945,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeEquipTitleReply:
 		t.handleEquipTitleReply(p)
 
+	case packet.OpcodePrivateFarm:
+		t.handlePrivateFarm(p)
+
 	case packet.OpcodeBeautyRoomList:
 		t.handleBeautyRoom(p)
 
@@ -975,6 +980,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 			t.publish(stats)
 		}
 		t.publishOwnerProfile(p)
+		t.publishOwnerFarm(snap.Id, p.At.Unix())
 		// An empty snapshot keeps the previous set, like the item store does.
 		if len(snap.Items) > 0 {
 			t.Lock()
@@ -1163,6 +1169,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerStatsAt = 0
 		t.lastOwnerEquip = nil
 		t.ownerProfile = nil
+		t.ownerFarm = nil
 		t.lastTuairim = nil
 	}
 	t.ownerId = id
@@ -2755,6 +2762,9 @@ func (t *eventPublisher) leadEventsLocked(playersOnly bool) []event.IEvent {
 	}
 	if t.ownerProfile != nil {
 		initial = append(initial, t.ownerProfileEventLocked(now))
+	}
+	if t.ownerFarm != nil {
+		initial = append(initial, t.ownerFarm)
 	}
 	// Keeps its own At: the client extrapolates the gauge from it.
 	if t.lastTuairim != nil {

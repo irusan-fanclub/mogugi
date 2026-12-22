@@ -45,6 +45,7 @@ export const eventIdSourceChanged = -4;
 export const eventIdHistoryEvicted = -5;
 export const eventIdBattleBoundary = -6;
 export const eventIdZone = -7;
+export const eventIdOwnerFarm = -8;
 
 export type eventBase = {
     EventId: eventId;
@@ -390,4 +391,12 @@ export type eventBattleBoundary = eventBase & {
 export type eventZone = eventBase & {
     EventId: -7;
     InDungeon: boolean;
+}
+
+/** Whether the local character's farm facilities are on record; RecordedAt is unix seconds. */
+export type eventOwnerFarm = eventBase & {
+    EventId: -8;
+    Recorded: boolean;
+    Count: number;
+    RecordedAt: number;
 }

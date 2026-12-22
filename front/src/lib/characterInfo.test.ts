@@ -23,9 +23,24 @@ const profile = (over: Partial<ownerProfile> = {}): ownerProfile => ({
 });
 
 const input = (over: Partial<CharacterInfoInput> = {}): CharacterInfoInput =>
-    ({ name: '地獄哞菇', panel: panel(), profile: profile(), ...over });
+    ({ name: '地獄哞菇', panel: panel(), profile: profile(), farm: null, ...over });
 const rows = (i: CharacterInfoInput) => buildCharacterInfo(i)!;
 const row = (i: CharacterInfoInput, label: string) => rows(i).find(r => r.label === label)!;
+
+describe('farm row', () => {
+    const at = new Date(2026, 11, 22, 13, 5).getTime() / 1000;
+    it('shows the count and when it was recorded', () => {
+        const r = row(input({ farm: { recorded: true, count: 44, at } }), '農場物品');
+        expect(r).toEqual({ label: '農場物品', value: '已記錄 44 件（12/22 13:05）', state: 'ok' });
+    });
+    it('says how to get a missing record', () => {
+        const r = row(input({ farm: { recorded: false, count: 0, at: 0 } }), '農場物品');
+        expect(r).toMatchObject({ value: '未記錄', state: 'short', missing: '進一次自己的農場就會記錄' });
+    });
+    it('is a dash while unknown', () => {
+        expect(row(input(), '農場物品')).toEqual({ label: '農場物品', value: '—', state: 'plain' });
+    });
+});
 
 describe('raceOf', () => {
     it('maps the Race.xml player ids', () => {
@@ -61,12 +76,12 @@ describe('combatTalentsFor', () => {
 
 describe('buildCharacterInfo', () => {
     it('returns null before any snapshot arrives', () => {
-        expect(buildCharacterInfo({ name: '', panel: null, profile: null })).toBeNull();
+        expect(buildCharacterInfo({ name: '', panel: null, profile: null, farm: null })).toBeNull();
     });
-    it('lists the twelve fields in the agreed order', () => {
+    it('lists the thirteen fields in the agreed order', () => {
         expect(rows(input()).map(r => r.label)).toEqual([
             '角色名稱', '種族', '稱號', '第二稱號', '當前秘法', '當前一代宗師',
-            '秘法等級', '秘法同步等級', '當前等級', '累積等級', '秘法綜合等級', '一代宗師戰鬥才能',
+            '秘法等級', '秘法同步等級', '當前等級', '累積等級', '秘法綜合等級', '一代宗師戰鬥才能', '農場物品',
         ]);
     });
     it('formats the capture values and colours capped ones', () => {

@@ -60,6 +60,7 @@ const (
 	EventIdHistoryEvicted
 	EventIdBattleBoundary
 	EventIdZone
+	EventIdOwnerFarm
 )
 
 type IEvent interface {
@@ -424,6 +425,15 @@ type EventOwnerStats struct {
 type EventOwnerProfile struct {
 	EventBase
 	Profile packet.OwnerProfile
+}
+
+// EventOwnerFarm tells clients whether the local character's farm facilities
+// are on record; RecordedAt (unix seconds) is when the farm was last entered.
+type EventOwnerFarm struct {
+	EventBase
+	Recorded   bool
+	Count      int
+	RecordedAt int64
 }
 
 // EventTuairim is the local character's 信念值 gauge (stat 198) and its cap.

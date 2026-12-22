@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { ownerPanel, ownerProfile } from '@/protocols';
-import { buildCharacterInfo } from '@/lib/characterInfo';
+import { buildCharacterInfo, type FarmRecord } from '@/lib/characterInfo';
 
-const props = defineProps<{ name: string; panel: ownerPanel | null; profile: ownerProfile | null }>();
+const props = defineProps<{ name: string; panel: ownerPanel | null; profile: ownerProfile | null; farm: FarmRecord | null }>();
 const rows = computed(() => buildCharacterInfo(props));
 </script>
 
