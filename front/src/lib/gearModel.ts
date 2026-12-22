@@ -32,7 +32,13 @@ export interface GearRow {
     unmapped: number;
     /** A farm model that a better one overrides, so it gives nothing. */
     covered: boolean;
+    /** A pet house slot among the farm rows. */
+    pet: boolean;
 }
+
+/** Rows that add nothing are dimmed: overridden ones, and farm rows without any stat (a slot without a pet). */
+export const isDimmed = (group: GroupId, row: GearRow) =>
+    row.covered || (group === 'farm' && !Object.keys(row.stats).length);
 
 export interface GearGroup {
     id: GroupId;
@@ -108,6 +114,7 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         const row: GearRow = {
             key, label: reword(r.label), name: r.name ? reword(r.name) : null,
             inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
+            pet: !!r.key?.startsWith('pet:'),
         };
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;

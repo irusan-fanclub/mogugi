@@ -1,13 +1,6 @@
-// equipStats.ts — equipment tab: worn-slot table and per-item stat contributions (pure functions).
+// equipStats.ts — equipment tab: the worn slots and what a cell renders (pure).
 import type { IndexItem } from './itemIndex';
-import { parseItemMetadata } from './itemIndex';
 import type { Tip } from './itemTooltip';
-
-export type StatKey =
-    | 'strMod' | 'dexMod' | 'intMod' | 'willMod' | 'luckMod'
-    | 'lifeMax' | 'manaMax' | 'staminaMax'
-    | 'attackMin' | 'attackMax' | 'critical' | 'balance'
-    | 'defense' | 'protection' | 'magicAttack' | 'magicDefense' | 'magicProtection';
 
 export interface EquipSlot {
     pocket: number;
@@ -39,45 +32,6 @@ export const EQUIP_SLOTS: EquipSlot[] = [
     { pocket: 63, label: '回音石 2', group: 'other' },
     { pocket: 64, label: '回音石 3', group: 'other' },
 ];
-
-// Effect-line param codes verified against OptionList SetParamOnEquip.
-const PARAM_TO_STAT: Record<number, StatKey> = {
-    1: 'lifeMax', 3: 'manaMax', 16: 'attackMax', 19: 'critical', 20: 'protection',
-    22: 'balance', 53: 'magicAttack', 54: 'magicProtection',
-};
-
-// Conditional effects, metalware and relic effects are not folded into stats.
-export interface Contribution {
-    stats: Partial<Record<StatKey, number>>;
-}
-
-export function contributionsOf(item: IndexItem, pocket: number): Contribution {
-    const stats: Partial<Record<StatKey, number>> = {};
-    const add = (key: StatKey, v: number | undefined) => {
-        if (!v) return;
-        stats[key] = (stats[key] ?? 0) + v;
-    };
-
-    const slot = EQUIP_SLOTS.find(s => s.pocket === pocket);
-    add('defense', item.defense);
-    add('protection', item.protection);
-    if (slot?.group === 'weapon') {
-        add('attackMin', item.attackMin);
-        add('attackMax', item.attackMax);
-        add('critical', item.critical);
-        add('balance', item.balance);
-    }
-
-    const meta = parseItemMetadata(item.metadata);
-    add('magicDefense', Number(meta.MDEF) || 0);
-    add('magicProtection', Number(meta.MPROT) || 0);
-
-    for (const e of [...(item.prefixEffects ?? []), ...(item.suffixEffects ?? []), ...(item.blessEffects ?? [])]) {
-        const key = PARAM_TO_STAT[e.code];
-        if (key && !e.condSkill) add(key, e.value);
-    }
-    return { stats };
-}
 
 /** What one worn-gear cell renders. */
 export interface SlotEntry { item: IndexItem; name: string; brief: string; tip: Tip | null }

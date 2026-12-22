@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { adaptRows, gearModel, loadGearTables, REWORDED } from './gearModel';
+import { adaptRows, gearModel, isDimmed, loadGearTables, REWORDED, type GearRow } from './gearModel';
 import type { GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
@@ -237,5 +237,24 @@ describe('gearModel', () => {
             const values = Object.fromEntries(Object.entries(totals).map(([k, v]) => [k, v.value]));
             expect(values, name).toEqual(JSON.parse(expected)[name]);
         }
+    });
+});
+
+describe('farm rows', () => {
+    const row = (over: Partial<GearRow>): GearRow => (
+        { key: 'farm:0', label: '農場', name: null, inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+
+    it('dims a covered row, and a farm row that gives nothing', () => {
+        expect(isDimmed('farm', row({ stats: { str: 1 } }))).toBe(false);
+        expect(isDimmed('farm', row({}))).toBe(true);
+        expect(isDimmed('farm', row({ stats: { str: 1 }, covered: true }))).toBe(true);
+        expect(isDimmed('title', row({}))).toBe(false);
+    });
+
+    it('marks the pet house slots by the key of the module', () => {
+        const slot = (key?: string) => ({ label: '農場', name: null, stats: {}, key });
+        const rows = adaptRows({ id: 'farm', name: '農場物品', inBase: false, sum: {},
+            rows: [slot('item:1'), slot('pet:602:1')] }, new Map(), [], []);
+        expect(rows.map(r => r.pet)).toEqual([false, true]);
     });
 });

@@ -7,7 +7,7 @@ import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
-import { IN_BASE_LABEL, type GearGroup, type GearRow } from '@/lib/gearModel';
+import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
 import type { Tip } from '@/lib/itemTooltip';
 import ItemTip from '../../ui/ItemTip.vue';
@@ -36,15 +36,32 @@ const title = computed(() => {
     return row!.pocket !== undefined ? slotLabel(row!.pocket) : row!.label;
 });
 const note = computed(() => props.group?.inBase ? IN_BASE_LABEL : props.group?.note);
-/** The rows of the selected group, each with what it gives. */
-const rows = computed(() => (props.group?.rows ?? []).map(r => ({
-    key: r.key,
-    name: kind.value === 'farm' ? (r.name ?? r.label) : [r.label, r.name].filter(Boolean).join('　'),
-    effect: r.covered ? '有更高的，未生效' : statLines(r.stats).join('、') || '—',
-    covered: r.covered,
-    inBase: r.inBase && !props.group!.inBase,
-    unmapped: r.unmapped,
-})));
+const COVERED = '有更高的，未生效';
+/** A farm row is its model; the label of the module only adds something when it is not the plain one. */
+function lineName(r: GearRow): string {
+    const label = kind.value === 'farm' && r.label === '農場' && r.name !== null ? '' : r.label;
+    return [label, r.name].filter(Boolean).join('　');
+}
+function line(r: GearRow) {
+    const name = lineName(r);
+    return {
+        key: r.key,
+        name,
+        // The label of a covered row already says so.
+        effect: r.covered ? (name.includes(COVERED) ? '' : COVERED) : statLines(r.stats).join('、') || '—',
+        dim: isDimmed(props.group!.id, r),
+        inBase: r.inBase && !props.group!.inBase,
+        unmapped: r.unmapped,
+    };
+}
+/** The rows of the selected group, each with what it gives; the pet house slots come last, under a heading. */
+const sections = computed(() => {
+    const rows = props.group?.rows ?? [];
+    return [
+        { heading: '', rows: rows.filter(r => !r.pet).map(line) },
+        { heading: '寵物小屋', rows: rows.filter(r => r.pet).map(line) },
+    ].filter(s => s.rows.length);
+});
 </script>
 
 <template>
@@ -78,11 +95,14 @@ const rows = computed(() => (props.group?.rows ?? []).map(r => ({
         <div v-if="farmLine.hint" class="dim">{{ farmLine.hint }}</div>
       </template>
       <div v-if="note" class="dim" data-detail-note>{{ note }}</div>
-      <div v-for="r in rows" :key="r.key" class="line" :class="{ dim: r.covered }" data-source-row>
-        <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
-        <span>{{ r.effect }}<span v-if="r.unmapped" class="dim">　另有 {{ r.unmapped }} 項未計入</span></span>
-      </div>
-      <div v-if="!rows.length && kind !== 'farm'" class="dim">—</div>
+      <template v-for="s in sections" :key="s.heading">
+        <h4 v-if="s.heading">{{ s.heading }}</h4>
+        <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
+          <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
+          <span>{{ r.effect }}<span v-if="r.unmapped" class="dim">　另有 {{ r.unmapped }} 項未計入</span></span>
+        </div>
+      </template>
+      <div v-if="!sections.length && kind !== 'farm'" class="dim">—</div>
       <template v-if="kind === 'skill' && skills?.length">
         <h4>目前秘法技能</h4>
         <div v-for="s in skills" :key="s.id" class="line" data-skill>

@@ -19,6 +19,8 @@ const props = defineProps<{
     read: boolean;
     /** A snapshot or equipment arrived, so an empty slot holds nothing. */
     worn: boolean;
+    /** The game data is still loading, so a rune's name is not known yet. */
+    loading: boolean;
 }>();
 const set = defineModel<0 | 1>('set', { required: true });
 const emit = defineEmits<{ select: [id: string]; slotMenu: [e: MouseEvent, cell: BoardCell] }>();
@@ -39,7 +41,7 @@ const runeSlots = computed(() => group('ogham').rows.map(r => {
     const rune = props.runes?.find(x => x.slot === r.slot);
     return {
         id: r.key, label: `歐甘符文 ${r.slot}`,
-        value: !props.runes ? '—' : rune ? (r.name ?? `#${rune.kind}`) : '無',
+        value: !props.runes ? '—' : rune ? (r.name ?? (props.loading ? '—' : `#${rune.kind}`)) : '無',
         extra: rune ? `等級 ${rune.level}` : '',
     };
 }));

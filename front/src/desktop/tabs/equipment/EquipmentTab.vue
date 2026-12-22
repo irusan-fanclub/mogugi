@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, shallowRef, watch } from 'vue';
+import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap, skillNameMap,
     ownerCharacterName, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
@@ -10,7 +10,7 @@ import { asHolder, makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
 import { OTHER_SOURCES, blankModel, gearModel, loadGearTables, type GearRow, type GearTables } from '@/lib/gearModel';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
-import { buildGearData } from '@/vendor/gear/data.js';
+import { TABLES, buildGearData } from '@/vendor/gear/data.js';
 import type { GroupId } from '@/vendor/gear/total.js';
 import DButton from '../../ui/DButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
@@ -76,10 +76,20 @@ const totems = computed(() => (data.value.totems ?? []).map(({ eid, item }) => {
 
 // Loaded once per database; until then the stats are blank.
 const tables = shallowRef<GearTables | null>(null);
-loadGearTables(db.value).then(loaded => { tables.value = loaded; });
+function load() {
+    loadGearTables(db.value).then(loaded => { tables.value = loaded; });
+}
+load();
+// The tab is kept alive, so opening it again is the chance to read what failed.
+onActivated(() => { if (tables.value?.failed.length) load(); });
 const NO_TABLES = { data: buildGearData({}) };
-const warning = computed(() => tables.value?.failed.length
-    ? `遊戲資料不完整，素質會少算：${tables.value.failed.join('、')}` : '');
+const warning = computed(() => {
+    const failed = tables.value?.failed;
+    if (!failed?.length) return '';
+    // All of them failing means there is no game data, and the names would tell a player nothing.
+    return failed.length === TABLES.length ? '缺少計算素質用的遊戲資料，素質會少算很多，請更新 mogugi'
+        : `遊戲資料不完整，素質會少算：${failed.join('、')}`;
+});
 
 // Picks both hands for the board, the table and the stats; not remembered.
 const weaponSet = ref<0 | 1>(0);
@@ -193,6 +203,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :runes="runes"
           :read="!!data.profile && !!data.totems"
           :worn="worn"
+          :loading="!tables"
           @select="picked = $event"
           @slot-menu="slotMenu"
         />

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import { IN_BASE_LABEL, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
+import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
 import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
 import DButton from '../../ui/DButton.vue';
 
@@ -51,7 +51,7 @@ function toggleAll() {
               <td v-for="c in GEAR_COLUMNS" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
-              <tr v-for="r in g.rows" :key="r.key" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
+              <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
                 <th>
                   <span class="slot">{{ r.label }}</span>
                   <span v-if="r.name !== null" class="name" :title="r.name">{{ r.name }}</span>
@@ -99,7 +99,7 @@ thead th { position: sticky; top: 0; z-index: 2; color: var(--c-text-dim); }
 tfoot th, tfoot td { position: sticky; bottom: 0; z-index: 2; background: var(--c-surface-2); border-top: 1px solid var(--c-line); }
 thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
-.unsorted th, .unsorted td { color: var(--c-text-dim); }
+.unsorted th, .unsorted td, .dim th, .dim td { color: var(--c-text-dim); }
 /* On its own line, so it does not widen the sticky first column. */
 .in-base {
     display: block; max-width: 180px; padding-left: var(--space-4);

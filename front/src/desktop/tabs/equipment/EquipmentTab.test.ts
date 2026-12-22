@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest';
-import { defineComponent, h, nextTick } from 'vue';
+import { defineComponent, h, KeepAlive, nextTick, ref } from 'vue';
 import { flushPromises, mount, VueWrapper } from '@vue/test-utils';
 import EquipmentTab from './EquipmentTab.vue';
 import DContextMenu from '../../ui/DContextMenu.vue';
@@ -437,7 +437,7 @@ describe('EquipmentTab', () => {
             ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
             await mountTab();
             expect(value('str')).toBe('104');
-            expect(value('balance')).toMatch(/^\d+%$/);
+            expect(value('balance')).toBe('50%');
             expect(value('critDamage')).toBe('—');
         });
         it('says where the values come from, with the game data version', async () => {
@@ -540,6 +540,15 @@ describe('EquipmentTab', () => {
             expect(inBase('Lv.10')).toBe(true);
             expect(inBase('覺醒')).toBe(false);
         });
+        it('dims a farm row that gives nothing', async () => {
+            useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });
+            ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 602, metadata: 'PHSLOT1:8:1;' }] };
+            await mountTab();
+            await expandAll();
+            const row = (text: string) => itemRows().find(r => r.textContent!.includes(text))!;
+            expect(row('第 1 格').classList).not.toContain('dim');
+            expect(row('第 2 格').classList).toContain('dim');
+        });
         it('counts the lines that have no column beside the name', async () => {
             useDb({ title: [{ title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Hurry, +2);' }] });
             ownerProfile.value = profile({ titles: { titleId: 1 } });
@@ -622,13 +631,31 @@ describe('EquipmentTab', () => {
             ownerEquipment.value = [worn(10, 2)];
             await mountTab();
             expect(title()).toBe('長劍');
-            const text = `遊戲資料不完整，素質會少算：${TABLES.join('、')}`;
+            const text = '缺少計算素質用的遊戲資料，素質會少算很多，請更新 mogugi';
             expect(warnings()).toEqual([text, text]);
         });
         it('names only the tables that are missing', async () => {
             useDb({}, ['title', 'skill']);
             await mountTab();
             expect(warnings()[0]).toBe('遊戲資料不完整，素質會少算：title、skill');
+        });
+        it('reads the missing tables again when the tab is opened again', async () => {
+            useDb({}, ['title']);
+            ownerStats.value = panel({ parts: { str: [100] } });
+            const shown = ref(true);
+            w = mount(defineComponent({ setup: () => () => h(KeepAlive, () => (shown.value ? h(EquipmentTab) : null)) }),
+                { attachTo: document.body });
+            await flushPromises();
+            expect(warnings()).not.toEqual([]);
+            const read = useDb();
+            shown.value = false; await nextTick();
+            shown.value = true; await flushPromises();
+            expect(read).toHaveBeenCalledTimes(TABLES.length);
+            expect(warnings()).toEqual([]);
+            expect(str()).toBe('100');
+            shown.value = false; await nextTick();
+            shown.value = true; await flushPromises();
+            expect(read).toHaveBeenCalledTimes(TABLES.length);
         });
         it('shows only dashes when equipment arrived without a snapshot', async () => {
             ownerEquipment.value = [worn(8, 1), worn(10, 2)];
@@ -667,6 +694,17 @@ describe('EquipmentTab', () => {
             expect(document.body.textContent).toContain('讀取遊戲資料中');
             expect(warnings()).toEqual([]);
             expect(title()).toBe('長劍');
+        });
+        it('shows a rune without a name as a dash while loading, by its kind when the table is missing', async () => {
+            ownerProfile.value = profile({ ogham: [{ kind: 7, level: 3, options: [], slot: 1 }] });
+            useDb().mockReturnValue(new Promise(() => {}));
+            mountNow();
+            const rune = () => source('ogham:1').querySelectorAll('span')[1]!.textContent;
+            expect(rune()).toBe('—');
+            w!.unmount(); document.body.innerHTML = '';
+            useDb({}, ['ogham_script']);
+            await mountTab();
+            expect(rune()).toBe('#7');
         });
         it('may be left before the tables arrive', async () => {
             const done: (() => void)[] = [];
