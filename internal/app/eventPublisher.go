@@ -82,6 +82,8 @@ type eventPublisher struct {
 	statLimits       *packet.StatLimits              // owner's 0xAF5A cap bonuses; nil until received
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
+	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
+	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
@@ -414,6 +416,7 @@ drainLoop:
 	}
 	t.Lock()
 	if resetHist {
+		t.magicSets = nil // else kept: a channel change does not resend them
 		t.purgeClientQueuesLocked()
 	}
 	t.ownerItems = nil
@@ -423,6 +426,7 @@ drainLoop:
 	t.statLimits = nil
 	t.lastOwnerEquip = nil
 	t.lastOwnerTotems = nil
+	t.lastOwnerCircles = nil
 	t.ownerProfile = nil
 	t.ownerFarm = nil
 	t.dropOwnerConditionsLocked()
@@ -960,6 +964,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeEquipTitleReply:
 		t.handleEquipTitleReply(p)
 
+	case packet.OpcodeClientOption:
+		t.handleClientOption(p)
+
 	case packet.OpcodePrivateFarm:
 		t.handlePrivateFarm(p)
 
@@ -1188,6 +1195,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.statLimits = nil
 		t.lastOwnerEquip = nil
 		t.lastOwnerTotems = nil
+		t.lastOwnerCircles = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
 		t.dropOwnerConditionsLocked()

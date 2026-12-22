@@ -258,6 +258,16 @@ export type eventOwnerEquipment = eventBase & {
     Items: ownerEquipmentItem[];
     /** Activated totems from any pocket; null when unread, missing from older recordings. */
     Totems?: ownerEquipmentItem[] | null;
+    /** Null when unread, missing from older recordings. */
+    MagicCircles?: ownerMagicCircles | null;
+}
+
+export type magicCircle = { ability: number; level: number }
+
+/** 4 sets of 3 cells as of the login at `at`: null = empty, ability 0 = not found in the inventory. */
+export type ownerMagicCircles = {
+    at: number;
+    sets: (magicCircle | null)[][];
 }
 
 /** packet.Panel: what the wire determines of the character window. */
@@ -296,6 +306,8 @@ export type panelParts = {
     magicDefense?: number[]; magicProtection?: number[];
     /** [*Mod] */
     armorPierce?: number[];
+    /** [*Base, *Mod, *BaseMod]; missing from older recordings. */
+    critRate?: number[];
     base: { life: number; mana: number; stamina: number; defense: number; protection: number };
     /** [min, max] per weapon type. */
     weaponAttack: {
@@ -335,6 +347,12 @@ export type ownerProfile = {
     blessing?: number | null;
     /** 1 elf, 2 giant, 0 none or undecided; missing from older recordings. */
     supportRace?: number | null;
+    /** Talent picked at the rebirth (0 is one, 100-104 are hero talents); this and the next three are missing when unread and from older recordings. */
+    trainingTalent?: number;
+    age?: number;
+    rebirths?: number;
+    /** Highest level ever reached. */
+    maxLevel?: number;
 }
 
 /** One active condition of the local character; params are KEY:TYPE:VALUE; entries. */

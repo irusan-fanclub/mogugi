@@ -7,10 +7,12 @@ import { computed } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
-import { IN_BASE_LABEL, isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
+import { isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
 import { statLines } from '@/lib/gearStats';
+import { FOLDED_LISTS } from '@/vendor/gear/folds.js';
 import type { Tip } from '@/lib/itemTooltip';
 import ItemTip from '../../ui/ItemTip.vue';
+import FoldedList from './FoldedList.vue';
 
 // The full content of the selected source: a row (worn slot, rune, totem) or a whole group.
 const props = defineProps<{
@@ -35,7 +37,6 @@ const title = computed(() => {
     if (row!.slot !== undefined) return `歐甘符文 ${row!.slot}`;
     return row!.pocket !== undefined ? slotLabel(row!.pocket) : row!.label;
 });
-const note = computed(() => props.group?.inBase ? IN_BASE_LABEL : props.group?.note);
 /** A farm row is its model or house slot, which the name of the module already tells in full. */
 function lineName(r: GearRow): string {
     if (kind.value === 'farm') return r.name ?? '農場';
@@ -44,7 +45,7 @@ function lineName(r: GearRow): string {
 /** A farm row that is out says why; a house slot needs no stats beside its name. */
 function effect(r: GearRow): string {
     if (kind.value === 'farm' && (r.state || r.pet)) return r.state ?? '';
-    return statLines(r.stats).join('、') || '—';
+    return [...statLines(r.stats), ...(r.extra ? [r.extra] : [])].join('、') || '—';
 }
 function line(r: GearRow) {
     return {
@@ -53,17 +54,20 @@ function line(r: GearRow) {
         effect: effect(r),
         state: !!r.state,
         dim: isDimmed(props.group!.id, r),
-        inBase: r.inBase && !props.group!.inBase,
-        unmapped: r.pet ? 0 : r.unmapped,
     };
 }
 /** The rows of the selected group, each with what it gives; the pet house slots come last, under a heading. */
 const sections = computed(() => {
     const rows = props.group?.rows ?? [];
     return [
-        { heading: '', note: '', rows: rows.filter(r => !r.pet).map(line) },
-        { heading: '寵物小屋', note: '同一種素質只算最高的小屋', rows: rows.filter(r => r.pet).map(line) },
+        { heading: '', rows: rows.filter(r => !r.pet).map(line) },
+        { heading: '寵物小屋', rows: rows.filter(r => r.pet).map(line) },
     ].filter(s => s.rows.length);
+});
+/** What the folded list of the group needs; null for a group that is listed openly. */
+const folded = computed(() => {
+    const { group } = props;
+    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum } : null;
 });
 </script>
 
@@ -72,10 +76,10 @@ const sections = computed(() => {
     <div class="title" data-detail-title>{{ title }}</div>
 
     <template v-if="kind === 'p'">
+      <div v-if="row?.note" data-note>{{ row.note }}</div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
-      <div v-for="(t, i) in row?.open" :key="`open:${i}`" class="dim" data-condition>假設條件成立：{{ t }}</div>
-      <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符，未計入{{ t && `：${t}` }}</div>
+      <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>
     </template>
 
     <template v-else-if="kind === 'ogham'">
@@ -90,7 +94,6 @@ const sections = computed(() => {
 
     <template v-else-if="kind === 'totem'">
       <div v-for="line in statLines(row!.stats)" :key="line">{{ line }}</div>
-      <div v-if="row!.unmapped" class="dim">另有 {{ row!.unmapped }} 項未計入</div>
       <ItemTip v-if="tip" :tip="tip" />
     </template>
 
@@ -99,15 +102,15 @@ const sections = computed(() => {
         <div>{{ farmLine.value }}</div>
         <div v-if="farmLine.hint" class="dim">{{ farmLine.hint }}</div>
       </template>
-      <div v-if="note" class="dim" data-detail-note>{{ note }}</div>
-      <template v-for="s in sections" :key="s.heading">
-        <h4 v-if="s.heading">{{ s.heading }}</h4>
-        <div v-if="s.note" class="dim note" data-pet-note>{{ s.note }}</div>
-        <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
-          <span>{{ r.name }}<span v-if="r.inBase" class="dim">（{{ IN_BASE_LABEL }}）</span></span>
-          <span :class="{ dim: r.state }">{{ r.effect }}<span v-if="r.unmapped" class="dim">　另有 {{ r.unmapped }} 項未計入</span></span>
-        </div>
-      </template>
+      <component :is="folded ? FoldedList : 'div'" v-bind="folded">
+        <template v-for="s in sections" :key="s.heading">
+          <h4 v-if="s.heading">{{ s.heading }}</h4>
+          <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
+            <span>{{ r.name }}</span>
+            <span :class="{ dim: r.state }">{{ r.effect }}</span>
+          </div>
+        </template>
+      </component>
       <div v-if="!sections.length && kind !== 'farm'" class="dim">—</div>
       <template v-if="kind === 'skill' && skills?.length">
         <h4>目前秘法技能</h4>
@@ -128,6 +131,5 @@ const sections = computed(() => {
 }
 h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weight: normal; color: var(--c-text-dim); }
 .dim { color: var(--c-text-dim); }
-.note { font-size: var(--fs-sm); }
 .detail :deep(.item-tip) { max-width: none; margin-top: var(--space-3); }
 </style>

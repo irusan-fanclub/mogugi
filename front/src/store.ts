@@ -4,7 +4,7 @@ import { ActorManager } from '@/eventActor';
 import { DamageCollectorManager } from '@/actionCollector';
 import type { TuairimReading } from '@/lib/tuairim';
 import type { FarmRecord } from '@/lib/characterInfo';
-import type { ownerCondition, ownerEquipmentItem, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
+import type { ownerCondition, ownerEquipmentItem, ownerMagicCircles as OwnerMagicCircles, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
 import { effectiveBossRaces, addBossRace, removeBossRace, hasBossRaceOverrides, type BossRaceOverrides } from '@/lib/bossRaces';
 import { settingsStorage } from '@/lib/settingsStorage';
 import { isTargetSort, type TargetSort } from '@/lib/targets';
@@ -69,6 +69,8 @@ export const captureStatus = ref<CaptureStatus | null>(null);
 export const ownerEquipment = ref<ownerEquipmentItem[]>([]);
 /** Null until read; empty means read and none. */
 export const ownerTotems = ref<ownerEquipmentItem[] | null>(null);
+/** Null until read. */
+export const ownerMagicCircles = ref<OwnerMagicCircles | null>(null);
 export const ownerStats = ref<ownerPanel | null>(null);
 export const ownerProfile = ref<OwnerProfile | null>(null);
 /** Null until received; empty means read and none. */

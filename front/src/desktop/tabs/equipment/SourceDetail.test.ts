@@ -1,18 +1,22 @@
 // @vitest-environment happy-dom
-import { describe, it, expect } from 'vitest';
+import { afterEach, beforeEach, describe, it, expect } from 'vitest';
 import { mount } from '@vue/test-utils';
 import SourceDetail from './SourceDetail.vue';
 import type { GearGroup, GearRow } from '@/lib/gearModel';
+import { resetSettingsForTest, saveSetting } from '@/lib/settingsStorage';
 
 const row = (over: Partial<GearRow>): GearRow => (
-    { key: 'farm:0', label: '農場', name: '示範模型', inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+    { key: 'farm:0', label: '農場', name: '示範模型', stats: {}, unmapped: 0, covered: false, pet: false, ...over });
 const mountDetail = (rows: GearRow[]) => {
-    const group: GearGroup = { id: 'farm', label: '農場物品', inBase: false, rows, sum: {} };
+    const group: GearGroup = { id: 'farm', label: '農場物品', rows, sum: {} };
     return mount(SourceDetail, { props: { group, tip: null, farm: null, skills: null, runes: null, worn: true } });
 };
 const detail = (rows: GearRow[]) => mountDetail(rows).findAll('[data-source-row]');
 
 describe('SourceDetail', () => {
+    beforeEach(() => saveSetting('equipmentOpenLists', ['farm']));
+    afterEach(resetSettingsForTest);
+
     it('dims a farm model that a better one overrides, and says so', () => {
         const [used, covered] = detail([
             row({ stats: { str: 7 } }),
@@ -48,11 +52,8 @@ describe('SourceDetail', () => {
         // The name already tells the effect.
         expect(used!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 2 格：敏捷 +3', '']);
         expect(view.findAll('h4').map(h => h.text())).toEqual(['寵物小屋']);
-        expect(view.find('[data-pet-note]').text()).toBe('同一種素質只算最高的小屋');
-        expect(view.find('[data-pet-note]').classes()).toContain('dim');
         expect(view.html().indexOf('<h4')).toBeGreaterThan(view.html().indexOf('示範模型'));
         const plain = mountDetail([row({ stats: { str: 7 } })]);
         expect(plain.findAll('h4')).toEqual([]);
-        expect(plain.find('[data-pet-note]').exists()).toBe(false);
     });
 });

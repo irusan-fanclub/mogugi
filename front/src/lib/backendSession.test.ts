@@ -12,7 +12,7 @@ vi.mock('@/lib/socketClient', () => ({
 
 import { createBackendSession, loadJsonData } from '@/lib/backendSession';
 import {
-    appEvent, actorManager, dcManager, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    appEvent, actorManager, dcManager, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems,
     setTimeRange, timeRangeMin, tuairim,
 } from '@/store';
 import { computeCCCoverage } from '@/lib/conditionCoverage';
@@ -78,10 +78,12 @@ describe('createBackendSession', () => {
     it('keeps the totem list from the equipment event until a session reset', () => {
         createBackendSession({ url: 'u', history: false });
         const totem = { pocket: 115, eid: '2', item: {} };
-        sockets[0].onEvent([{ EventId: 23, At: 1, Id: '7', Items: [], Totems: [totem] }]);
+        sockets[0].onEvent([{ EventId: 23, At: 1, Id: '7', Items: [], Totems: [totem], MagicCircles: { at: 1, sets: [] } }]);
         expect(ownerTotems.value).toEqual([totem]);
+        expect(ownerMagicCircles.value).toEqual({ at: 1, sets: [] });
         sockets[0].onEvent([{ EventId: -2, At: 2, Id: '0', Reason: 'channel_switch' }]);
         expect(ownerTotems.value).toBeNull();
+        expect(ownerMagicCircles.value).toBeNull();
     });
 
     describe('owner change', () => {

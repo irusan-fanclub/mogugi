@@ -54,6 +54,7 @@ export interface GearPanel {
         magicDefense?: GearPart;
         magicProtection?: GearPart;
         armorPierce?: GearPart;
+        critRate?: GearPart;
         base?: Record<string, number>;
         weaponAttack?: Record<string, GearPart>;
     };

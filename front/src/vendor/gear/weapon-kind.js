@@ -28,6 +28,25 @@ const older = new Map(Object.entries(OLDER).flatMap(([kind, ids]) => ids.split('
   return Array.from({ length: to - from + 1 }, (_, i) => [from + i, kind]);
 })));
 
+// Bows and crossbows share a prefix and a formula, but not their mastery skill. Kind 103 and these older ones are atlatls.
+const ATLATL = '40181-40182 40239 41057 41089 44044';
+const CROSSBOW = '40031 40220 40400 40513 40561 40611 40633 40831 40880-40881 40886 40932 40957 41031-41032 41082 41206 41315 41418 41431 41587 '
+  + '41596 46086 142102-142103 152102-152103 1040003 1040008 1040012-1040014 1040017-1040018 1040021 1040025 1040027-1040028 1040031-1040032 '
+  + '1040034 1040042 1040045-1040046 1040055 1040058 1040061 1040066-1040067 1040069-1040070 1040073 1040078-1040079 1040082-1040083 '
+  + '1040086-1040087 1040089 1040091 1040093-1040094 1040098 1040100 1040102-1040103 1040107 1040114 1040116 1040118 1040122-1040125';
+const idsOf = (text) => new Set(text.split(' ').flatMap((range) => {
+  const [from, to = from] = range.split('-').map(Number);
+  return Array.from({ length: to - from + 1 }, (_, i) => from + i);
+}));
+const atlatls = idsOf(ATLATL);
+const crossbows = idsOf(CROSSBOW);
+
+/** 'bow' or 'crossbow'; null for anything else. */
+export function bowKind(itemId) {
+  if (weaponKind(itemId) !== 'range' || atlatls.has(itemId) || Math.floor(itemId / 10000) === 103) return null;
+  return crossbows.has(itemId) ? 'crossbow' : 'bow';
+}
+
 /** 'range' | 'handle' | 'lance' | 'knuckle' | 'dualGun' | 'shuriken' | 'chainBlade', or 'melee' for all others and bare hands. */
 export function weaponKind(itemId) {
   return older.get(itemId) ?? BY_PREFIX[Math.floor(itemId / 10000)] ?? 'melee';

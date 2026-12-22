@@ -2,12 +2,10 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import {
     adaptRows, blankModel, gearModel, isDimmed, loadGearTables, REWORDED, unreadSources, type GearRow,
 } from './gearModel';
-import { buildGear, type GearInput } from './gearCode';
+import { type GearInput } from './gearCode';
 import { MabiDB } from '@/mabidb';
 import { query } from '@/lib/sqliteDb';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
-import { normalizeGear } from '@/vendor/gear/normalize.js';
-import { sourceTable } from '@/vendor/gear/total.js';
 import type { ownerEquipmentItem, ownerPanel, ownerProfile } from '@/protocols';
 import code from '@/vendor/gear/fixture/code.txt?raw';
 import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
@@ -23,7 +21,7 @@ async function inflateToText(base64url: string): Promise<string> {
 }
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
-    name: 'x', panel: null, profile: null, equipment: [], totems: null, farm: null, conditions: null,
+    name: 'x', panel: null, profile: null, equipment: [], totems: null, magicCircles: null, farm: null, conditions: null,
     version: 'v1', now: new Date(2026, 0, 1),
     ...over,
 });
@@ -66,6 +64,8 @@ describe('texts about a pasted code', () => {
     it('are all reworded: the vendored source has no other one', () => {
         expect(Object.keys(vendored).length).toBeGreaterThan(0);
         for (const [file, source] of Object.entries(vendored)) {
+            // Vendored for its number format only (circles.js); none of its texts is shown.
+            if (file.endsWith('/detail.js')) continue;
             const code = source.replace(/\/\*[\s\S]*?\*\/|(^|\s)\/\/.*$/gm, '');
             const rest = Object.keys(REWORDED).reduce((text, known) => text.split(`'${known}'`).join(''), code);
             expect(rest.split('\n').filter(line => line.includes('代碼')), file).toEqual([]);
@@ -78,12 +78,10 @@ describe('texts about a pasted code', () => {
         const texts = (pierce?: number[]) => {
             const panel = { charType: 10001, parts: parts(pierce) } as unknown as ownerPanel;
             const model = gearModel(input({ panel }), emptyData(), 0);
-            return [...model.groups.map(g => g.note), ...rowsOf(model).flatMap(r => [r.label, r.name])];
+            return [...model.groups.map(g => g.label), ...rowsOf(model).flatMap(r => [r.label, r.name])];
         };
-        expect(texts([3])).toContain('由封包帶入');
         expect(texts()).toContain('沒讀到，當作 0');
         expect([...texts([3]), ...texts()].filter(t => t?.includes('代碼'))).toEqual([]);
-        expect(group(gearModel(input(), emptyData(), 0), 'eweca').note).toBe('由封包帶入');
     });
 });
 
@@ -172,7 +170,7 @@ describe('gearModel', () => {
     it('uses weapon set I for 0 and II for 1', () => {
         const equipment = [worn(10, 1), worn(11, 2)];
         const main = (set: 0 | 1) => group(gearModel(input({ equipment }), emptyData(), set), 'weapon').rows[0]!;
-        expect(main(0)).toMatchObject({ key: 'p:10', pocket: 10, itemId: 1, name: null, inBase: false, unmapped: 0 });
+        expect(main(0)).toMatchObject({ key: 'p:10', pocket: 10, itemId: 1, name: null, unmapped: 0 });
         expect(main(1)).toMatchObject({ key: 'p:11', pocket: 11, itemId: 2 });
     });
 
@@ -196,7 +194,7 @@ describe('gearModel', () => {
     it('marks a farm row that a better model overrides', () => {
         const row = (over: { covered?: boolean }) => ({ label: '農場', name: '示範模型', stats: {}, ...over });
         const rows = adaptRows({
-            id: 'farm', name: '農場物品', sum: {}, inBase: false,
+            id: 'farm', name: '農場物品', sum: {},
             rows: [row({}), row({ covered: true })],
         }, new Map(), [], []);
         expect(rows.map(r => r.covered)).toEqual([false, true]);
@@ -209,13 +207,28 @@ describe('gearModel', () => {
         expect(group(model, 'totem').rows.map(r => r.key)).toEqual(['totem:t2']);
     });
 
-    it('marks a group inBase only when it has rows and all of them are', () => {
-        const profile = { skillRanks: { 100: 1 } } as unknown as ownerProfile;
+    it('takes the base apart, up to what the server sends, and lists the skills beside the groups', () => {
+        const profile = { trainingTalent: 17, skillRanks: { 100: 1 } } as unknown as ownerProfile;
         const data = buildGearData({ skill_rank: [{ skill_id: 100, skill_level: 1, race: 'base', bonus_str: 3 }] });
-        const model = gearModel(input({ profile }), { data }, 0);
-        expect(group(model, 'skill').inBase).toBe(true);
-        expect(group(model, 'farm')).toMatchObject({ rows: [], inBase: false });
-        expect(group(model, 'armour').inBase).toBe(false);
+        const panel = { level: 11, exploLevel: 3, parts: { str: [100, 0, 0, 0, 0] } } as unknown as ownerPanel;
+        const model = gearModel(input({ profile, panel }), { data }, 0);
+        const base = model.groups[0]!;
+        expect([base.id, base.label, base.sum]).toEqual(['base', '基礎值', { str: 100 }]);
+        // Start 55; ten and two levels of 0.75 and 0.25 for 雙槍手; the rest is not explained.
+        expect(base.rows.map(r => [r.name, r.stats.str])).toEqual([
+            ['初始值', 55], ['等級 11', 10], ['探險等級 3', 2], ['技能加成', 3], ['秘法等級加成', undefined], ['未知差值', 30],
+        ]);
+        expect(model.totals.str.value).toBe(100);
+        expect(model.groups.some(g => g.id === 'skill')).toBe(false);
+        expect(model.lists.map(g => [g.id, g.label, g.sum])).toEqual([['skill', '技能加成', { str: 3 }], ['arcana', '秘法等級加成', {}]]);
+    });
+
+    it('notes the level of a relic beside it, or that it cannot be told', () => {
+        const data = buildGearData({ optionset: [{ optionset_id: 73027, local_name: '示範', description: '', option_list: 'relic_of_murias, 1.5, 59120, 1, 100' }] });
+        const relic = (pocket: number, value: number) =>
+            ({ pocket, eid: `e${pocket}`, item: { id: 9, metadata: 'IMROM:4:73027;', relicEffects: [{ code: 1, value }] } }) as unknown as ownerEquipmentItem;
+        const rows = group(gearModel(input({ equipment: [relic(32, 1350), relic(33, 1351)] }), { data }, 0), 'relic').rows;
+        expect(rows.map(r => r.note)).toEqual(['等級 9', '等級不明', undefined, undefined]);
     });
 
     it('adds the blessing stage and the event condition of the gear code', () => {
@@ -225,9 +238,9 @@ describe('gearModel', () => {
         const data = buildGearData({ character_condition: [{ condition_id: 1175, local_name: '示範活動' }] });
         const model = gearModel(input({ panel, profile, conditions }), { data }, 0);
         const five = (n: number) => ({ str: n, int: n, dex: n, will: n, luck: n });
-        expect(group(model, 'blessing')).toMatchObject({ label: '布蘿妮的祝福', note: '由封包帶入', sum: five(3) });
+        expect(group(model, 'blessing')).toMatchObject({ label: '布蘿妮的祝福', sum: five(3) });
         expect(group(model, 'condition')).toMatchObject({
-            label: '活動增益', note: '目前的狀態，到期就沒有', sum: { ...five(36), attackMax: 42 },
+            label: '活動增益', sum: { ...five(36), attackMax: 42 },
             rows: [{ label: '活動期間', name: '示範活動' }],
         });
         expect(model.totals.str.value).toBe(139);
@@ -240,7 +253,51 @@ describe('gearModel', () => {
         }
     });
 
-    it('lists on a row the conditions taken as met and the lines that do not count', () => {
+    it('tells the battle service as a multiplier, not as extra damage', () => {
+        const model = gearModel(input({ conditions: [{ id: 747, params: '' }] }), { data: buildGearData({}) }, 0);
+        const g = group(model, 'condition');
+        expect(g?.rows.map(r => [r.name, r.stats, r.extra])).toEqual([['優質戰鬥服務', {}, '最終傷害 ×1.01']]);
+        expect(g?.sum.extraDamage).toBeUndefined();
+    });
+
+    describe('multipliers of the finished damage', () => {
+        const until = 'FL_BonusDamage0:8:63933692400000;FL_BonusDamage0_t:s:x;'; // 2026-12-24 07:00 in Taiwan
+        const at = (now: string, set: 0 | 1 = 0) => gearModel(input({
+            now: new Date(now), conditions: [{ id: 747, params: '' }],
+            equipment: [10, 12, 51].map(pocket => ({
+                pocket, eid: `e${pocket}`, item: pocket === 51 ? { id: 85629 } : { id: 1, metadata: until },
+            })) as never,
+        }), { data: buildGearData({}) }, set);
+        const note = (m: ReturnType<typeof at>, pocket: number) =>
+            m.groups.flatMap(g => g.rows).find(r => r.key === `p:${pocket}`)?.note;
+
+        it('lists each by itself and all together, and none as extra damage', () => {
+            const model = at('2026-12-24T06:59:59+08:00');
+            expect(model.finalDamage).toEqual([
+                { label: '工匠額外傷害', value: '×1.03' }, { label: '達可達的強力威光', value: '×1.05' },
+                { label: '優質戰鬥服務', value: '×1.01' }, { label: '最終傷害合計', value: '×1.0923' },
+            ]);
+            expect(model.totals.extraDamage.value ?? 0).toBe(0);
+            expect(note(model, 10)).toBe('工匠額外傷害　最終傷害 ×1.03（到 2026-12-24 07:00）');
+            expect(note(model, 12)).toBeUndefined();
+            expect(note(model, 51)).toBe('所有攻擊　最終傷害 ×1.05');
+        });
+        it('does not count the artisan bonus once its time is over, and says so', () => {
+            const model = at('2026-12-24T07:00:00+08:00');
+            expect(model.finalDamage.map(f => f.label)).toEqual(['達可達的強力威光', '優質戰鬥服務', '最終傷害合計']);
+            expect(note(model, 10)).toBe('工匠額外傷害　已過期（2026-12-24）');
+        });
+        it('takes the artisan bonus from the main hand of the chosen set only', () => {
+            expect(at('2026-12-22T12:00:00+08:00', 1).finalDamage.map(f => f.label)).not.toContain('工匠額外傷害');
+        });
+        it('has no line for all of them when there is one, and none without any', () => {
+            const one = gearModel(input({ conditions: [{ id: 747, params: '' }] }), { data: buildGearData({}) }, 0);
+            expect(one.finalDamage).toEqual([{ label: '優質戰鬥服務', value: '×1.01' }]);
+            expect(gearModel(input({}), { data: buildGearData({}) }, 0).finalDamage).toEqual([]);
+        });
+    });
+
+    it('lists on a row the lines that do not count', () => {
         const data = buildGearData({ optionset: [{
             optionset_id: 9, local_name: '示範賦予', description: '示範甲時力量+5\n示範乙時力量+7', option_list: '',
         }] });
@@ -251,9 +308,8 @@ describe('gearModel', () => {
         const model = gearModel(input({ equipment, conditions: [] }), { data }, 0);
         const head = rowsOf(model).find(r => r.key === 'p:8')!;
         expect(head.stats).toEqual({ str: 5 });
-        expect(head.open).toEqual(['示範甲時力量+5']);
         expect(head.inactive).toEqual(['示範乙時力量+7']);
-        expect(rowsOf(model).filter(r => r.open || r.inactive)).toHaveLength(1);
+        expect(rowsOf(model).filter(r => r.inactive)).toHaveLength(1);
     });
 
     it('adds a row of its own for the bullets of the gun, beside the weapon on the same pocket', () => {
@@ -261,11 +317,11 @@ describe('gearModel', () => {
             id: 1, metadata: 'GBAMAX:4:30;GBAMIN:4:20;',
         } as ownerEquipmentItem['item'] }];
         const rows = (set: 0 | 1) => group(gearModel(input({ equipment }), emptyData(), set), 'weapon').rows;
-        const bullets = rows(0).find(r => r.label === '子彈（假設已裝填）')!;
+        const bullets = rows(0).find(r => r.label === '子彈')!;
         expect(bullets).toMatchObject({ key: 'p:10:2', name: null, stats: { attackMax: 30, attackMin: 20 } });
         expect(isDimmed('weapon', bullets)).toBe(false);
         expect(rows(0)[0]!.key).toBe('p:10');
-        expect(rows(1).map(r => r.label)).not.toContain('子彈（假設已裝填）');
+        expect(rows(1).map(r => r.label)).not.toContain('子彈');
     });
 
     const enchanted = (pocket: number) => ({ pocket, eid: `e${pocket}`, item: {
@@ -279,27 +335,15 @@ describe('gearModel', () => {
     it('tells no condition of the weapon set that is not held, until the sets are switched', () => {
         const equipment = [enchanted(11)];
         const told = (set: 0 | 1) => rowsOf(gearModel(input({ equipment, conditions: [] }), { data: conditional() }, set))
-            .filter(r => r.open || r.inactive).map(r => [r.key, r.open?.length, r.inactive?.length]);
+            .filter(r => r.inactive).map(r => [r.key, r.inactive!.length]);
         expect(told(0)).toEqual([]);
-        expect(told(1)).toEqual([['p:11', 1, 1]]);
+        expect(told(1)).toEqual([['p:11', 1]]);
     });
 
     it('drops the condition texts from a blank model', () => {
         const model = gearModel(input({ equipment: [enchanted(8)], conditions: [] }), { data: conditional() }, 0);
-        expect(rowsOf(model).some(r => r.open && r.inactive)).toBe(true);
-        expect(rowsOf(blankModel(model)).filter(r => 'open' in r || 'inactive' in r)).toEqual([]);
-    });
-
-    it('does not show a condition clause that is plain ASCII', () => {
-        const data = buildGearData({ optionset: [{
-            optionset_id: 9, local_name: '示範賦予', description: '',
-            option_list: ': IsSupportRace(2) : SetParamOnEquip(Str, +5);',
-        }] });
-        const equipment = [{ pocket: 8, eid: 'e8', item: {
-            id: 1, enchantPrefix: 9, prefixEffects: [{ code: 10, value: 5, condSkill: 2 }],
-        } as unknown as ownerEquipmentItem['item'] }];
-        const head = rowsOf(gearModel(input({ equipment }), { data }, 0)).find(r => r.key === 'p:8')!;
-        expect(head.open).toEqual(['條件不明']);
+        expect(rowsOf(model).some(r => r.inactive)).toBe(true);
+        expect(rowsOf(blankModel(model)).filter(r => 'inactive' in r)).toEqual([]);
     });
 
     it('gives no text for an unmet condition it cannot put into words', () => {
@@ -315,7 +359,6 @@ describe('gearModel', () => {
         const model = gearModel(input({ equipment, profile, conditions: [] }), { data }, 0);
         const head = rowsOf(model).find(r => r.key === 'p:8')!;
         expect(head.inactive).toEqual(['', '']);
-        expect(head.open).toBeUndefined();
     });
 
     // One line that cannot be told and one the character does not meet.
@@ -324,29 +367,30 @@ describe('gearModel', () => {
         ({ pocket, eid: `e${pocket}`, item: { id: 1, ...over } as unknown as ownerEquipmentItem['item'] });
     const told = (equipment: ownerEquipmentItem[], set: 0 | 1 = 0) => rowsOf(
         gearModel(input({ equipment, conditions: [] }), emptyData(), set),
-    ).filter(r => r.open || r.inactive).map(r => [r.key, r.open?.length ?? 0, r.inactive?.length ?? 0]);
+    ).filter(r => r.inactive).map(r => [r.key, r.inactive!.length]);
 
     it('tells the conditions of upgrade, holy fire and artisan lines on the row of their item', () => {
         const all = { upgradeEffects: judged(), fireEffects: judged(), artisanEffects: judged() };
         // A weapon, an armour, an aura and a relic that does not work.
         const equipment = [10, 8, 51, 32].map(pocket => upgraded(pocket, all));
-        // Artisan lines count on weapons and armour only; the relic assumes nothing.
-        expect(told(equipment)).toEqual([['p:10', 3, 3], ['p:8', 3, 3], ['p:32', 0, 2], ['p:51', 2, 2]]);
-
-        const gear = normalizeGear(buildGear(input({ equipment, conditions: [] })));
-        const assumed = sourceTable(gear, emptyData().data).groups
-            .flatMap(g => g.rows).reduce((n, r) => n + (r.assumed ?? 0), 0);
-        expect(told(equipment).reduce((n, [, open]) => n + (open as number), 0)).toBe(assumed);
+        // Artisan lines count on weapons and armour only; the relic does not work.
+        expect(told(equipment)).toEqual([['p:10', 3], ['p:8', 3], ['p:32', 2], ['p:51', 2]]);
     });
 
     it('tells an artisan line that is the only one of its item', () => {
-        expect(told([upgraded(5, { artisanEffects: judged() })])).toEqual([['p:5', 1, 1]]);
+        expect(told([upgraded(5, { artisanEffects: judged() })])).toEqual([['p:5', 1]]);
     });
 
     it('tells no upgrade or artisan condition of the weapon set that is not held', () => {
         const equipment = [upgraded(11, { upgradeEffects: judged(), artisanEffects: judged() })];
         expect(told(equipment, 0)).toEqual([]);
-        expect(told(equipment, 1)).toEqual([['p:11', 2, 2]]);
+        expect(told(equipment, 1)).toEqual([['p:11', 2]]);
+    });
+
+    it('marks a special upgrade without figures, and no other row', () => {
+        const equipment = [upgraded(10, { special: { type: 1024, level: 99 }, artisanEffects: [{ code: 10, value: 5 }] })];
+        const rows = rowsOf(gearModel(input({ equipment }), emptyData(), 0));
+        expect(rows.filter(r => r.noFigure).map(r => r.label)).toEqual(['特殊改造']);
     });
 
     it('gives the erg, special upgrade and artisan rows of a weapon keys of their own', () => {
@@ -395,7 +439,7 @@ describe('gearModel', () => {
 
 describe('farm rows', () => {
     const row = (over: Partial<GearRow>): GearRow => (
-        { key: 'farm:0', label: '農場', name: null, inBase: false, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
+        { key: 'farm:0', label: '農場', name: null, stats: {}, unmapped: 0, covered: false, pet: false, ...over });
 
     it('keeps a house slot bright when its pet gives an effect without a stat column', () => {
         expect(isDimmed('farm', row({ pet: true, unmapped: 1 }))).toBe(false);
@@ -428,7 +472,7 @@ describe('farm rows', () => {
 
     it('marks the pet house slots by the key of the module', () => {
         const slot = (key?: string) => ({ label: '農場', name: null, stats: {}, key });
-        const rows = adaptRows({ id: 'farm', name: '農場物品', inBase: false, sum: {},
+        const rows = adaptRows({ id: 'farm', name: '農場物品', sum: {},
             rows: [slot('item:1'), slot('pet:602:1')] }, new Map(), [], []);
         expect(rows.map(r => r.pet)).toEqual([false, true]);
     });

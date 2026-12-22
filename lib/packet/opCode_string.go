@@ -26,6 +26,7 @@ var OpCodeStringMap = map[uint32]string{
 	0x59E7:    "OpcodeUnequipment",
 	0x5BD4:    "OpcodeItemRecordSingle",
 	0x5BD5:    "OpcodeItemDurabilityUpdate",
+	0x5BEB:    "OpcodeClientOption",
 	0x6599:    "OpcodeSetLocation",
 	0x659B:    "OpcodeForceWalk",
 	0x65AF:    "OpcodeFlying",

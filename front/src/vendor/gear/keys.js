@@ -5,18 +5,20 @@
 /** Rolled points of a set element are in SI_<value>; by element name. iruneko itemrecord-metadata.md. */
 export const SET_ROLLS = {
   dodge_enhance: 'DGE', magnumshot_enhance: 'MSE', supportshot_enhance: 'SSE', healing_enhance: 'HE', mana_saving: 'MS', fast_attack: 'FA',
-  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_5: 'PR5', stompdefence: 'SD',
+  stamina_saving: 'SS', all_alchemy_damage: 'AAD', attackdelay: 'AD', bombexpert: 'BE', pierce_regist_2: 'PR2', pierce_regist_5: 'PR5', stompdefence: 'SD',
   // Matched by their ranges: 3-5, 1-3 and 2-4 points on the gaius destruction pieces.
   continuityattack_probability: 'CAP', fleetness_duration: 'FD', weaknesspierce_duration: 'WPD',
 };
 
 /** metadata of items. MIESBG is only shown; the rest is used in calculations.
+ * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
- * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust. */
+ * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust.
+ * FL_BonusDamage0 is when the artisan bonus of a weapon ends: ms since the year 1, Taiwan time. */
 export const ITEM_KEYS = new RegExp(`^(?:${[
-  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI',
+  'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
-  'EHLV', 'EHTY', 'MIESBG',
+  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0',
 ].join('|')})$`);
 
 /**
@@ -28,8 +30,8 @@ export const ITEM_KEYS = new RegExp(`^(?:${[
  */
 export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
 
-/** metadata of totems */
-export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG)|IMITAAD|IMITBD|IMITCD|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+/** metadata of totems. Only activated totems are in a code. IMITHE, IMITMBD and IMITMBF (healing and music) have no column: they are only counted. */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[DF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 
 /** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
@@ -37,17 +39,27 @@ export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
 /** params of conditions, by condition id. Other conditions are only looked up by id. */
 export const CONDITION_KEYS = { 1175: /^\d+$/ };
 
+/**
+ * magicCircles: { setsAt, sets: [[cell x 3] x 4] }, the magic circle sets of the client settings (mcsetlist) in the order of the game.
+ * A cell is { ability, level }, the MCAID and MCELV of the circle, or null when empty; { ability: 0, level: 0 } when its item was not
+ * found. Nothing else of the item goes in: no entity id, maker, designer or owner. Left out when the settings were not read, which
+ * leaves the numbers to the player; four empty sets mean there is no circle. Anything but 4 x 3 of these drops the whole field.
+ * setsAt: when the settings came in, at login: local time as YYYY-MM-DDThh:mm:ss, with +hh:mm or Z when known. Optional; in any other form
+ * it is dropped alone.
+ */
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 
 // Type codes of the game. 8 is 64 bits wide and often an entity id, and s is any text: only pet slots, whose value is not kept, may have
-// them, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
+// them, FL_BonusDamage0 is an 8 that must look like a time, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
 const TYPES = /^[1248fsb]$/;
 const PLAIN_TYPES = /^[124fb]$/;
 
 /** The value a code may hold for a key, or null. A pet slot only says whether it is taken. */
 function allowed(key, type, value) {
   if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
+  if (key === 'FL_BonusDamage0') return type === '8' && /^\d{14}$/.test(value) ? value : null; // an entity id has 16 digits
   if (key === 'MIESUI') return type === 's' && NUMBERS.test(value) ? value : null;
   return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
 }

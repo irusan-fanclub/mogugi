@@ -412,6 +412,21 @@ type EventOwnerEquipment struct {
 	EventBase
 	Items  []EquipmentItem
 	Totems []EquipmentItem // any pocket, ordered by EID; null until a snapshot is read
+	// Null until the snapshot and the login settings are read.
+	MagicCircles *OwnerMagicCircles `json:",omitempty"`
+}
+
+// MagicCircle is one drawn magic circle: its ability id and level.
+type MagicCircle struct {
+	Ability int `json:"ability"`
+	Level   int `json:"level"`
+}
+
+// OwnerMagicCircles is the character's magic circle sets as of the login at At.
+// A null cell is empty; ability 0 is a circle not found in the inventory.
+type OwnerMagicCircles struct {
+	At   int64              `json:"at"`
+	Sets [4][3]*MagicCircle `json:"sets"`
 }
 
 // EventOwnerStats carries the local character's derived stat panel; the

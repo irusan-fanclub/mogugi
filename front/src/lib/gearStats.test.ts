@@ -1,14 +1,14 @@
 import { describe, it, expect } from 'vitest';
-import { GEAR_COLUMNS, bigStats, fmtStat, statLines } from './gearStats';
+import { GEAR_COLUMNS, fmtStat, statLines } from './gearStats';
 
 describe('GEAR_COLUMNS', () => {
-    it('lists the 23 columns in the web page order', () => {
+    it('lists the 25 columns in the web page order', () => {
         expect(GEAR_COLUMNS.map(c => c.key)).toEqual([
             'attackMax', 'attackMin', 'magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth',
-            'critDamage', 'extraDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
             'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection',
         ]);
-        expect(GEAR_COLUMNS.filter(c => c.percent).map(c => c.key)).toEqual(['critDamage', 'extraDamage', 'balance']);
+        expect(GEAR_COLUMNS.filter(c => c.percent).map(c => c.key)).toEqual(['critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance']);
     });
 });
 
@@ -30,15 +30,5 @@ describe('statLines', () => {
     it('lists the stats in column order, without those that format as 0', () => {
         expect(statLines({ str: 34, attackMax: 72, dex: 0.4, critDamage: 0.04, extraDamage: 1.5 }))
             .toEqual(['最大傷害 72', '額外傷害 1.5%', '力量 34']);
-    });
-});
-
-describe('bigStats', () => {
-    it('follows the arcana', () => {
-        expect(bigStats(2)).toEqual(['magicAttack']);
-        expect(bigStats(3)).toEqual(['magicAttack']);
-        expect(bigStats(8)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth']);
-        expect(bigStats(7)).toEqual(['attackMax', 'attackMin']);
-        expect(bigStats(0)).toEqual(['attackMax', 'attackMin']);
     });
 });

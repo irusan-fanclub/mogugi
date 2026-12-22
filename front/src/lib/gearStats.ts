@@ -1,15 +1,15 @@
-// gearStats.ts — the 23 stat columns of the gear tab and how their values are shown (pure).
+// gearStats.ts — the 25 stat columns of the gear tab and how their values are shown (pure).
 import { displayed } from '@/vendor/gear/info.js';
 
 export type GearStatKey =
     | 'attackMax' | 'attackMin' | 'magicAttack'
     | 'alchemyFire' | 'alchemyWater' | 'alchemyWind' | 'alchemyEarth'
-    | 'critDamage' | 'extraDamage' | 'balance' | 'armorPierce'
+    | 'critRate' | 'critDamage' | 'extraDamage' | 'arcanaDamage' | 'balance' | 'armorPierce'
     | 'str' | 'int' | 'dex' | 'will' | 'luck'
     | 'life' | 'mana' | 'stamina'
     | 'defense' | 'protection' | 'magicDefense' | 'magicProtection';
 
-// Order and keys match the web page.
+// Order and keys match the module's STATS; the tab shows them grouped by columns.js.
 export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean }[] = [
     { key: 'attackMax', label: '最大傷害' },
     { key: 'attackMin', label: '最小傷害' },
@@ -18,8 +18,10 @@ export const GEAR_COLUMNS: { key: GearStatKey; label: string; percent?: boolean 
     { key: 'alchemyWater', label: '鍊金術傷害（水）' },
     { key: 'alchemyWind', label: '鍊金術傷害（風）' },
     { key: 'alchemyEarth', label: '鍊金術傷害（土）' },
+    { key: 'critRate', label: '暴擊率', percent: true },
     { key: 'critDamage', label: '暴擊傷害', percent: true },
     { key: 'extraDamage', label: '額外傷害', percent: true },
+    { key: 'arcanaDamage', label: '秘法額外傷害', percent: true },
     { key: 'balance', label: '平衡性', percent: true },
     { key: 'armorPierce', label: '防禦貫通' },
     { key: 'str', label: '力量' },
@@ -49,11 +51,4 @@ export function statLines(stats: Partial<Record<GearStatKey, number>>): string[]
         const text = fmtStat(key, stats[key]);
         return text === '—' || text === '0' || text === '0%' ? [] : [`${label} ${text}`];
     });
-}
-
-/** The attack stats shown large for the current arcana (0 = none). */
-export function bigStats(classId: number): GearStatKey[] {
-    if (classId === 2 || classId === 3) return ['magicAttack'];
-    if (classId === 8) return ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'];
-    return ['attackMax', 'attackMin'];
 }

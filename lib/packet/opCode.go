@@ -41,6 +41,7 @@ const (
 	OpcodeEquipmentChanged         OpCode = 23014 // 0x59e6
 	OpcodeUnequipment              OpCode = 23015 // 0x59e7
 	OpcodeItemRecordSingle         OpCode = 23508 // 0x5bd4 resend of one ItemRecord (same body as 0x59e0; pocket may be stale)
+	OpcodeClientOption             OpCode = 23531 // 0x5beb client settings kept by the server, sent once on login after the snapshot; see ParseMagicCircleSets
 	OpcodeItemDurabilityUpdate     OpCode = 23509 // 0x5bd5
 	OpcodeMissionState             OpCode = 22007 // (byte, long, string "enter_<code>", string) — mission enter, precedes the dynamic-region 26009
 	OpcodeMissionStart             OpCode = 45004 // (int missionId, int) — broadcast at dynamic-instance start, 2ms before 26009; id resolves via DungeonGuide. Not seen since the 2026-07-23 game update; 36000 kind-7 carries the id now

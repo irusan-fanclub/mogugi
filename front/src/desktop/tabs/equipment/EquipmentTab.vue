@@ -2,7 +2,7 @@
 import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap, skillNameMap,
-    ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerProfile, ownerStats, ownerTotems,
+    ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems,
 } from '@/store';
 import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
@@ -11,6 +11,7 @@ import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } fr
 import {
     OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
 } from '@/lib/gearModel';
+import { circleInfo } from '@/lib/magicCircles';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
 import type { GroupId } from '@/vendor/gear/total.js';
@@ -18,7 +19,9 @@ import DButton from '../../ui/DButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
 import { useContextMenu, type MenuItem } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
+import CircleDetail from './CircleDetail.vue';
 import CharacterInfo from './CharacterInfo.vue';
+import CritDetail from './CritDetail.vue';
 import GearCodeBar from './GearCodeBar.vue';
 import SourceBoard from './SourceBoard.vue';
 import SourceDetail, { type ArcanaSkill } from './SourceDetail.vue';
@@ -31,6 +34,7 @@ const toast = useToast();
 const live = computed(() => ({
     equipment: ownerEquipment.value,
     totems: ownerTotems.value,
+    magicCircles: ownerMagicCircles.value,
     panel: ownerStats.value,
     profile: ownerProfile.value,
     farm: ownerFarm.value,
@@ -39,7 +43,7 @@ const live = computed(() => ({
 // With auto-update off the page freezes on the last refresh.
 const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean => typeof v === 'boolean'));
 const frozen = shallowRef<typeof live.value>({
-    equipment: [], totems: null, panel: null, profile: null, farm: null, name: '',
+    equipment: [], totems: null, magicCircles: null, panel: null, profile: null, farm: null, name: '',
 });
 // Conditions change far more often, so they are kept apart from the rest: only the model and the code read them.
 const frozenConditions = shallowRef<typeof ownerConditions.value>(null);
@@ -105,7 +109,7 @@ const weaponSet = ref<0 | 1>(0);
 const cells = computed(() => buildBoard(data.value.equipment, weaponSet.value, deps.value, entries.value));
 const runes = computed(() => data.value.profile?.ogham ?? null);
 const worn = computed(() => !!data.value.profile || !!data.value.equipment.length);
-// The calculator does not use the time, so it is no dependency.
+// The time only tells whether the artisan bonus of a weapon is over, so it is read again with the next change.
 const model = computed(() => {
     const input = { ...gearInput.value, version: __APP_VERSION__, now: new Date() };
     const out = gearModel(input, tables.value ?? NO_TABLES, weaponSet.value);
@@ -113,15 +117,20 @@ const model = computed(() => {
 });
 // Worn items and totems go by the names the board shows.
 const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
+// The board and the detail show the single items where the table has only what they add up to.
+const sources = computed(() => {
+    const { lists } = model.value;
+    return [...lists, ...groups.value.filter(g => !lists.some(l => l.id === g.id))];
+});
 function named(row: GearRow): GearRow {
     let name: string | undefined;
     if (row.key.startsWith('totem:')) name = totems.value.find(t => row.key === `totem:${t.eid}`)?.name;
     else if (row.key === `p:${row.pocket}`) name = entries.value.get(row.pocket!)?.name;
     return name === undefined ? row : { ...row, name };
 }
-const assumed = computed(() => model.value.groups
-    .flatMap(g => g.rows).reduce((n, r) => n + (r.open?.length ?? 0), 0));
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
+
+const circles = computed(() => circleInfo(data.value.magicCircles, classId.value, (tables.value ?? NO_TABLES).data));
 
 /** Null when the arcana or the ranks were not read. */
 const skills = computed((): ArcanaSkill[] | null => {
@@ -134,15 +143,16 @@ const skills = computed((): ArcanaSkill[] | null => {
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
-const selectable = (id: string) => id === 'farm'
-    || (OTHER_SOURCES.includes(id as GroupId) && groups.value.some(g => g.id === id))
+const selectable = (id: string) => id === 'farm' || id === 'circles'
+    || (id === 'crit' && (model.value.crit?.cap.value ?? model.value.crit?.panel ?? null) !== null)
+    || (OTHER_SOURCES.includes(id as GroupId) && sources.value.some(g => g.id === id))
     || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
     ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
 // A source that disappeared must not take the selection back when it returns.
 watch(selected, id => { if (id !== picked.value) picked.value = null; });
 const selectedRow = computed(() => rows.value.find(r => r.key === selected.value));
-const selectedGroup = computed(() => groups.value.find(g => g.id === selected.value));
+const selectedGroup = computed(() => sources.value.find(g => g.id === selected.value));
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;
@@ -183,7 +193,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <span class="wip" data-wip>開發中</span>
       <DSwitch v-model="autoFetch" label="自動更新" />
       <DButton size="sm" data-refresh :disabled="autoFetch" @click="refresh">重新整理</DButton>
-      <span class="hint">關閉自動更新後，換裝不會反映到這頁，按重新整理才取得目前裝備。</span>
     </div>
 
     <GearCodeBar :input="gearInput" @copy="copy" />
@@ -198,12 +207,15 @@ function rowMenu(e: MouseEvent, row: GearRow) {
         <StatInfo
           :totals="model.totals"
           :class-id="classId"
+          :final-damage="model.finalDamage"
+          :crit="model.crit"
+          :crit-selected="selected === 'crit'"
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
           :unread="unread"
-          :assumed="assumed"
           @copy="copy"
+          @select-crit="picked = 'crit'"
         />
       </section>
       <section class="block">
@@ -211,9 +223,10 @@ function rowMenu(e: MouseEvent, row: GearRow) {
         <SourceBoard
           v-model:set="weaponSet"
           :cells="cells"
-          :groups="groups"
+          :groups="sources"
           :selected="selected"
           :farm="data.farm"
+          :circles="circles"
           :runes="runes"
           :read="!!data.profile && !!data.totems"
           :worn="worn"
@@ -225,7 +238,10 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <!-- Keyed so that another source starts scrolled to the top. -->
       <section :key="selected" class="block detail-block">
         <h3 data-block-title>明細</h3>
+        <CircleDetail v-if="selected === 'circles'" :circles="circles" :loading="!tables" />
+        <CritDetail v-else-if="selected === 'crit'" :crit="model.crit!" />
         <SourceDetail
+          v-else
           :row="selectedRow"
           :group="selectedGroup"
           :tip="selectedTip"
@@ -242,6 +258,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       :groups="groups"
       :totals="model.totals"
       :unclassified="model.unclassified"
+      :class-id="classId"
       :warning="warning"
       @row-menu="rowMenu"
     />
@@ -259,7 +276,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
     flex: none; padding: 0 var(--space-2); border: 1px solid var(--c-warn); border-radius: var(--radius);
     color: var(--c-warn); font-size: var(--fs-sm);
 }
-.hint { font-size: var(--fs-sm); color: var(--c-text-dim); }
 /* One column; two when both fit, never more. */
 .cols {
     display: grid;

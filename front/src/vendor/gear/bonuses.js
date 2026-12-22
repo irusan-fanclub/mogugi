@@ -1,10 +1,13 @@
 // Sources that need the gamedata tables. Each returns rows to list, with `effects` for the stat columns.
+import { RELICS } from './relics.js';
 import { armourKind } from './armour-kind.js';
+import { characterBase } from './base.js';
 import { CONDITION_KEYS, ITEM_KEYS, SET_ROLLS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { parseParams, paramToStat, LABEL } from './effects.js';
 import { ALCHEMY, PARAM, readLines, sumEffects } from './sources.js';
-import { raceOf } from './info.js';
+import { ewecaPart, raceOf } from './info.js';
+import { bowKind, weaponKind } from './weapon-kind.js';
 
 const list = (v) => (Array.isArray(v) ? v : []);
 const same = (stats, value) => stats.map((stat) => ({ stat, value }));
@@ -122,7 +125,8 @@ export function setList(items, data) {
   return rows.map(({ condition, ...r }) => r);
 }
 
-const STONE_STAT = ['str', 'int', 'dex', 'will', null]; // black gives life, mana and stamina; the split is unknown
+// Black gives its number to each of the three: it closes the gap of life, mana and stamina of one character.
+const STONE_STAT = [['str'], ['int'], ['dex'], ['will'], ['life', 'mana', 'stamina']];
 
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
 export function echoList(gear, data) {
@@ -130,9 +134,8 @@ export function echoList(gear, data) {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
     const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
-    const stat = STONE_STAT[colour];
     return {
-      pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: stat ? [{ stat, value: innate }] : [],
+      pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: same(STONE_STAT[colour] ?? [], innate),
       awakening: list(item.awakening).map((line) => effectLine(line, data)),
     };
   });
@@ -157,18 +160,52 @@ export function oghamList(gear, data) {
   });
 }
 
-/** Relics with an arcana skill bonus; value is the percentage shown in game. enabled: enchants on it only work with such an option. */
+/** The first three runes form a combination; its strength is the sum of their levels. Six characters: none fits with runes 1, 3 and 5. */
+export function oghamCombo(gear, data) {
+  const runes = [1, 2, 3].map((slot) => list(gear.ogham).find((o) => o.slot === slot));
+  if (runes.some((r) => !r)) return null;
+  const points = runes.reduce((n, r) => n + r.level, 0);
+  return data.oghamCombos.find((c) => c.class_id === gear.profile?.multiClass?.currentClassId
+    && [c.frame1_id, c.frame3_id, c.frame5_id].every((id, i) => id === runes[i].kind) && c.rarity_point === points) ?? null;
+}
+
+/** Option of a relic: relic_of_murias, share per level, skill, variable, unit of the shown number. */
+function relicOption(data, id) {
+  const option = data.optionsets[id];
+  const m = /relic_of_murias\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)/.exec(option?.option_list ?? '');
+  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
+}
+
+/** The code has the shown number only. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
+function relicLevel(value, step) {
+  const level = value / step;
+  const whole = Math.round(level);
+  return value !== null && step && Math.abs(level - whole) < 1e-6 && whole >= 1 && whole <= 10 ? whole : null;
+}
+
+/** Relics with an arcana skill bonus; value is the number shown in game. enabled: enchants on it only work with such an option. */
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
-    const option = data.optionsets[parseMeta(item.metadata, ITEM_KEYS).IMROM];
+    const optionId = Number(parseMeta(item.metadata, ITEM_KEYS).IMROM) || null;
+    const { option, skillId, variable, step } = relicOption(data, optionId);
     const value = list(item.relicEffects)[0]?.value ?? null;
-    const m = /relic_of_murias\s*,\s*[\d.]+\s*,\s*(\d+)\s*,\s*(\d+)/.exec(option?.option_list ?? '');
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
-      enabled: Boolean(Number(parseMeta(item.metadata, ITEM_KEYS).IMROM)),
+      enabled: optionId !== null, optionId,
       text: option ? String(option.description ?? '').replace('{0}', value ?? '?') : null,
-      skillId: m ? Number(m[1]) : null, variable: m ? Number(m[2]) : null, value,
+      skillId, variable, value, level: relicLevel(value, step),
     };
+  });
+}
+
+/** The three relics of the current arcana: { skillId, name, level }; 0 when not worn, null when it cannot be told. */
+export function arcanaRelics(gear, data) {
+  const id = gear.profile?.multiClass?.currentClassId;
+  const worn = relicList(gear, data);
+  return (Object.hasOwn(RELICS, id) ? RELICS[id] : []).map((optionId) => {
+    const { skillId } = relicOption(data, optionId);
+    const mine = worn.find((r) => r.optionId === optionId);
+    return { skillId, name: data.skills[skillId]?.local_name ?? `#${optionId}`, level: mine ? mine.level : Array.isArray(gear.items) ? 0 : null };
   });
 }
 
@@ -192,10 +229,8 @@ function egoEffects(ability, level, base) {
 }
 
 /** Abilities of each ego weapon in the code. */
-export function egoList(gear, data) {
-  const parts = gear.panel?.parts ?? {};
-  const base = { ...parts.base };
-  for (const k of ['str', 'int', 'dex', 'will', 'luck']) base[k] = parts[k]?.[0];
+export function egoList(gear, data, baseMode) {
+  const base = characterBase(gear, data, baseMode);
   return list(gear.egoWeapons).map(({ pocket, type, options }) => {
     const rows = String(options ?? '').split(',').filter(Boolean).map((pair) => {
       const [id, level] = pair.split(':').map(Number);
@@ -234,27 +269,33 @@ const GUARD = { defense: raised('防禦'), protection: raised('保護'), magicDe
 const PASSIVE = [
   { id: 20001, gives: BASIC }, { id: 59023, gives: BASIC }, { id: 23002, gives: { life: /生命值\s*\+\s*([\d.]+)/ } },
   { id: 27209, gives: MANA }, { id: 27211, gives: MANA }, { id: 58003, gives: GUARD },
+  // Two characters: the attack is in the server sum. The attack of the dual gun mastery is already in panel.parts.weaponAttack.
+  { id: 23060, gives: { attackMin: /遠距離攻擊最小傷害值?增加\s*([\d.]+)/, attackMax: /遠距離攻擊最大傷害值?增加\s*([\d.]+)/ }, weapon: 'bow' },
+  { id: 23061, gives: { attackMin: /遠距離攻擊最小傷害值?增加\s*([\d.]+)/, attackMax: /遠距離攻擊最大傷害值?增加\s*([\d.]+)/, critRate: /暴擊率?\s*\+\s*([\d.]+)/ }, weapon: 'crossbow' },
+  { id: 54302, gives: { critRate: /暴擊率\s*\+\s*([\d.]+)/ }, weapon: 'dualGun' },
   { id: 23019, gives: GUARD, armour: 'light' }, { id: 23018, gives: GUARD, armour: 'heavy' },
 ];
 
 /** Heavy armour takes a share of the dexterity from base, talents and eweca. Inferred from one giant, exact there. */
-function dexterityLost(text, gear, data) {
+function dexterityLost(text, gear, data, baseMode) {
   const share = Number(/敏捷\s*([\d.]+)\s*%\s*減少/.exec(text)?.[1]);
-  const parts = gear.panel?.parts?.dex;
-  if (!share || !Number.isFinite(parts?.[0])) return [];
+  const base = characterBase(gear, data, baseMode).dex;
+  if (!share || !Number.isFinite(base)) return [];
   const talents = talentList(gear, data).flatMap((t) => t.effects).filter((e) => e.stat === 'dex').reduce((sum, e) => sum + e.value, 0);
-  return [{ stat: 'dex', value: -round((parts[0] + talents + (parts[4] ?? 0)) * share / 100) }];
+  return [{ stat: 'dex', value: -round((base + talents + (ewecaPart(gear).dex ?? 0)) * share / 100) }];
 }
 
-export function passiveList(gear, data) {
+/** weaponId: the weapon in the main hand. */
+export function passiveList(gear, data, weaponId, baseMode) {
   const body = (Array.isArray(gear.items) ? gear.items : []).find((i) => i?.pocket === 5);
   const worn = armourKind(body?.item?.id);
-  return PASSIVE.flatMap(({ id, gives, armour }) => {
+  const held = bowKind(weaponId) ?? weaponKind(weaponId);
+  return PASSIVE.flatMap(({ id, gives, armour, weapon }) => {
     const level = gear.skillRanks?.[id];
-    if (!level || (armour && armour !== worn)) return [];
+    if (!level || (armour && armour !== worn) || (weapon && weapon !== held)) return [];
     const text = data.rank(id, level, raceOf(gear))?.effect_description ?? '';
     const effects = Object.entries(gives).map(([stat, pattern]) => ({ stat, value: Number(pattern.exec(text)?.[1]) })).filter((e) => e.value);
-    if (armour) effects.push(...dexterityLost(text, gear, data));
+    if (armour) effects.push(...dexterityLost(text, gear, data, baseMode));
     return effects.length ? [{ id, level, name: data.skills[id]?.local_name ?? `#${id}`, effects }] : [];
   });
 }
@@ -277,16 +318,17 @@ export function rarityEffects(worn, base) {
 const FIVE = ['str', 'int', 'dex', 'will', 'luck'];
 const MEDAL_STATS = {
   1: ['str'], 2: ['int'], 3: ['dex'], 4: ['will'], 5: ['luck'], 6: FIVE, 7: ['life'], 8: ['mana'], 9: ['stamina'], 10: ['life', 'mana', 'stamina'],
-  11: ['extraDamage'], 15: ['attackMax'], 16: ['magicAttack'], 17: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  11: ['extraDamage'], 15: ['attackMax'], 16: ['magicAttack'], 17: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'], 18: ['critRate'],
   19: ['defense'], 20: ['protection'], 21: ['magicDefense'], 22: ['magicProtection'],
 };
-const MEDAL_OTHERS = [12, 13, 14, 18]; // music effect and duration, speed, critical chance
+const MEDAL_OTHERS = [12, 13, 14]; // music effect and duration, speed
 const EVENT_MEDAL = 1175;
-export const BATTLE_SERVICE = 747; // its text: extra damage +1%
+export const BATTLE_SERVICE = 747; // bonusdmg="1" in CharacterCondition.xml
 
 /**
  * What conditions on the character give. Only the two that no other source holds: 324 and 388 are set effects,
  * 629 comes from titles, and those are counted there.
+ * finalDamage: % by which the row multiplies the finished damage. The client does that apart from the extra damage (iruneko bonus-damage.md).
  */
 export function conditionList(gear, data) {
   const at = (id) => list(gear.conditions).find((c) => c?.id === id);
@@ -299,6 +341,6 @@ export function conditionList(gear, data) {
     const unmapped = given.filter(([key]) => MEDAL_OTHERS.includes(key)).map(([key, value]) => `${key}:${value}`);
     if (Object.keys(effects).length || unmapped.length) rows.push({ label: '活動期間', name: name(EVENT_MEDAL), effects: Object.entries(effects).map(([stat, value]) => ({ stat, value })), unmapped });
   }
-  if (at(BATTLE_SERVICE)) rows.push({ label: '商城服務', name: name(BATTLE_SERVICE), effects: [{ stat: 'extraDamage', value: 1 }], unmapped: [] });
+  if (at(BATTLE_SERVICE)) rows.push({ label: '商城服務', name: name(BATTLE_SERVICE) ?? '優質戰鬥服務', effects: [], unmapped: [], finalDamage: 1 });
   return rows;
 }

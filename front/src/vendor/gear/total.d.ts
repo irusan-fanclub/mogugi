@@ -2,6 +2,7 @@
 import type { GearStatKey } from '@/lib/gearStats';
 import type { GearData } from './data.js';
 import type { StatTotal } from './info.js';
+import type { FinalDamage } from './final-damage.js';
 import type { Gear } from './normalize.js';
 import type { Effect } from './sources.js';
 
@@ -9,7 +10,7 @@ import type { Effect } from './sources.js';
 export type Stats = Partial<Record<GearStatKey, number>>;
 
 export type GroupId =
-    | 'weapon' | 'armour' | 'title' | 'relic' | 'echo' | 'ogham' | 'aura'
+    | 'base' | 'weapon' | 'armour' | 'title' | 'relic' | 'echo' | 'ogham' | 'aura'
     | 'farm' | 'totem' | 'skill' | 'passive' | 'condition' | 'blessing' | 'talent' | 'arcana' | 'mastery' | 'eweca' | 'converted';
 
 /** Which fields a row has depends on its group. */
@@ -29,10 +30,12 @@ export interface SourceRow {
     /** Ogham rows only. */
     kind?: number;
     text?: string | null;
-    /** Already counted in the character base, so not added. */
-    inBase?: true;
     /** Lines that have no stat column. */
     unmapped?: number;
+    /** A special upgrade whose numbers the game data lacks, so it counts for nothing. */
+    noFigure?: boolean;
+    /** Battle service, artisan bonus and power of Dagda: % by which the finished damage is multiplied, part of no stat. */
+    finalDamage?: number;
     /** Item rows only: enchant conditions that cannot be told and are counted as met. */
     assumed?: number;
     /** Arcana skill rates of the reforges. */
@@ -45,15 +48,17 @@ export interface SourceGroup {
     note?: string;
     rows: SourceRow[];
     sum: Stats;
-    /** True when any row is inBase. */
-    inBase: boolean;
 }
 
 export interface SourceTable {
     groups: SourceGroup[];
+    /** The single items behind a row of the base (skill, arcana): not to be added to the groups. */
+    lists: SourceGroup[];
     totals: Record<GearStatKey, StatTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
+    /** What multiplies the finished damage, each by itself. */
+    finalDamage: FinalDamage[];
 }
 
 export function sourceTable(gear: Gear, data: GearData, options?: {

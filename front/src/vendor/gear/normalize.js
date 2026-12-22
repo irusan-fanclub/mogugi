@@ -43,9 +43,14 @@ const panel = object((v) => {
   return out;
 });
 
+const whole = (most) => (n) => (Number.isInteger(n) && n >= 0 && n <= most ? n : undefined);
+
+/** trainingTalent: a talent id, and 0 is one; age, rebirths and maxLevel are stats 46, 43 and 42. Older codes lack the four. */
 const profile = object((v) => {
   const out = {};
   take(out, v, 'supportRace', (n) => (isNumber(n) ? n : undefined));
+  take(out, v, 'trainingTalent', whole(255));
+  for (const key of ['age', 'rebirths', 'maxLevel']) take(out, v, key, whole(65535));
   take(out, v, 'titles', object(scalars));
   take(out, v, 'talent', object((t) => {
     const talent = scalars(t);
@@ -88,12 +93,22 @@ const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined
 const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
 const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
 
+/** 4 sets of 3 cells, by position. One wrong cell drops the field, so the player fills the numbers in. */
+const count = (v) => Number.isInteger(v) && v >= 0;
+const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)?$/;
+const circles = object(({ sets, setsAt }) => {
+  const cell = (c) => c === null || (isObject(c) && count(c.ability) && count(c.level));
+  if (!Array.isArray(sets) || sets.length !== 4 || !sets.every((s) => Array.isArray(s) && s.length === 3 && s.every(cell))) return undefined;
+  const at = typeof setsAt === 'string' && ISO_TIME.test(setsAt) && !Number.isNaN(Date.parse(setsAt)) ? { setsAt } : {};
+  return { ...at, sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
+});
+
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
     v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
   return out;

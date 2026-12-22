@@ -29,7 +29,7 @@ const profile = (): ownerProfile => ({
 
 const input = (over: Partial<GearInput> = {}): GearInput => ({
     name: NAME, panel, profile: profile(),
-    equipment: [worn(10, 'MDEF:f:10;')], totems: [worn(70)],
+    equipment: [worn(10, 'MDEF:f:10;')], totems: [worn(70)], magicCircles: null,
     farm: { recorded: true, count: 1, at: 0, items: [{ facilityId: 57, metadata: 'EST:1:5;' }] },
     conditions: null,
     version: 'v9.9.9', now: new Date(2026, 0, 2, 3, 4, 5),
@@ -52,9 +52,25 @@ describe('encodeGear', () => {
     });
 });
 
+describe('buildGear magic circles', () => {
+    const cell = { ability: 274, level: 10, eid: 'x' };
+    const at = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
+
+    it('writes the sets with their login time, only ability and level', () => {
+        const sets = [[cell, null, { ability: 0, level: 0 }], [null, null, null], [null, null, null], [null, null, null]];
+        const { magicCircles } = buildGear(input({ magicCircles: { at, sets } })) as any;
+        expect(magicCircles.setsAt).toMatch(/^2026-01-02T03:04:05[+-]/);
+        expect(magicCircles.sets).toEqual([[{ ability: 274, level: 10 }, null, { ability: 0, level: 0 }], ...sets.slice(1)]);
+        expect(Object.keys(magicCircles)).toEqual(['setsAt', 'sets']);
+    });
+    it('leaves the field out while unread', () => {
+        expect(buildGear(input())).not.toHaveProperty('magicCircles');
+    });
+});
+
 describe('buildGear', () => {
     it('carries the raw parts and the limits of the panel', () => {
-        const full = { ...panel, parts: { balance: [1, 2, 3], armorPierce: [40] }, limits: { str: 950 } } as unknown as ownerPanel;
+        const full = { ...panel, parts: { balance: [1, 2, 3], armorPierce: [40], critRate: [0, 50.5, 16] }, limits: { str: 950 } } as unknown as ownerPanel;
         expect(buildGear(input({ panel: full })).panel).toEqual(full);
     });
     it('writes the raw values in order', () => {
@@ -100,6 +116,11 @@ describe('buildGear', () => {
         expect(buildGear(input({ farm: { recorded: true, count: 0, at: 0, items: [] } })).farm).toEqual([]);
     });
 
+    it('keeps the training talent, age, rebirths and highest level in the profile, and leaves out what was not read', () => {
+        const history = { trainingTalent: 0, age: 11, rebirths: 123, maxLevel: 200 };
+        expect(buildGear(input({ profile: { ...profile(), ...history } })).profile).toMatchObject(history);
+        expect(JSON.stringify(buildGear(input()).profile)).not.toMatch(/trainingTalent|age|rebirths|maxLevel/);
+    });
     it('lifts ogham and skill ranks out of the profile', () => {
         const gear = buildGear(input());
         expect(gear.ogham).toEqual([{ kind: 12, level: 3, options: [10, 23], slot: 2 }]);

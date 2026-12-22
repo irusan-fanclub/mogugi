@@ -57,9 +57,13 @@ export function balanceBonus(dex) {
 // 2500 and the eweca part come from two characters that both match; str could as well be dex, equal in both.
 const POOL_CAP = 2500;
 
-/** What fire, water, wind and earth share. pools and limits: { life, mana, stamina }; null = something is unknown. */
-export function alchemyShared(pools, limits, eweca) {
+/**
+ * What fire, water, wind and earth share. pools and limits: { life, mana, stamina }; null = something is unknown.
+ * late: the part of the pools from echo stones, which is added after the cap. One character shows it.
+ */
+export function alchemyShared(pools, limits, eweca, late = {}) {
   const raise = ((eweca.str ?? 0) + 2 * (eweca.int ?? 0)) / 3;
-  const parts = ['life', 'mana', 'stamina'].map((k) => (Number.isFinite(pools[k]) ? Math.min(pools[k], POOL_CAP + (limits?.[k] ?? Infinity) + raise) : null));
+  const parts = ['life', 'mana', 'stamina'].map((k) => (Number.isFinite(pools[k])
+    ? Math.min(pools[k] - (late[k] ?? 0), POOL_CAP + (limits?.[k] ?? Infinity) + raise) + (late[k] ?? 0) : null));
   return parts.includes(null) ? null : Math.trunc(parts.reduce((a, b) => a + b, 0) / 15);
 }

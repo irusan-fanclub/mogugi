@@ -1,14 +1,15 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
+import { critOf, critParts, type Crit } from '@/vendor/gear/crit.js';
+import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from '@/vendor/gear/final-damage.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
-import { artisanEffects, upgradeEffects } from '@/vendor/gear/bonuses.js';
+import { artisanEffects, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
 
-export const IN_BASE_LABEL = '已含在基礎素質';
 /** The groups the source board lists under 其他加成. */
 export const OTHER_SOURCES: GroupId[] = [
     'title', 'skill', 'passive', 'condition', 'blessing', 'talent', 'arcana', 'mastery', 'eweca',
@@ -28,8 +29,6 @@ export interface GearRow {
     pocket?: number;
     slot?: number;
     itemId?: number;
-    /** Already counted in the character base, so not added. */
-    inBase: boolean;
     stats: Stats;
     /** Lines that have no stat column. */
     unmapped: number;
@@ -37,10 +36,14 @@ export interface GearRow {
     covered: boolean;
     /** A pet house slot among the farm rows. */
     pet: boolean;
+    /** What it gives besides stats, like a multiplier of the finished damage. */
+    extra?: string;
+    /** On a worn item: its multiplier of the finished damage or that its time is over, or the level of a relic. */
+    note?: string;
     /** Why a farm row gives nothing, in short. */
     state?: string;
-    /** Texts of enchant conditions that cannot be told, so their lines are counted. */
-    open?: string[];
+    /** The game data lacks its numbers, so it is not counted. */
+    noFigure?: boolean;
     /** Texts of enchant lines whose condition is not met. */
     inactive?: string[];
 }
@@ -61,18 +64,21 @@ export const isDimmed = (group: GroupId, row: GearRow) =>
 export interface GearGroup {
     id: GroupId;
     label: string;
-    note?: string;
-    /** It has rows and all of them are in the base. */
-    inBase: boolean;
     rows: GearRow[];
     sum: Stats;
 }
 
 export interface GearModel {
     groups: GearGroup[];
+    /** The single items behind a row of the base; the groups count them already. */
+    lists: GearGroup[];
     totals: Record<GearStatKey, GearTotal>;
     /** Server sum that no source explains; null when it cannot be told. */
     unclassified: Record<GearStatKey, number | null>;
+    /** Multipliers of the finished damage, one line each, and all of them together when there are several. */
+    finalDamage: { label: string; value: string }[];
+    /** The critical rate with its cap; null while the tables are loading. */
+    crit: Crit | null;
 }
 
 export interface GearTables {
@@ -108,11 +114,10 @@ export function loadGearTables(db: GearTableSource): Promise<GearTables> {
     return load;
 }
 
-// The module's texts assume a pasted code; here the values come from the packets.
+// The module speaks of a pasted code; here the values come from the packets.
 export const REWORDED: Record<string, string> = {
-    由代碼帶入: '由封包帶入',
     '代碼沒有這一項，當作 0': '沒讀到，當作 0',
-    '輸出代碼當下的狀態，到期就沒有': '目前的狀態，到期就沒有',
+    '代碼缺圖騰的數值，請用新版 mogugi 重新複製': '沒讀到圖騰的數值',
 };
 const reword = (text: string) => REWORDED[text] ?? text;
 
@@ -132,14 +137,16 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
         }
         const row: GearRow = {
             key, label: reword(r.label), name: r.name ? reword(r.name) : null,
-            inBase: !!r.inBase, stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
+            stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
             pet: !!r.key?.startsWith('pet:'),
         };
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
+        if (r.finalDamage) row.extra = `最終傷害 ${times(r.finalDamage)}`;
         const state = group.id === 'farm' ? farmState(r) : undefined;
         if (state) row.state = state;
+        if (r.noFigure) row.noFigure = true;
         return row;
     });
 }
@@ -151,19 +158,34 @@ const ENCHANTED: GroupId[] = ['weapon', 'armour', 'relic', 'aura'];
 const conditionText = ({ text }: { text: string }) => (/^([\x20-\x7e]*|條件不明)$/.test(text) ? '' : text);
 
 /**
- * The row has only a count, so the texts are asked from the module. A relic that does not work assumes nothing.
+ * The lines whose condition is not met; the module leaves them out without a word, so they are asked from it.
  * artisan: the module counts those lines on weapons and armour only, in rows of their own.
  */
-function addConditions(row: GearRow, gear: Gear, data: GearData, assumed: boolean, artisan: boolean) {
+function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolean) {
     const entry = gear.items?.find(e => e.pocket === row.pocket);
     if (!entry) return;
     const where = { pocket: entry.pocket };
     const own = [itemEffects(entry, gear, { optionsets: data.optionsets }), upgradeEffects(entry.item, gear, where)];
     const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
-    const open = [...(assumed ? own : []), ...extra].flatMap(c => c.open);
     const inactive = [...own, ...extra].flatMap(c => c.inactive);
-    if (open.length) row.open = open.map(c => conditionText(c) || '條件不明');
     if (inactive.length) row.inactive = inactive.map(conditionText);
+}
+
+const times = (percent: number) => `×${Number((1 + percent / 100).toFixed(4))}`;
+
+function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
+    const lines = list.map(f => ({ label: f.name, value: times(f.percent) }));
+    return lines.length > 1 ? [...lines, { label: '最終傷害合計', value: finalTotalText(list) }] : lines;
+}
+
+/** main: the pocket of the main hand, the only one whose artisan bonus counts. */
+function addFinalNote(row: GearRow, gear: Gear, main: number) {
+    const item = gear.items?.find(e => e.pocket === row.pocket)?.item;
+    if (item?.id === DAGDA.id) row.note = `所有攻擊　最終傷害 ${times(DAGDA.percent)}`;
+    const artisan = row.pocket === main ? artisanDamage(item, gear.capturedAt) : null;
+    if (!artisan) return;
+    row.note = `${ARTISAN}　` + (artisan.active
+        ? `最終傷害 ${times(artisan.percent)}（到 ${artisan.until}）` : `已過期（${artisan.until.slice(0, 10)}）`);
 }
 
 /** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
@@ -202,36 +224,43 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         .map(t => t.eid);
     const groups = table.groups.map(g => {
         const rows = adaptRows(g, pockets, emptyPockets[g.id] ?? [], totemIds);
-        rows.forEach((row, i) => {
+        rows.forEach(row => {
             if (ENCHANTED.includes(g.id) && row.key === `p:${row.pocket}`) {
-                addConditions(row, gear, tables.data, !!g.rows[i]!.assumed, g.id === 'weapon' || g.id === 'armour');
+                addConditions(row, gear, tables.data, g.id === 'weapon' || g.id === 'armour');
+                addFinalNote(row, gear, WEAPON_POCKETS.wl[set]);
             }
         });
-        const group: GearGroup = {
-            id: g.id, label: g.name, inBase: rows.length > 0 && rows.every(r => r.inBase), rows, sum: g.sum,
-        };
-        if (g.note) group.note = reword(g.note);
-        return group;
+        return { id: g.id, label: g.name, rows, sum: g.sum };
     });
+    for (const { pocket, value, level } of relicList(gear, tables.data)) {
+        const row = groups.find(g => g.id === 'relic')?.rows.find(r => r.key === `p:${pocket}`);
+        if (row && value !== null) row.note = level === null ? '等級不明' : `等級 ${level}`;
+    }
+    const lists = table.lists.map(g => ({ id: g.id, label: g.name, rows: adaptRows(g, new Map(), [], []), sum: g.sum }));
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
-        if (partial) total.partial = partial;
+        if (partial) total.partial = reword(partial);
         if (capUnknown) total.capUnknown = true;
         return [key, total];
     })) as GearModel['totals'];
-    return { groups, totals, unclassified: table.unclassified };
+    const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
+    return { groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, totals, unclassified }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
+    const blank = (g: GearGroup): GearGroup => ({
+        ...g, sum: {},
+        rows: g.rows.map(({ inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+    });
     return {
-        groups: groups.map(g => ({
-            ...g, sum: {},
-            rows: g.rows.map(({ open: _open, inactive: _inactive, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
-        })),
+        groups: groups.map(blank),
+        lists: lists.map(blank),
         totals: each(totals, () => ({ value: null })),
         unclassified: each(unclassified, () => null),
+        finalDamage: [],
+        crit: null,
     };
 }

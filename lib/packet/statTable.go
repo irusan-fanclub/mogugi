@@ -30,6 +30,9 @@ const (
 	StatStaminaMaxMod  uint16 = 37
 	StatLevel          uint16 = 40
 	StatCumulatedLevel uint16 = 41 // rebirth total; the window shows this + level
+	StatMaxLevel       uint16 = 42 // highest level ever reached
+	StatRebirths       uint16 = 43
+	StatAge            uint16 = 46
 	StatStr            uint16 = 47
 	StatStrMod         uint16 = 48
 	StatDex            uint16 = 49
@@ -232,6 +235,7 @@ type PanelParts struct {
 	MagicDefense    [2]float64 `json:"magicDefense"`    // 86, 113
 	MagicProtection [2]float64 `json:"magicProtection"` // 87, 114
 	ArmorPierce     [1]float64 `json:"armorPierce"`     // 99
+	CritRate        [3]float64 `json:"critRate"`        // 91, 92, 115; Floats
 
 	// Each is *Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*.
 	Str  [6]float64 `json:"str"`
@@ -323,6 +327,7 @@ func (t StatTable) parts() *PanelParts {
 		MagicDefense:    [2]float64{t[86], t[113]},
 		MagicProtection: [2]float64{t[87], t[114]},
 		ArmorPierce:     [1]float64{t.signed(99)},
+		CritRate:        [3]float64{t[91], t[92], t[StatCritical]},
 		Str:             six(StatStr, StatStrMod, 60, 164, 191, 176),
 		Int:             six(StatInt, StatIntMod, 62, 165, 192, 177),
 		Dex:             six(StatDex, StatDexMod, 61, 166, 193, 178),
