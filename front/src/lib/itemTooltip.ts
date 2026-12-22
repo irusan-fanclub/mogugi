@@ -273,9 +273,9 @@ export function buildTip(h: Holder, deps: TooltipDeps): Tip | null {
         const vals = f.slice(2).map(v => (Number(v) > 0 ? `+${v}` : v)).join(', ');
         upgrades.push(`${deps.itemUpgradeMap[upId]?.name ?? `改造#${upId}`}（${vals}）`);
     }
-    // Special upgrade (type 1024 = R, 512 = S): some items have a level but no EHTY/EHLV. Erg is IMEEL/IMEEML.
+    // Special upgrade (type 1024 = R, 512 = S, 256 = none): some items have a level but no EHTY/EHLV. Erg is IMEEL/IMEEML.
     const up = h.special ?? { type: Number(meta.EHTY), level: meta.EHLV };
-    const special = up.level
+    const special = up.level && up.type !== 256
         ? `特殊改造 ${up.type === 1024 ? 'R' : up.type === 512 ? 'S' : ''} (${up.level}階段)`
         : null;
     const energy = meta.IMEEL
