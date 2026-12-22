@@ -119,10 +119,12 @@ export function unsortedStats(panel: ownerPanel | null, groups: SourceGroup[]): 
     }));
 }
 
-/** One decimal at most; a dash when unknown. */
+/** Whole numbers like the game, one decimal for percents; a dash when unknown. */
 export function fmtStat(v: number | null | undefined, percent?: boolean): string {
     if (v === null || v === undefined) return '—';
-    return `${Math.round(v * 10) / 10}${percent ? '%' : ''}`;
+    if (percent) return `${Math.round(v * 10) / 10}%`;
+    // toFixed first: a float sum of 0.999999999 is 1, not 0.
+    return `${Math.trunc(Number(v.toFixed(6)))}`;
 }
 
 /** The attack stats shown large for the current arcana (0 = none). */

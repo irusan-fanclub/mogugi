@@ -260,7 +260,7 @@ func TestPanelParts(t *testing.T) {
 	st := StatTable{statFromSnapshot: 1}
 	for _, id := range []uint16{
 		30, 33, 36, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 60, 61, 62, 63, 64,
-		66, 67, 68, 69, 86, 87, 93, 94, 95, 96, 97, 98, 109, 113, 114, 116, 117, 110, 118, 119, 120, 123, 124, 127, 128,
+		66, 67, 68, 69, 86, 87, 93, 94, 95, 96, 97, 98, 99, 109, 113, 114, 116, 117, 110, 118, 119, 120, 123, 124, 127, 128,
 		131, 132, 135, 136, 137, 138, 164, 165, 166, 167, 168, 176, 177, 178, 179, 180,
 		191, 192, 193, 194, 195, 200, 201, 204, 205,
 	} {
@@ -278,6 +278,7 @@ func TestPanelParts(t *testing.T) {
 		Protection:      [3]float64{93, 94, 116},
 		MagicDefense:    [2]float64{86, 113},
 		MagicProtection: [2]float64{87, 114},
+		ArmorPierce:     [1]float64{99},
 
 		Str:  [6]float64{47, 48, 60, 164, 191, 176},
 		Int:  [6]float64{51, 52, 62, 165, 192, 177},
@@ -378,5 +379,14 @@ func TestPanelPartsNeedASnapshot(t *testing.T) {
 	p := st.Panel(nil)
 	if p.Parts == nil || p.Parts.Str[0] != 100 || p.Parts.Str[1] != 7 {
 		t.Fatalf("parts after snapshot and delta = %+v", p.Parts)
+	}
+}
+
+// 99 is a Short, and a delta must reach the parts like any other stat.
+func TestPanelPartsArmorPierceUpdate(t *testing.T) {
+	st := StatTable{statFromSnapshot: 1, 99: 40}
+	st.Merge(StatTable{99: 65531})
+	if got := st.Panel(nil).Parts.ArmorPierce; got != [1]float64{-5} {
+		t.Errorf("armorPierce = %v, want [-5]", got)
 	}
 }

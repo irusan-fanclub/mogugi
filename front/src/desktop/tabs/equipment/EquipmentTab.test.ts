@@ -367,7 +367,7 @@ describe('EquipmentTab', () => {
             str: [100.04], int: [0], dex: [0], will: [0], luck: [0], balance: [50], attackMin: [0], attackMax: [0],
             base: { life: 0, mana: 0, stamina: 0, defense: 0, protection: 0 },
         };
-        it('adds base and sources, rounds to one decimal, marks percents and dashes unknowns', () => {
+        it('adds base and sources, drops decimals, marks percents and dashes unknowns', () => {
             ownerStats.value = panel({ parts });
             ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
             mountTab();

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { GEAR_COLUMNS, bigStats, gearStats, unsortedStats } from './gearStats';
+import { GEAR_COLUMNS, bigStats, fmtStat, gearStats, unsortedStats } from './gearStats';
 import { buildSources } from './gearSources';
 import type { IndexItem } from './itemIndex';
 import type { ownerPanel, panelParts, statLimits } from '@/protocols';
@@ -131,6 +131,19 @@ describe('Eweca bonus', () => {
     });
 });
 
+describe('fmtStat', () => {
+    it('drops the decimals like the game', () => {
+        expect([1710.5, 7088.6, -224.37, 0, -0.5].map(v => fmtStat(v))).toEqual(['1710', '7088', '-224', '0', '0']);
+        expect(fmtStat(0.7 + 0.2 + 0.1)).toBe('1');
+    });
+    it('keeps one decimal for percents', () => {
+        expect([9.5, 9.54, -0.01].map(v => fmtStat(v, true))).toEqual(['9.5%', '9.5%', '0%']);
+    });
+    it('dashes unknowns', () => {
+        expect([fmtStat(null), fmtStat(undefined, true)]).toEqual(['—', '—']);
+    });
+});
+
 describe('bigStats', () => {
     it('follows the arcana', () => {
         expect(bigStats(2)).toEqual(['magicAttack']);
@@ -183,6 +196,13 @@ describe('unsortedStats', () => {
         const u = unsortedStats(old, sources({ 8: { defense: 5 } }));
         for (const k of ['defense', 'protection', 'magicDefense', 'magicProtection'] as const) expect(u[k], k).toBeNull();
         expect(u.str).toBe(4995);
+    });
+    it('has no armor pierce yet, with or without the part', () => {
+        for (const armorPierce of [[40], undefined]) {
+            const p = panel({ parts: parts({ armorPierce }) });
+            expect(gearStats(p, sources()).armorPierce).toBeNull();
+            expect(unsortedStats(p, sources()).armorPierce).toBeNull();
+        }
     });
     it('has no value for columns the server gives no total of', () => {
         const u = unsortedStats(server, sources({}, ['IMITBD:4:5;']));

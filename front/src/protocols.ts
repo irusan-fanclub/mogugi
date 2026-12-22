@@ -287,10 +287,12 @@ export type panelParts = {
     balance: number[];
     /** [*Base, *Mod, *ByFood, Ctoxic*, CEweca*, Ccondition*] */
     str: number[]; int: number[]; dex: number[]; will: number[]; luck: number[];
-    /** [*Base, *Mod, *BaseMod]; these four are missing from older recordings. */
+    /** [*Base, *Mod, *BaseMod]; these four and armorPierce are missing from older recordings. */
     defense?: number[]; protection?: number[];
     /** [*Mod, *BaseMod] */
     magicDefense?: number[]; magicProtection?: number[];
+    /** [*Mod] */
+    armorPierce?: number[];
     base: { life: number; mana: number; stamina: number; defense: number; protection: number };
     /** [min, max] per weapon type. */
     weaponAttack: {
