@@ -5,7 +5,7 @@ import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponP
 import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows } from './base.js';
 import { farmList } from './farm.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
-import { artisanEffects, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
+import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
 import { rateNames } from './rates.js';
@@ -57,12 +57,13 @@ function arcanaRows(gear, data, sync) {
   if (sync.attack || sync.alchemy || (sync.missing && c.arcanaLevel)) {
     rows.push({ unmapped: sync.missing ? 1 : 0, label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
   }
-  const awake = data.awakeningLevel(c.awakeningExp);
-  const b = data.awakeningBonus(c.classId, awake);
-  if (b) {
-    rows.push({ label: `覺醒 Lv.${awake}`, name, stats: statsOf([
+  const awake = awakening(gear, data);
+  if (awake) {
+    const b = awake.bonus;
+    // Healing has no column.
+    rows.push({ label: `覺醒 Lv.${awake.level}`, name, unmapped: b.healing ? 1 : 0, stats: statsOf([
       { stat: 'attackMin', value: b.attack_min ?? 0 }, { stat: 'attackMax', value: b.attack_max ?? 0 }, { stat: 'magicAttack', value: b.magic_damage ?? 0 },
-      ...ALCHEMY.map((stat) => ({ stat, value: b.alchemy_damage ?? 0 }))]) });
+      { stat: 'arcanaDamage', value: awake.arcanaDamage }, ...ALCHEMY.map((stat) => ({ stat, value: b.alchemy_damage ?? 0 }))]) });
   }
   return rows;
 }

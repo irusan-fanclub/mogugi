@@ -198,6 +198,14 @@ export function relicList(gear, data) {
   });
 }
 
+/** { level, bonus, arcanaDamage in % } of the awakening of the current arcana, or null. bonus.arcana_skill_bonus_damage is in 0.1%: level 23 has 23, the window says 2.3%. */
+export function awakening(gear, data) {
+  const { classes = [], currentClassId } = gear.profile?.multiClass ?? {};
+  const level = data.awakeningLevel(classes.find((c) => c.classId === currentClassId)?.awakeningExp);
+  const bonus = data.awakeningBonus(currentClassId, level);
+  return bonus && { level, bonus, arcanaDamage: (bonus.arcana_skill_bonus_damage ?? 0) / 10 };
+}
+
 /** The three relics of the current arcana: { skillId, name, level }; 0 when not worn, null when it cannot be told. */
 export function arcanaRelics(gear, data) {
   const id = gear.profile?.multiClass?.currentClassId;
