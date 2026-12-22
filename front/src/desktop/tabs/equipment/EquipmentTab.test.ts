@@ -374,7 +374,7 @@ describe('EquipmentTab', () => {
             expect(value('str')).toBe('104');
             expect(value('balance')).toBe('50%');
             expect(value('critDamage')).toBe('—');
-            expect(document.body.textContent).toContain('由基礎素質與讀得到的來源相加，部分來源未計入');
+            expect(document.body.textContent).toContain('由基礎素質與讀得到的來源相加，部分來源未計入，遊戲改版後可能失真');
         });
         it('shows the attack stats of the current arcana large', async () => {
             mountTab();
@@ -386,7 +386,7 @@ describe('EquipmentTab', () => {
         });
         it('says the caps are unknown only when the character was read without them', async () => {
             const note = () => q('[data-stat-note]').textContent!.trim();
-            const plain = '由基礎素質與讀得到的來源相加，部分來源未計入';
+            const plain = '由基礎素質與讀得到的來源相加，部分來源未計入，遊戲改版後可能失真';
             mountTab();
             expect(note()).toBe(plain);
             ownerStats.value = panel({ parts }); await nextTick();

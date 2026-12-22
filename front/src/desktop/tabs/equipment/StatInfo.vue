@@ -61,7 +61,7 @@ function menu(e: MouseEvent, s: Entry) {
       </div>
     </dl>
     <div class="note" data-stat-note>
-      由基礎素質與讀得到的來源相加，部分來源未計入{{ capsUnknown ? '；上限未知' : '' }}
+      由基礎素質與讀得到的來源相加，部分來源未計入，遊戲改版後可能失真{{ capsUnknown ? '；上限未知' : '' }}
     </div>
   </div>
 </template>
