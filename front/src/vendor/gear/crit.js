@@ -74,6 +74,19 @@ export function withCritCap(groups, gear, data, weaponSet) {
   return { groups: out, column: { key, after: 'critRate', label: '暴擊率上限', unit: '%', value: withFinal(critCap(gear, data), finalCrit(gear, data, weaponSet)), gap: null } };
 }
 
+/**
+ * The groups for detailOf(), out of { lists, groups } of sourceTable(), with what each adds to the cap under stats.critCap and sum.critCap.
+ * A part the code lacks is left out. A list has the rows of the cap that only the group of its name has.
+ */
+export function detailGroups({ lists, groups }, gear, data, weaponSet) {
+  const capped = withCritCap(groups, gear, data, weaponSet).groups.map((g) => ({ ...g, rows: g.rows.filter((r) => r.stats.critCap !== null) }));
+  const withCap = (l) => {
+    const own = capped.find((g) => g.id === l.id);
+    return own?.sum.critCap ? { ...l, rows: [...l.rows, ...own.rows.filter((r) => r.stats.critCap)], sum: { ...l.sum, critCap: own.sum.critCap } } : l;
+  };
+  return [...lists.map(withCap), ...capped];
+}
+
 /** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands: [{ pocket, name, value }], name being that of the ability. */
 function finalCritRows(gear, data, weaponSet) {
   const held = weaponPockets(weaponSet);

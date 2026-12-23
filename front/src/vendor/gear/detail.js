@@ -29,7 +29,9 @@ const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n
 export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}`;
 
 /** Stat rows in column order. */
-export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
+/** critCap: only where detailGroups() of crit.js put it. */
+const CAP = { key: 'critCap', label: '暴擊率上限', unit: '%' };
+export const statRows = (stats) => [...STATS, CAP].filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
 const lineRow = (r) => ({ label: r.name ?? r.code ?? `#${r.id}`, value: r.value === null ? '—' : `${shown(r.value)}${r.unit ?? ''}`, note: `Lv.${r.level}` });
 const section = (title, rows) => ({ title, rows: rows.filter(Boolean) });
 const row = (label, value) => (value === null || value === undefined || value === '' ? null : { label, value });
@@ -142,7 +144,7 @@ function echoDetail(stone) {
 
 /** Why a list has no rows. */
 function emptyText(id, gear) {
-  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼，或在下面自己新增。';
+  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼。';
   if (id === 'totem' && !Array.isArray(gear.totems)) return '代碼沒有圖騰資料。';
   return ['farm', 'totem'].includes(id) ? '沒有會加素質的項目' : null;
 }
@@ -150,7 +152,8 @@ function emptyText(id, gear) {
 /** The name alone, and below it what is special: a pet house, that something higher counts, effects without a stat. */
 function placedRow(r) {
   const state = r.label.replace(/^(?:圖騰|農場(?:（(.*)）)?)$/, '$1');
-  return { label: r.name ?? `#${r.itemId}`, note: [state, r.unmapped ? `另有 ${r.unmapped} 項效果不在素質欄位裡` : ''].filter(Boolean).join('；') };
+  const unmapped = r.unmapped - (r.stats.critCap ? 1 : 0); // shown as the cap
+  return { label: r.name ?? `#${r.itemId}`, note: [state, unmapped ? `另有 ${unmapped} 項效果不在素質欄位裡` : ''].filter(Boolean).join('；') };
 }
 
 function groupDetail(group, gear) {
