@@ -79,6 +79,13 @@ const folded = computed(() => {
       <div v-if="row?.note" data-note>{{ row.note }}</div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
+      <template v-if="row?.awakening">
+        <h4>覺醒能力</h4>
+        <div v-for="(a, i) in row.awakening" :key="`awake:${i}`" class="line" data-awakening>
+          <span>{{ a.name }}<span class="dim">　等級 {{ a.level }}</span></span>
+          <span>{{ a.value }}</span>
+        </div>
+      </template>
       <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>
     </template>
 

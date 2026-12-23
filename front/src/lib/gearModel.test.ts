@@ -223,6 +223,27 @@ describe('gearModel', () => {
         expect(model.lists.map(g => [g.id, g.label, g.sum])).toEqual([['skill', '技能加成', { str: 3 }], ['arcana', '秘法等級加成', {}]]);
     });
 
+    it('tells the awakenings of an echo stone, also those without a stat column and negative ones', () => {
+        const step = (ability_code: string, each: number, description: string, local_name: string, standard = 1) =>
+            ({ ability_code, initial_value: each, value_per_level: each, standard, description, local_name });
+        const data = buildGearData({ metalware_realview: [
+            step('SkillVar2:23002', 1, '示範最大傷害值 (每1等級增加1)', '增加'),
+            step('SkillVar8:20018', -1000, '示範冷卻時間減少 (每1等級減少1秒)', '秒 減少', 0.001),
+            step('SkillVar1:54105', 8, '示範傷害值倍率(每1等級增加8%)', '% 增加'),
+        ] });
+        const stone = (pocket: number, awakening?: object[]) =>
+            ({ pocket, eid: `e${pocket}`, item: { id: 53934, metadata: 'MIESBG:4:30;', awakening } }) as unknown as ownerEquipmentItem;
+        const line = (skill: number, variable: number, level: number) => ({ code: 155, level, skill, var: variable });
+        const model = gearModel(input({ equipment: [
+            stone(62, [line(23002, 2, 17), line(20018, 8, 19)]), stone(63), stone(64, [line(54105, 1, 20), line(1, 1, 3)]),
+        ] }), { data }, 0);
+        expect(group(model, 'echo').rows.map(r => r.awakening)).toEqual([
+            [{ name: '示範最大傷害值', value: '+17', level: 17 }, { name: '示範冷卻時間減少', value: '-19秒', level: 19 }],
+            undefined,
+            [{ name: '示範傷害值倍率', value: '+160%', level: 20 }, { name: 'SkillVar1:1', value: '—', level: 3 }],
+        ]);
+        expect(group(blankModel(model), 'echo').rows.every(r => !r.awakening)).toBe(true);
+    });
     it('notes the level of a relic beside it, or that it cannot be told', () => {
         const data = buildGearData({ optionset: [{ optionset_id: 73027, local_name: '示範', description: '', option_list: 'relic_of_murias, 1.5, 59120, 1, 100' }] });
         const relic = (pocket: number, value: number) =>

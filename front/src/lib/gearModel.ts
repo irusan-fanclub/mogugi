@@ -6,7 +6,7 @@ import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from 
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
-import { artisanEffects, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
+import { artisanEffects, echoList, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
@@ -45,6 +45,8 @@ export interface GearRow {
     extra?: string;
     /** On a worn item: its multiplier of the finished damage or that its time is over, or the level of a relic. */
     note?: string;
+    /** Awakenings of an echo stone, those without a stat column too; absent when it has none. */
+    awakening?: { name: string; value: string; level: number }[];
     /** Why a farm row gives nothing, in short. */
     state?: string;
     /** The game data lacks its numbers, so it is not counted. */
@@ -263,6 +265,13 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         const row = groups.find(g => g.id === 'relic')?.rows.find(r => r.key === `p:${pocket}`);
         if (row && value !== null) row.note = level === null ? '等級不明' : `等級 ${level}`;
     }
+    for (const { pocket, awakening } of echoList(gear, tables.data)) {
+        const row = groups.find(g => g.id === 'echo')?.rows.find(r => r.key === `p:${pocket}`);
+        if (row && awakening.length) {
+            row.awakening = awakening.map(({ name, code, value, unit, level }) => (
+                { name: name?.trim() || code || '效果不明', value: value === null ? '—' : `${value > 0 ? '+' : ''}${value}${unit ?? ''}`, level }));
+        }
+    }
     const lists = table.lists.map(g => ({ id: g.id, label: g.name, rows: adaptRows(g, new Map(), [], []), sum: g.sum }));
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
@@ -284,7 +293,7 @@ export function blankModel({ groups, lists, totals, unclassified, capGroups, cap
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     const blank = (g: GearGroup): GearGroup => ({
         ...g, sum: {}, critCap: undefined,
-        rows: g.rows.map(({ critCap: _cap, children: _children, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        rows: g.rows.map(({ critCap: _cap, children: _children, awakening: _awakening, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
     });
     return {
         groups: groups.map(blank),
