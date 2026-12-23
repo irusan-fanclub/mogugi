@@ -765,12 +765,16 @@ describe('EquipmentTab', () => {
             expect(['基礎值', '才能', '秘法同步', '農場', '武器'].map(group)).toEqual(['30%', '—', '14%', '缺', '—']);
             expect([item('暴擊率基礎上限'), item('秘法等級獎勵')]).toEqual(['30%', '14%']);
             expect([at(q('[data-unsorted-row]')), at(q('[data-table] tfoot tr'))]).toEqual(['—', '44%']);
-            // It is no stat, so the stat panel and the list of sources do not have it.
+            // It is no stat, so the stat panel does not have it; the detail of its source does.
             expect(document.querySelector('[data-stat="critCap"]')).toBeNull();
             q('[data-source="arcana"]').click(); await nextTick();
-            expect(q('[data-detail]').textContent).not.toContain('秘法等級獎勵');
+            expect(q('[data-detail]').textContent).toContain('合計暴擊率上限 14%');
+            q('[data-source="farm"]').click(); await nextTick();
+            expect(q('[data-detail]').textContent).not.toContain('暴擊率上限');
+            q('[data-source="arcana"]').click(); await nextTick();
             ownerStats.value = panel({}); await nextTick();
             expect([group('秘法同步'), at(q('[data-table] tfoot tr'))]).toEqual(['缺', '—']);
+            expect(q('[data-detail]').textContent).not.toContain('暴擊率上限');
         });
         it('expands one group with its own button', async () => {
             await mountTab();

@@ -31,7 +31,7 @@ export interface GearRow {
     slot?: number;
     itemId?: number;
     stats: Stats;
-    /** Its part of the cap of the critical rate; null when that was not read. Only in the rows of the source table. */
+    /** Its part of the cap of the critical rate; null when that was not read. Only in capGroups and detailGroups. */
     critCap?: number | null;
     /** The second line of the name. */
     sub?: string;
@@ -92,6 +92,8 @@ export interface GearModel {
     /** The groups with the parts of the cap, for the source table only. */
     capGroups: GearGroup[];
     capColumn: CapColumn;
+    /** What the detail lists: the single items where there are some, with the parts of the cap that were read. */
+    detailGroups: GearGroup[];
 }
 
 export interface GearTables {
@@ -202,6 +204,18 @@ function capGroups(groups: GearGroup[], capped: ReturnType<typeof withCritCap>['
     });
 }
 
+/** As detailGroups() of the module: a list also gets the rows of the cap, which only the group of its name has. */
+function detailGroups(lists: GearGroup[], capped: GearGroup[]): GearGroup[] {
+    const read = capped.map(g => ({ ...g, rows: g.rows.filter(r => r.critCap !== null) }));
+    return [
+        ...lists.map((l) => {
+            const own = read.find(g => g.id === l.id);
+            return own?.critCap ? { ...l, critCap: own.critCap, rows: [...l.rows, ...own.rows.filter(r => r.critCap)] } : l;
+        }),
+        ...read.filter(g => !lists.some(l => l.id === g.id)),
+    ];
+}
+
 const times = (percent: number) => `×${Number((1 + percent / 100).toFixed(4))}`;
 
 function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
@@ -284,14 +298,15 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
     const parts = critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' });
     const crit = critOf(parts);
     const cap = withCritCap(table.groups, gear, tables.data, set ? 'II' : 'I');
+    const capped = capGroups(groups, cap.groups);
     return {
         groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,
-        capGroups: capGroups(groups, cap.groups), capColumn: cap.column,
+        capGroups: capped, capColumn: cap.column, detailGroups: detailGroups(lists, capped),
     };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn, detailGroups }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     const blank = (g: GearGroup): GearGroup => ({
@@ -307,5 +322,6 @@ export function blankModel({ groups, lists, totals, unclassified, capGroups, cap
         crit: null,
         capGroups: capGroups.map(blank),
         capColumn: { ...capColumn, value: null },
+        detailGroups: detailGroups.map(blank),
     };
 }

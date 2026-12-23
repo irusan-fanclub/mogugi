@@ -119,7 +119,7 @@ const model = computed(() => {
 // Worn items and totems go by the names the board shows.
 const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
 const tableGroups = computed(() => model.value.capGroups.map(g => ({ ...g, rows: g.rows.map(named) })));
-// The board and the detail show the single items where the table has only what they add up to.
+// The board shows the single items where the table has only what they add up to.
 const sources = computed(() => {
     const { lists } = model.value;
     return [...lists, ...groups.value.filter(g => !lists.some(l => l.id === g.id))];
@@ -154,7 +154,10 @@ const selected = computed(() => picked.value && selectable(picked.value)
 // A source that disappeared must not take the selection back when it returns.
 watch(selected, id => { if (id !== picked.value) picked.value = null; });
 const selectedRow = computed(() => rows.value.find(r => r.key === selected.value));
-const selectedGroup = computed(() => sources.value.find(g => g.id === selected.value));
+const selectedGroup = computed(() => {
+    const g = model.value.detailGroups.find(x => x.id === selected.value);
+    return g && { ...g, rows: g.rows.map(named) };
+});
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;

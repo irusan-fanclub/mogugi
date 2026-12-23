@@ -49,8 +49,8 @@ function lineName(r: GearRow): string {
 }
 /** A farm row that is out says why; a house slot needs no stats beside its name. */
 function effect(r: GearRow): string {
-    if (kind.value === 'farm' && (r.state || r.pet)) return r.state ?? '';
-    return [...statLines(r.stats), ...(r.extra ? [r.extra] : [])].join('、') || '—';
+    if (kind.value === 'farm' && (r.state || r.pet)) return [...(r.state ? [r.state] : []), ...statLines({}, r.critCap)].join('、');
+    return [...statLines(r.stats, r.critCap), ...(r.extra ? [r.extra] : [])].join('、') || '—';
 }
 function line(r: GearRow) {
     return {
@@ -78,7 +78,7 @@ function toggleTip(key: string) {
 /** What the folded list of the group needs; null for a group that is listed openly. */
 const folded = computed(() => {
     const { group } = props;
-    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum } : null;
+    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum, critCap: group.critCap } : null;
 });
 </script>
 
