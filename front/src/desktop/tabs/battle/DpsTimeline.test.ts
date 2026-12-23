@@ -402,7 +402,8 @@ describe('DpsTimeline help', () => {
     it('lists the hidden interactions in a help icon, gone when collapsed', async () => {
         const w = mount(DpsTimeline, { props, attachTo: document.body });
         const tip = w.get('[data-chart-help]').attributes('title')!;
-        for (const s of ['Ctrl＋滾輪', '右鍵', '拖曳', '＋', '全部命中']) expect(tip).toContain(s);
+        for (const s of ['Ctrl＋滾輪', '右鍵', '拖曳', '＋']) expect(tip).toContain(s);
+        expect(tip).not.toContain('全部命中');
         await w.get('[data-collapse] button').trigger('click');
         expect(w.find('[data-chart-help]').exists()).toBe(false);
         await w.get('[data-collapse] button').trigger('click');

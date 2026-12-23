@@ -254,7 +254,6 @@ const HELP = [
     '右鍵狀態列或覆蓋率圖示：時間軸與覆蓋率／僅覆蓋率／移除',
     '拖曳狀態列或覆蓋率圖示：調整順序',
     '＋：加入這場出現過的 CC',
-    '點玩家列下方的色條：開全部命中',
 ].join('\n');
 
 // Fixed to the viewport (teleported), so the chart's clipping never hides it.

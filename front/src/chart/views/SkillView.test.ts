@@ -307,6 +307,22 @@ describe('SkillView', () => {
         expect(rows()[1].find('[data-skill] img').attributes('src')).toBe('/icons/skill/2.png');
     });
 
+    it('the all-skills timeline starts with no group; a card click selects, a second one clears', async () => {
+        const groups = state([{ side: 'self', ccId: 7, has: true }]);
+        w = mk(payload({ skillIcon: null, skills: {}, stats: null, groups }));
+        const dim = () => rows().map(r => r.classes('dim'));
+        const only = () => (w!.find('[data-test=only-match]').element as HTMLInputElement).disabled;
+        expect(dim()).toEqual([false, false, false]);
+        expect(only()).toBe(true);
+        await w.find('[data-test=group]').trigger('click');
+        expect(dim()).toEqual([false, true, false]);
+        expect(only()).toBe(false);
+        await w.find('[data-test=cond]').trigger('click');
+        expect(w.find('[data-test=group]').classes('on')).toBe(true);
+        await w.find('[data-test=group]').trigger('click');
+        expect(dim()).toEqual([false, false, false]);
+    });
+
     it('empty list: no slots', () => {
         w = mk(payload({ hits: [] }));
         expect(w.findAll('[data-slot-head]')).toHaveLength(0);

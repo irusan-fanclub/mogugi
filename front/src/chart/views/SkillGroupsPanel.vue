@@ -15,6 +15,11 @@ const emit = defineEmits<{ change: [state: SkillGroupsState]; select: [id: strin
 
 const SIDE_LABEL: Record<CondSide, string> = { self: '自身', target: '目標' };
 const statOf = computed(() => new Map(props.stats.map(s => [s.id, s])));
+// Without the table a second click on the card clears the selection; its controls only select.
+function onCard(e: MouseEvent, id: string) {
+    const control = (e.target as Element).closest('.cond, .add, .hd');
+    emit('select', !props.compare && id === props.activeId && !control ? '' : id);
+}
 const base = (id: string) => id === props.state.baseId;
 
 function patch(id: string, fn: (g: SkillGroup) => SkillGroup) {
@@ -121,11 +126,11 @@ const rows = [
 
 <template>
     <div class="groups">
-        <div class="flabel">組別（拖曳 ⠿ 排序；點組別來選取{{ compare ? '；「基準」那組是比較的對象' : '' }}）</div>
+        <div class="flabel">組別（拖曳 ⠿ 排序；點組別來選取{{ compare ? '；「基準」那組是比較的對象' : '，再點一次取消' }}）</div>
         <div class="grp">
             <div v-for="(g, gi) in state.groups" :key="g.id" data-test="group" :data-gidx="gi" class="gb"
                 :class="{ on: g.id === activeId, drag: dragFrom === gi, over: overIdx === gi && dragFrom !== gi }"
-                @click="emit('select', g.id)">
+                @click="onCard($event, g.id)">
                 <div class="gh">
                     <span class="gl" data-test="group-title">
                         <span class="hd" data-test="handle" title="拖曳排序" @pointerdown.stop="startDrag($event, gi)">⠿</span>
