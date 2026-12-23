@@ -231,10 +231,10 @@ describe('buildGear', () => {
         expect(buildGear(input({ profile: null }))).not.toHaveProperty('blessing');
     });
 
-    it('puts the usable stardust shapes at the top level, empty when read and none', () => {
-        for (const stardustShapes of [[1, 2, 28], []]) {
+    it('carries only the bonus of the stardust shapes, 0 when read and none', () => {
+        for (const [stardustShapes, supportDamage] of [[[1, 2, 28], 10], [[1, 2], 0], [[], 0]] as [number[], number][]) {
             const gear = buildGear(input({ profile: { ...profile(), stardustShapes } }));
-            expect(gear.stardust).toEqual({ shapes: stardustShapes });
+            expect(gear.stardust).toEqual({ supportDamage });
             expect(gear.profile).not.toHaveProperty('stardustShapes');
         }
         for (const stardustShapes of [null, undefined]) {

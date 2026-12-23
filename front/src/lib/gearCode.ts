@@ -20,6 +20,9 @@ export interface GearInput {
     now: Date;
 }
 
+/** Percent a usable stardust shape adds to the support damage, only the highest counts: support_damage in OptionWeapon.xml. */
+const SHAPE_SUPPORT_DAMAGE: Record<number, number> = { 28: 10 };
+
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
 /** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
@@ -78,7 +81,8 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .map(({ type, options }) => ({ pocket, type, options })));
     }
     if (blessing != null) gear.blessing = blessing;
-    if (stardustShapes) gear.stardust = { shapes: stardustShapes };
+    // Only the bonus, not which shapes the character has.
+    if (stardustShapes) gear.stardust = { supportDamage: Math.max(0, ...stardustShapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)) };
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);
     return gear;
 }
