@@ -9,7 +9,6 @@ import { statLines } from '@/lib/gearStats';
 import type { GroupId } from '@/vendor/gear/total.js';
 import DSegmented from '../../ui/DSegmented.vue';
 import EquipSlot from './EquipSlot.vue';
-import FoldedList from './FoldedList.vue';
 
 const props = defineProps<{
     cells: BoardCell[];
@@ -55,9 +54,8 @@ const circleText = computed(() => {
     if (!first) return '無';
     return first.chosen ? `第 ${first.no} 組，${first.cells.length} 個效果` : props.circles.unchosen;
 });
-const farm = computed(() => farmText(props.farm));
-const totems = computed(() => group('totem').rows.map(r => (
-    { id: r.key, name: r.name ?? r.label, effect: statLines(r.stats).join('、') })));
+const farmState = computed(() => farmText(props.farm));
+const totemText = computed(() => props.read && !group('totem').rows.length ? '無' : summary(group('totem')));
 // At most three stats of the group.
 function summary({ sum }: GearGroup): string {
     const lines = statLines(sum);
@@ -122,32 +120,18 @@ const others = computed(() => OTHER_SOURCES.flatMap(id => {
       </button>
     </div>
 
-    <h4>農場物品</h4>
-    <button type="button" class="src line" data-source="farm" :aria-pressed="selected === 'farm'" @click="emit('select', 'farm')">
-      <span :class="farm.state">{{ farm.value }}</span>
-      <span v-if="farm.hint" class="dim">{{ farm.hint }}</span>
-    </button>
-
-    <div data-totems>
-      <h4>圖騰<template v-if="read">（{{ totems.length }}）</template></h4>
-      <div v-if="!totems.length" class="dim">{{ read ? '無' : '—' }}</div>
-      <FoldedList v-else id="totem" :count="totems.length" :sum="group('totem').sum">
-        <button
-          v-for="t in totems"
-          :key="t.id"
-          type="button"
-          class="src line"
-          :data-source="t.id"
-          :aria-pressed="selected === t.id"
-          @click="emit('select', t.id)"
-        >
-          <span>{{ t.name }}</span>
-          <span class="dim">{{ t.effect }}</span>
-        </button>
-      </FoldedList>
-    </div>
-
     <h4>其他加成</h4>
+    <button type="button" class="src line" data-source="farm" :aria-pressed="selected === 'farm'" @click="emit('select', 'farm')">
+      <span>農場物品</span>
+      <span class="farm">
+        <span :class="farmState.state">{{ farmState.value }}</span>
+        <span v-if="farmState.hint || props.farm?.recorded" class="dim">{{ farmState.hint ?? summary(group('farm')) }}</span>
+      </span>
+    </button>
+    <button type="button" class="src line" data-source="totem" :aria-pressed="selected === 'totem'" @click="emit('select', 'totem')">
+      <span>圖騰</span>
+      <span class="dim">{{ totemText }}</span>
+    </button>
     <button
       v-for="o in others"
       :key="o.id"
@@ -202,6 +186,8 @@ h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weig
 .src:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 .src[aria-pressed="true"] { border-color: var(--c-accent); background: var(--c-surface-2); }
 .dim { font-size: var(--fs-sm); color: var(--c-text-dim); }
+/* The summary goes under the state where both do not fit. */
+.farm { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-1) var(--space-3); min-width: 0; }
 .ok { color: var(--c-ok); }
 .short { color: var(--c-accent); }
 </style>

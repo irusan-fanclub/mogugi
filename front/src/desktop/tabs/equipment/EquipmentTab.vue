@@ -144,10 +144,10 @@ const skills = computed((): ArcanaSkill[] | null => {
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
-const selectable = (id: string) => id === 'farm' || id === 'circles'
+const selectable = (id: string) => id === 'farm' || id === 'totem' || id === 'circles'
     || (id === 'crit' && (model.value.crit?.cap.value ?? model.value.crit?.panel ?? null) !== null)
     || (OTHER_SOURCES.includes(id as GroupId) && sources.value.some(g => g.id === id))
-    || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
+    || (/^(p:\d+$|ogham:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
     ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
 // A source that disappeared must not take the selection back when it returns.
@@ -157,9 +157,10 @@ const selectedGroup = computed(() => sources.value.find(g => g.id === selected.v
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;
-    if (kind === 'totem') return totems.value.find(t => t.eid === key)?.tip ?? null;
     return null;
 });
+const totemTips = computed(() => Object.fromEntries(totems.value.map(t => [`totem:${t.eid}`, t.tip])));
+const totemsRead = computed(() => !!data.value.profile && !!data.value.totems);
 
 async function copy(text: string) {
     try {
@@ -229,7 +230,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :farm="data.farm"
           :circles="circles"
           :runes="runes"
-          :read="!!data.profile && !!data.totems"
+          :read="totemsRead"
           :worn="worn"
           :loading="!tables"
           @select="picked = $event"
@@ -246,6 +247,8 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :row="selectedRow"
           :group="selectedGroup"
           :tip="selectedTip"
+          :totem-tips="totemTips"
+          :totems-read="totemsRead"
           :farm="data.farm"
           :skills="skills"
           :runes="runes"

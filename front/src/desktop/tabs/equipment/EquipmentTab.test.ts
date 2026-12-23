@@ -213,7 +213,7 @@ describe('EquipmentTab', () => {
             ownerConditions.value = [{ id: 2, params: '' }];
             await new Promise(r => setTimeout(r));
             expect(slot(8).textContent).toContain('頭盔');
-            expect(document.querySelector('[data-source="totem:t1"]')).toBeNull();
+            expect(source('totem').textContent).not.toContain('力量 4');
             expect(q('[data-character-info]').textContent).toContain('甲');
             expect(q('[data-character-info]').textContent).toContain('100/200');
             expect(source('farm').textContent).not.toContain('未記錄');
@@ -227,7 +227,7 @@ describe('EquipmentTab', () => {
             q('[data-refresh]').click(); await nextTick();
             expect(vi.mocked(gearModel).mock.lastCall![0].conditions).toEqual([{ id: 2, params: '' }]);
             expect(slot(8).textContent).toContain('長劍');
-            expect(source('totem:t1').textContent).toContain('圖騰甲');
+            expect(source('totem').textContent).toContain('力量 4');
             expect(q('[data-character-info]').textContent).toContain('乙');
             expect(source('farm').textContent).toContain('未記錄');
             await vi.waitFor(() => expect(code().value).not.toBe(frozen));
@@ -350,6 +350,7 @@ describe('EquipmentTab', () => {
             ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 1217, metadata: 'EST:1:5;' }] };
             await nextTick();
             for (const text of ['已記錄 1 件', '魯艾利模型', '力量 7', '意志 6']) expect(detail()).toContain(text);
+            for (const text of ['農場物品', '已記錄 1 件', '力量 7、意志 6']) expect(source('farm').textContent).toContain(text);
             expect(detail()).not.toContain('1217');
         });
         it('ogham: five slots, unread is a dash and empty is 無', async () => {
@@ -502,20 +503,30 @@ describe('EquipmentTab', () => {
             expect(title()).toBe('長劍');
             expect(slot(14).textContent).toContain('無');
         });
-        it('totems: a counted list; a deactivated one gives up the detail to the main hand', async () => {
+        it('totems: one box; the detail lists them, each with its tooltip behind its name', async () => {
             openLists('totem');
             ownerEquipment.value = [worn(10, 2)];
-            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;'), totem('t2', 1, '')];
+            // Colors give the tooltip something to show.
+            ownerTotems.value = [{ pocket: 2, eid: 't1', item: { id: 5, metadata: 'ISBSTR:2:4;', colors: ['808080'] } } as never, totem('t2', 1, '')];
             ownerProfile.value = profile();
             await mountTab();
-            expect(q('[data-totems]').textContent).toContain('圖騰（1）');
-            await select('totem:t1');
-            expect(title()).toBe('圖騰甲');
-            expect(detail()).toContain('力量 4');
+            expect(source('totem').textContent).toBe('圖騰力量 4');
+            await select('totem');
+            expect(source('totem').getAttribute('aria-pressed')).toBe('true');
+            expect(title()).toBe('圖騰');
+            const rows = () => qa('[data-detail] [data-source-row]');
+            expect(rows().map(r => r.textContent)).toEqual(['圖騰甲力量 4']);
+            const open = rows()[0].querySelector('button')!;
+            expect(document.querySelector('[data-detail] .item-tip')).toBeNull();
+            open.click(); await nextTick();
+            expect(open.getAttribute('aria-expanded')).toBe('true');
+            expect(document.querySelector('[data-detail] .item-tip')).not.toBeNull();
+            open.click(); await nextTick();
+            expect(document.querySelector('[data-detail] .item-tip')).toBeNull();
             ownerTotems.value = []; await nextTick();
-            expect(title()).toBe('長劍');
-            expect(q('[data-totems]').textContent).toContain('圖騰（0）');
-            expect(q('[data-totems]').textContent).toContain('無');
+            expect(title()).toBe('圖騰');
+            expect(source('totem').textContent).toBe('圖騰無');
+            expect(detail()).toContain('無');
         });
         it('starts with the lists of single items folded, the sum in sight, and remembers what is opened', async () => {
             useDb({ skill_rank: [{ skill_id: 59120, race: 'base', skill_level: 1, bonus_str: 3 }] });
@@ -523,37 +534,39 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ skillRanks: { 59120: 18 } });
             await mountTab();
             const fold = (id: string) => q(`[data-list-fold="${id}"]`);
+            await select('totem');
             expect(fold('totem').textContent!.trim()).toBe('各項（2）');
             expect(fold('totem').getAttribute('aria-expanded')).toBe('false');
-            expect(q('[data-totems] [data-list-sum]').textContent).toBe('合計秘法額外傷害 1.8%、力量 4');
-            expect(source('totem:t1')).toBeNull();
+            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計秘法額外傷害 1.8%、力量 4');
+            expect(qa('[data-detail] [data-source-row]')).toEqual([]);
+            fold('totem').click(); await nextTick();
+            expect(qa('[data-detail] [data-source-row]')[1].textContent).toContain('秘法額外傷害 1.8%');
             await select('skill');
             expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計力量 3');
             expect(qa('[data-detail] [data-source-row]')).toEqual([]);
             fold('skill').click(); await nextTick();
-            fold('totem').click(); await nextTick();
             expect(qa('[data-detail] [data-source-row]')).toHaveLength(1);
-            expect(source('totem:t2').textContent).toContain('秘法額外傷害 1.8%');
             w!.unmount(); await mountTab();
-            expect(source('totem:t1')).not.toBeNull();
+            await select('totem');
+            expect(fold('totem').getAttribute('aria-expanded')).toBe('true');
             await select('skill');
             expect(fold('skill').getAttribute('aria-expanded')).toBe('true');
             fold('skill').click(); await nextTick();
             expect(qa('[data-detail] [data-source-row]')).toEqual([]);
-            expect(source('totem:t1')).not.toBeNull();
+            await select('totem');
+            expect(qa('[data-detail] [data-source-row]')).toHaveLength(2);
         });
         it('totems are a dash before the snapshot', async () => {
             await mountTab();
-            expect(q('[data-totems]').textContent).toContain('—');
-            expect(q('[data-totems]').textContent).not.toContain('無');
+            expect(source('totem').textContent).toBe('圖騰—');
         });
         it('totems an old recording did not carry are a dash, and left out of the code', async () => {
             ownerProfile.value = profile();
             ownerTotems.value = null;
             await mountTab();
-            expect(q('[data-totems]').textContent).toContain('—');
-            expect(q('[data-totems]').textContent).not.toContain('無');
-            expect(q('[data-totems]').textContent).not.toContain('（0）');
+            expect(source('totem').textContent).toBe('圖騰—');
+            await select('totem');
+            expect(detail()).not.toContain('無');
             await hasCode();
         });
         it('renders item names as text, never as HTML', async () => {
@@ -1032,14 +1045,12 @@ describe('EquipmentTab', () => {
             expect(str()).toBe('200');
         });
         it('goes back to the main hand when the selected source is gone', async () => {
-            openLists('totem');
             ownerEquipment.value = [worn(10, 2)];
-            ownerProfile.value = profile();
-            ownerTotems.value = [totem('t1', 5, 'ISBSTR:2:4;')];
+            ownerProfile.value = profile({ blessing: 4 });
             await mountTab();
-            await select('totem:t1');
-            ownerProfile.value = profile();
-            ownerTotems.value = [totem('t2', 5, 'ISBSTR:2:4;')];
+            await select('blessing');
+            expect(title()).toBe('布蘿妮的祝福');
+            ownerProfile.value = profile({ blessing: 0 });
             await nextTick();
             expect(title()).toBe('長劍');
             expect(source('p:10').getAttribute('aria-pressed')).toBe('true');
