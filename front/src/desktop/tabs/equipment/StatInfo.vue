@@ -37,16 +37,6 @@ const critCap = computed(() => {
     return `上限${cap.missing.length ? '至少' : ''} ${total}%`;
 });
 
-/** What the rate comes to. The ego weapon is told apart only where that does not just reach the cap. */
-const critLines = computed(() => {
-    if (!props.crit || props.crit.value === null) return [];
-    const { final, finalName, total, value } = props.crit;
-    return [
-        ...(final > 0 && value !== total ? [{ key: 'final', label: finalName || '最終暴擊機率', value: `+${final}%` }] : []),
-        { key: 'value', label: '實際暴擊率', value: `${value}%` },
-    ];
-});
-
 /** The four alchemy stats share a line. */
 function lines(keys: GearStatKey[]): Entry[] {
     const alchemy = keys.filter(k => k.startsWith('alchemy')).map(entry);
@@ -82,21 +72,13 @@ function menu(e: MouseEvent, s: Pick<Entry, 'label' | 'value'>) {
     <div v-if="loading" class="note">讀取遊戲資料中</div>
     <div v-else-if="unread.length" class="warn" data-gear-unread>未讀到：{{ unread.join('、') }}，素質會少算</div>
     <dl v-for="(g, i) in groups" :key="i" class="group">
-      <template v-for="s in g" :key="s.key">
-        <div class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
-          <dt class="lab">{{ s.label }}</dt>
-          <dd>
-            <span v-if="s.key === 'critRate' && critCap" class="partial cap" data-crit>{{ critCap }}</span>
-            <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
-          </dd>
-        </div>
-        <template v-if="s.key === 'critRate'">
-          <div v-for="c in critLines" :key="c.key" class="row" data-crit-line @contextmenu="menu($event, c)">
-            <dt class="lab">{{ c.label }}</dt>
-            <dd>{{ c.value }}</dd>
-          </div>
-        </template>
-      </template>
+      <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
+        <dt class="lab">{{ s.label }}</dt>
+        <dd>
+          <span v-if="s.key === 'critRate' && critCap" class="partial cap" data-crit>{{ critCap }}</span>
+          <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
+        </dd>
+      </div>
     </dl>
     <dl v-if="finalDamage.length" class="group" data-final-damage>
       <div v-for="s in finalDamage" :key="s.label" class="row" @contextmenu="menu($event, s)">

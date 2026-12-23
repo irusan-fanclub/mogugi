@@ -105,7 +105,12 @@ describe('EquipmentTab', () => {
         expect(q('[data-stardust]').textContent).toContain('+10%');
         const effects = qa('[data-stardust-effect]').map(e => e.textContent!);
         expect(effects).toHaveLength(15);
-        expect([0, 1, 2, 4].map(i => /未啟用|啟用/.exec(effects[i])?.[0])).toEqual(['未啟用', '啟用', undefined, '啟用']);
+        expect([0, 1, 2, 4].map(i => /Lv\.10(・未啟用|・啟用)?/.exec(effects[i])?.[0]))
+            .toEqual(['Lv.10・未啟用', 'Lv.10・啟用', 'Lv.10', 'Lv.10・啟用']);
+        expect(q('[data-stardust-unread]')).toBeNull();
+        ownerEquipment.value = [worn(54, 3620000, { metadata: 'IMOWCTS:s:x;' })]; await nextTick();
+        expect(q('[data-stardust-unread]').textContent).toContain('未讀到');
+        expect(q('[data-stardust]').textContent).not.toContain('・');
         ownerProfile.value = profile({ stardust: null }); await nextTick();
         expect(q('[data-stardust]')).toBeNull();
     });
@@ -628,7 +633,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critRate']);
         });
-        it('tells the cap beside the critical rate, and the rate that counts below it', async () => {
+        it('tells the cap beside the critical rate', async () => {
             const limits = { str: 0, critical: 14 };
             const parts = { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] };
             const farm = (facilityId: number) => ({ recorded: true, count: 1, at: 1, items: [{ facilityId, metadata: '' }] }) as never;
@@ -638,14 +643,10 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({ parts, limits }); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限至少 44%');
             expect(q('[data-crit]').tagName).toBe('SPAN');
-            const lines = () => qa('[data-crit-line]').map(e => e.textContent);
-            const rate = q('[data-stat="critRate"] [data-value]').textContent;
-            expect(lines()).toEqual([`實際暴擊率${rate}`]);
             ownerFarm.value = farm(1); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限 44%');
             ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限未知');
-            expect(lines()).toEqual([]);
             ownerStats.value = null; await nextTick();
             expect(document.querySelector('[data-crit]')).toBeNull();
         });
@@ -727,22 +728,17 @@ describe('EquipmentTab', () => {
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
             expect(heads()).toHaveLength(27);
         });
-        it('counts the ego weapon in the cap, and tells it apart only while the rate is under the cap', async () => {
+        it('counts the ego weapon in the cap, and names it in the table only', async () => {
             useDb({ ego_ability: [{ ego_ability_id: 10105, ego_weapon_type: 1, local_name: '示範', description: '武器最終暴擊機率[5%]增加 (超過上限套用)', max_level: 1 }] });
             const limits = { str: 0, critical: 14 };
             const farm = { recorded: true, count: 0, at: 1, items: [] } as never;
             ownerFarm.value = farm;
             ownerEquipment.value = [worn(10, 2)];
             ownerProfile.value = profile({ talent: { ownedTitleIds: [] }, egoWeapons: [{ eid: 'e10', type: 1, options: '105:1' }] });
-            const lines = () => qa('[data-crit-line]').map(e => e.textContent);
             ownerStats.value = panel({ parts: { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] }, limits });
             await mountTab();
             expect(q('[data-crit]').textContent).toBe('上限 49%');
-            const rate = q('[data-stat="critRate"] [data-value]').textContent!;
-            expect(parseFloat(rate)).toBeLessThan(44);
-            expect(lines()).toEqual(['示範+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
-            ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
-            expect(lines()).toEqual(['實際暴擊率49%']);
+            expect(q('[data-stat-note]').parentElement!.textContent).not.toMatch(/示範|實際暴擊率/);
             await expandAll();
             const n = qa('[data-table] thead th').findIndex(c => c.textContent === '暴擊率上限');
             const row = itemRows().find(r => r.querySelector('[data-row-sub]'))!;
