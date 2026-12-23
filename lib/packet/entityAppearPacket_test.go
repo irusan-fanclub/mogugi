@@ -1,6 +1,9 @@
 package packet
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 // appearCondition is one condition block of an entity-appear packet.
 type appearCondition struct {
@@ -157,5 +160,28 @@ func TestParseEntityAppearPacketKeepsExpiryMilliseconds(t *testing.T) {
 	}
 	if got := v.CharacterConditionMap[680].DisableAtMs; got%1000 != 596 {
 		t.Fatalf("DisableAtMs = %d, want the .596 part kept", got)
+	}
+}
+
+// A shared mount lists every rider; the walk must skip all of them.
+func TestParseEntityAppearPacketSkipsEveryRider(t *testing.T) {
+	const owner = 4503599627400001
+	for riders := 0; riders <= 4; riders++ {
+		msg := entityAppearMessage(4504699138000001, 490118, "mount", owner)
+		after := len(msg) - 27 // unk4 (7), unknown (14) and the tail (6) follow the riders
+		list := Message{NewMessageElemByte(uint8(riders))}
+		for i := range riders {
+			list = append(list, NewMessageElemLong(owner+uint64(i)))
+		}
+		msg = slices.Concat(msg[:after-1], list, msg[after:])
+
+		v, err := ParseEntityAppearPacket(msg)
+		if err != nil {
+			t.Errorf("%d riders: %v", riders, err)
+			continue
+		}
+		if v.OwnerId != owner {
+			t.Errorf("%d riders: owner = %d", riders, v.OwnerId)
+		}
 	}
 }
