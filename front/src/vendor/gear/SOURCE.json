@@ -1,6 +1,6 @@
 {
     "repo": "moguforge",
-    "commit": "f64cbd096472c11a991a7d4706210d3ad6cdd884",
+    "commit": "a3362f11be9530f4e4bf782a60a543b5eb3805a9",
     "files": {
         "total.js": "b937d4dc71bc93aae06993b41f16654caa1ad3f94d3ffc3189ef729b0882e085",
         "info.js": "8cb4a70d06e2b5ec86529e57c7be594d71a26e5a26d859bbd6c3188a3091723c",
@@ -19,11 +19,11 @@
         "keys.js": "ef79582f2610a9420bf443698bf7ce0387c8ae54e937a69a3ac83115b6525902",
         "special.js": "4d146f30e722ea31076bced8abfba934db463f42e7aaedc4b5f6a67f2fb0d4ac",
         "ranks.js": "b5c8600fca359454dc4d6dba7a1896c7c6c17813b58dca9bc93be2bbd15deeae",
-        "columns.js": "a54f4dd8639b48a781bba69e6aa1e57a0a1c57b442344dd97ca8af43fabb0739",
+        "columns.js": "4d62b6fad9c380d0b97b09fb5a775b3d053f82b1a14eabfc0c46d4a44e8f8640",
         "circles.js": "9c280204f5104f9e201df496944c64a13055c62da4893d428e276b0e4937f6a4",
         "detail.js": "41a9b0f3f66070e28e20ee1bd51224337ae1d74705f9604bbf3ce469e65b4623",
-        "crit.js": "4f690f29983094a341efb21401158c7abd53a8dde04a3b7221afaa8a3765e3f1",
-        "folds.js": "9ca90b6719261247da545f83c8a81e363af2ca2672e53ce125fc097840d62e40",
+        "crit.js": "1b8362cc39b93a8bf9dd73cba1d012387da553ff5cb044688b90f969092ad327",
+        "folds.js": "2bafdedc66844e5763eafe340c43608da2ebb4e280a7b3bbb6b8b7d84b124929",
         "final-damage.js": "f76f4256524c1a4e406f097f8c2f57e3e130684692c2c9ecf202073ecf880758",
         "relics.js": "3e72fc75d4342c2bc543246a8b922b6d5afca4c70122cf1f98868e840c93ec4f",
         "base.js": "6a4e02841b52c52f82325ea00af81299d06d57cadca4429933dabcb6d7113ff5",

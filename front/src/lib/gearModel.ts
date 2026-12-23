@@ -1,6 +1,6 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
-import { critOf, critParts, type Crit } from '@/vendor/gear/crit.js';
+import { critOf, critParts, withCritCap, type CapColumn, type Crit } from '@/vendor/gear/crit.js';
 import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from '@/vendor/gear/final-damage.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
@@ -30,6 +30,8 @@ export interface GearRow {
     slot?: number;
     itemId?: number;
     stats: Stats;
+    /** Its part of the cap of the critical rate; null when that was not read. Only in the rows of the source table. */
+    critCap?: number | null;
     /** Lines that have no stat column. */
     unmapped: number;
     /** A farm model that a better one overrides, so it gives nothing. */
@@ -59,13 +61,14 @@ function farmState({ key, label, covered }: SourceRow): string | undefined {
  * A pet whose effect has no stat column is still at work.
  */
 export const isDimmed = (group: GroupId, row: GearRow) =>
-    row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped));
+    row.critCap === undefined && (row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped)));
 
 export interface GearGroup {
     id: GroupId;
     label: string;
     rows: GearRow[];
     sum: Stats;
+    critCap?: number | null;
 }
 
 export interface GearModel {
@@ -79,6 +82,9 @@ export interface GearModel {
     finalDamage: { label: string; value: string }[];
     /** The critical rate with its cap; null while the tables are loading. */
     crit: Crit | null;
+    /** The groups with the parts of the cap, for the source table only. */
+    capGroups: GearGroup[];
+    capColumn: CapColumn;
 }
 
 export interface GearTables {
@@ -171,6 +177,23 @@ function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolea
     if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
+/** The module keeps the order of the rows and adds one at the end for a part that has none. */
+function capGroups(groups: GearGroup[], capped: ReturnType<typeof withCritCap>['groups']): GearGroup[] {
+    return groups.map((g, i) => {
+        const { rows, sum } = capped[i]!;
+        return {
+            ...g, critCap: sum.critCap,
+            rows: rows.map(({ label, name, itemId, stats: { critCap } }, n): GearRow => ({
+                ...(g.rows[n] ?? {
+                    key: `${g.id}:cap`, label, name, stats: {}, unmapped: 0, covered: false, pet: false,
+                    ...(itemId != null && { itemId }),
+                }),
+                critCap,
+            })),
+        };
+    });
+}
+
 const times = (percent: number) => `×${Number((1 + percent / 100).toFixed(4))}`;
 
 function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
@@ -244,16 +267,20 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         return [key, total];
     })) as GearModel['totals'];
     const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
-    return { groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
+    const cap = withCritCap(table.groups, gear, tables.data);
+    return {
+        groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,
+        capGroups: capGroups(groups, cap.groups), capColumn: cap.column,
+    };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, lists, totals, unclassified }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     const blank = (g: GearGroup): GearGroup => ({
-        ...g, sum: {},
-        rows: g.rows.map(({ inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        ...g, sum: {}, critCap: undefined,
+        rows: g.rows.map(({ critCap: _cap, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
     });
     return {
         groups: groups.map(blank),
@@ -262,5 +289,7 @@ export function blankModel({ groups, lists, totals, unclassified }: GearModel): 
         unclassified: each(unclassified, () => null),
         finalDamage: [],
         crit: null,
+        capGroups: capGroups.map(blank),
+        capColumn: { ...capColumn, value: null },
     };
 }

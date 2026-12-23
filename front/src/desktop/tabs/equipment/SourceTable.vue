@@ -2,13 +2,17 @@
 import { computed, ref, watch } from 'vue';
 import { arcanaOf } from '@/vendor/gear/arcana/index.js';
 import { tableColumns } from '@/vendor/gear/columns.js';
+import type { CapColumn } from '@/vendor/gear/crit.js';
+import type { Stats } from '@/vendor/gear/total.js';
 import { isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
-import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
+import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import DButton from '../../ui/DButton.vue';
 
 const props = defineProps<{
+    /** With the parts of the cap of the critical rate. */
     groups: GearGroup[];
+    cap: CapColumn;
     totals: GearModel['totals'];
     unclassified: GearModel['unclassified'];
     classId: number;
@@ -20,8 +24,11 @@ defineEmits<{ rowMenu: [e: MouseEvent, row: GearRow] }>();
 const arcana = computed(() => arcanaOf(props.classId));
 const allColumns = ref(loadSetting('equipmentOtherColumns', false, (v): v is boolean => typeof v === 'boolean'));
 watch(allColumns, v => saveSetting('equipmentOtherColumns', v));
-const columns = computed(() => tableColumns(arcana.value, [], allColumns.value)
-    .map(({ key }) => GEAR_COLUMNS.find(c => c.key === key)!));
+const columns = computed(() => tableColumns(arcana.value, [props.cap], allColumns.value)
+    .map(({ key, label }) => ({ key, label: GEAR_COLUMNS.find(c => c.key === key)?.label ?? label })));
+const capText = (v: number | null | undefined) => v === undefined ? '—' : v === null ? '缺' : `${v}%`;
+const cell = (key: GearStatKey | 'critCap', of: { stats: Stats; critCap?: number | null }) =>
+    key === 'critCap' ? capText(of.critCap) : fmtStat(key, of.stats[key]);
 
 const open = ref(new Set<string>());
 const allOpen = computed(() => props.groups.every(g => open.value.has(g.id)));
@@ -61,7 +68,7 @@ function toggleAll() {
                 </button>
                 </div>
               </th>
-              <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
+              <td v-for="c in columns" :key="c.key">{{ cell(c.key, { stats: g.sum, critCap: g.critCap }) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
               <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
@@ -75,20 +82,20 @@ function toggleAll() {
                     <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
                   </div>
                 </th>
-                <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
+                <td v-for="c in columns" :key="c.key">{{ cell(c.key, r) }}</td>
               </tr>
             </template>
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
             <th><div class="source">未知差值</div></th>
-            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ c.key === 'critCap' ? '—' : fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <th><div class="source">素質資訊</div></th>
-            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ c.key === 'critCap' ? capText(cap.value ?? undefined) : fmtStat(c.key, totals[c.key].value) }}</td>
           </tr>
         </tfoot>
       </table>

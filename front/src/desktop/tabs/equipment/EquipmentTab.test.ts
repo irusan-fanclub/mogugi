@@ -678,7 +678,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(groupRows()).toHaveLength(16);
             expect(itemRows()).toHaveLength(0);
-            expect(qa('[data-table] thead th')).toHaveLength(26);
+            expect(qa('[data-table] thead th')).toHaveLength(27);
             await expandAll();
             expect(itemRows().length).toBeGreaterThan(20);
             expect(names().join()).toContain('長劍');
@@ -691,20 +691,42 @@ describe('EquipmentTab', () => {
             const wide = () => new Set(qa('[data-table] tr').map(r => r.children.length));
             ownerProfile.value = profile({ multiClass: arcana(7) });
             await mountTab();
-            expect(heads()).toHaveLength(21);
-            expect(heads().slice(1, 6)).toEqual(['最大傷害', '最小傷害', '暴擊率', '暴擊傷害', '額外傷害']);
-            expect(wide()).toEqual(new Set([21]));
+            expect(heads()).toHaveLength(22);
+            expect(heads().slice(1, 6)).toEqual(['最大傷害', '最小傷害', '暴擊率', '暴擊率上限', '暴擊傷害']);
+            expect(wide()).toEqual(new Set([22]));
             const button = q('[data-other-columns]');
             expect(button.textContent!.trim()).toBe('顯示全部欄位（還有 5 欄）');
             button.click(); await nextTick();
             expect(button.textContent!.trim()).toBe('只顯示主要欄位');
             expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
-            expect(wide()).toEqual(new Set([26]));
+            expect(wide()).toEqual(new Set([27]));
             button.click(); await nextTick();
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
-            expect(heads()).toHaveLength(26);
+            expect(heads()).toHaveLength(27);
+        });
+        it('writes the parts of the cap of the critical rate beside the rate, and what was not read as lacking', async () => {
+            const label = '暴擊率上限';
+            const at = (row: Element) => {
+                const n = qa('[data-table] thead th').findIndex(c => c.textContent === label);
+                return row.children[n].textContent!.trim();
+            };
+            const group = (text: string) => at(groupRows().find(r => r.querySelector('th')!.textContent!.includes(text))!);
+            const item = (text: string) => at(itemRows().find(r => r.textContent!.includes(text))!);
+            ownerProfile.value = profile({ talent: { ownedTitleIds: [] } });
+            ownerStats.value = panel({ limits: { str: 0, critical: 14 } });
+            await mountTab();
+            await expandAll();
+            expect(['基礎值', '才能', '秘法同步', '農場', '武器'].map(group)).toEqual(['33%', '—', '14%', '缺', '—']);
+            expect([item('暴擊率基礎上限'), item('秘法等級獎勵')]).toEqual(['33%', '14%']);
+            expect([at(q('[data-unsorted-row]')), at(q('[data-table] tfoot tr'))]).toEqual(['—', '47%']);
+            // It is no stat, so the stat panel and the list of sources do not have it.
+            expect(document.querySelector('[data-stat="critCap"]')).toBeNull();
+            q('[data-source="arcana"]').click(); await nextTick();
+            expect(q('[data-detail]').textContent).not.toContain('秘法等級獎勵');
+            ownerStats.value = panel({}); await nextTick();
+            expect([group('秘法同步'), at(q('[data-table] tfoot tr'))]).toEqual(['缺', '—']);
         });
         it('expands one group with its own button', async () => {
             await mountTab();
@@ -719,8 +741,8 @@ describe('EquipmentTab', () => {
             await mountTab();
             await expandAll();
             await weaponSet(1);
-            expect(names().slice(0, 2).join()).toContain('短劍');
-            expect(names().slice(0, 2).join()).toContain('頭盔');
+            expect(names().slice(1, 3).join()).toContain('短劍');
+            expect(names().slice(1, 3).join()).toContain('頭盔');
             expect(names().join()).not.toContain('長劍');
         });
         it('opens the base into what it is made of, and keeps the arcana levels out of the arcana row', async () => {

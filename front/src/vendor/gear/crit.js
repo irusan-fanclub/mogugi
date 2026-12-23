@@ -13,24 +13,57 @@ const capOfModel = (data, id) => list(data.farm.items[id])
   .reduce((n, e) => n + (Number(/^暴擊率?上限增加\s*\+?([\d.]+)%?$/.exec(e.raw ?? '')?.[1]) || 0), 0);
 
 /**
+ * Every part of the cap: { label, value, missing, rows }. missing: the code does not have it, and value is 0.
+ * rows: where it stands in the source table, [{ group, label, name, itemId, value }], group and the rest as in sourceTable().
+ */
+function capParts(gear, data) {
+  const arcana = gear.panel?.limits?.critical;
+  const talents = talentList(gear, data).map((t) => ({ group: 'talent', label: `Lv.${t.level}`, name: t.name,
+    value: t.unmapped.reduce((n, raw) => n + (Number(/^critical_rate_bonus\s*\+?([\d.]+)$/i.exec(raw)?.[1]) || 0) / PER_PERCENT, 0) }));
+  // Only the highest model counts, and two of the same model count once.
+  const model = list(gear.farm).map((f) => data.farm.facilities[f?.facility]).map((itemId) => ({ group: 'farm', label: '農場', name: data.names[itemId] ?? null, itemId, value: capOfModel(data, itemId) }))
+    .reduce((best, m) => (m.value > (best?.value ?? 0) ? m : best), null);
+  const part = (label, rows, missing = false) => ({ label, value: round(rows.reduce((n, r) => n + r.value, 0)), missing, rows });
+  const own = (label, group, name, rows, missing) => part(label, missing ? [{ group, label: '', name, value: 0 }] : rows, missing);
+  return [
+    part('基礎', [{ group: 'base', label: '', name: '暴擊率基礎上限', value: BASE_CAP }]),
+    own('才能等級獎勵', 'talent', '才能等級獎勵', talents, !Array.isArray(gear.profile?.talent?.ownedTitleIds)),
+    own('秘法等級獎勵', 'arcana', '秘法等級獎勵', [{ group: 'arcana', label: '', name: '秘法等級獎勵', value: arcana }], !Number.isFinite(arcana)),
+    own('結界模型', 'farm', '結界模型', model ? [model] : [], !Array.isArray(gear.farm)),
+  ];
+}
+
+/**
  * { value, parts, missing }. The part of the arcana levels is what the server sends at login; the client has no table of it.
  * value null: the code does not have that part. missing: smaller parts it lacks.
  */
 export function critCap(gear, data) {
-  const arcana = gear.panel?.limits?.critical;
-  const missing = [];
-  if (!Array.isArray(gear.profile?.talent?.ownedTitleIds)) missing.push('才能');
-  if (!Array.isArray(gear.farm)) missing.push('農場');
-  if (!Number.isFinite(arcana)) return { value: null, parts: [], missing };
-  const talents = talentList(gear, data).flatMap((t) => t.unmapped)
-    .reduce((n, raw) => n + (Number(/^critical_rate_bonus\s*\+?([\d.]+)$/i.exec(raw)?.[1]) || 0) / PER_PERCENT, 0);
-  // Two of the same model count once.
-  const models = new Set(list(gear.farm).map((f) => data.farm.facilities[f.facility]));
-  const parts = [
-    { label: '基礎', value: BASE_CAP }, { label: '才能等級獎勵', value: round(talents) }, { label: '秘法等級獎勵', value: arcana },
-    { label: '結界模型', value: Math.max(0, ...[...models].map((id) => capOfModel(data, id))) },
-  ];
-  return { value: round(parts.reduce((n, p) => n + p.value, 0)), parts, missing };
+  const all = capParts(gear, data);
+  const lacks = (label) => all.find((p) => p.label === label).missing;
+  const missing = [...(lacks('才能等級獎勵') ? ['才能'] : []), ...(lacks('結界模型') ? ['農場'] : [])];
+  if (lacks('秘法等級獎勵')) return { value: null, parts: [], missing };
+  return { value: round(all.reduce((n, p) => n + p.value, 0)), parts: all.map(({ label, value }) => ({ label, value })), missing };
+}
+
+/**
+ * The cap as one more column of the source table: { groups, column }. It is not one of STATS, so it is in no other list of stats.
+ * groups: copies of the groups of sourceTable() with stats.critCap and sum.critCap. A number, null for a part the code lacks, absent where
+ * there is none. A part whose source has no row gets one at the end of its group.
+ * column: for tableColumns(). value: the last row, null when the cap is not known. gap: the row of what no source explains, always null.
+ */
+export function withCritCap(groups, gear, data) {
+  const key = 'critCap';
+  const out = groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, stats: { ...r.stats } })), sum: { ...g.sum } }));
+  for (const { missing, rows } of capParts(gear, data)) {
+    for (const { group: id, label, name, itemId, value } of rows.filter((r) => missing || r.value)) {
+      const group = out.find((g) => g.id === id);
+      let row = group.rows.find((r) => (itemId === undefined ? r.label === label && r.name === name : r.itemId === itemId));
+      if (!row) group.rows.push(row = { label, name, ...(itemId === undefined ? {} : { itemId }), stats: {} });
+      row.stats[key] = missing ? null : round((row.stats[key] ?? 0) + value);
+      group.sum[key] = missing ? null : round((group.sum[key] ?? 0) + value);
+    }
+  }
+  return { groups: out, column: { key, after: 'critRate', label: '暴擊率上限', unit: '%', value: critCap(gear, data).value, gap: null } };
 }
 
 /** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands. */

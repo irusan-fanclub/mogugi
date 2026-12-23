@@ -117,6 +117,7 @@ const model = computed(() => {
 });
 // Worn items and totems go by the names the board shows.
 const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
+const tableGroups = computed(() => model.value.capGroups.map(g => ({ ...g, rows: g.rows.map(named) })));
 // The board and the detail show the single items where the table has only what they add up to.
 const sources = computed(() => {
     const { lists } = model.value;
@@ -255,7 +256,8 @@ function rowMenu(e: MouseEvent, row: GearRow) {
 
     <SourceTable
       class="block"
-      :groups="groups"
+      :groups="tableGroups"
+      :cap="model.capColumn"
       :totals="model.totals"
       :unclassified="model.unclassified"
       :class-id="classId"
