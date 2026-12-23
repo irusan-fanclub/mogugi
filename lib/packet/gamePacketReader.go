@@ -98,7 +98,11 @@ type gamePacketPayload struct {
 }
 
 const pcapQueueSize = 100
+
+// pcapBufferSize is the kernel buffer that holds packets while mogugi is
+// stalled. The driver default is 1 MB, less than one login burst.
 const pcapBufferSize = 32 * 1024 * 1024
+const pcapSnapLen = 256 * 1024
 const pcapPromisc = true
 const packetQueueSize = 100
 
@@ -344,11 +348,29 @@ func (t *GameServerPacketReader) packetLoop(payloadCh <-chan gamePacketPayload) 
 	}
 }
 
+// openLive is pcap.OpenLive with a kernel buffer size, which that lacks.
+func openLive(nic string) (*pcap.Handle, error) {
+	in, err := pcap.NewInactiveHandle(nic)
+	if err != nil {
+		return nil, err
+	}
+	defer in.CleanUp()
+	if err := errors.Join(
+		in.SetSnapLen(pcapSnapLen),
+		in.SetPromisc(pcapPromisc),
+		in.SetTimeout(pcap.BlockForever),
+		in.SetBufferSize(pcapBufferSize),
+	); err != nil {
+		return nil, err
+	}
+	return in.Activate()
+}
+
 // openNic opens the NIC, sets the BPF filter and captures the link
 // type. It does NOT start readPacketLoop — the caller is expected to
 // spawn it after openLog has been called.
 func (t *GameServerPacketReader) openNic(nic string, filter string) (chan gamePacketPayload, error) {
-	handle, err := pcap.OpenLive(nic, pcapBufferSize, pcapPromisc, pcap.BlockForever)
+	handle, err := openLive(nic)
 	if err != nil {
 		logger.Println(err)
 		return nil, err
