@@ -727,7 +727,7 @@ describe('EquipmentTab', () => {
             const n = qa('[data-table] thead th').findIndex(c => c.textContent === '暴擊率上限');
             const row = itemRows().find(r => r.querySelector('[data-row-sub]'))!;
             expect([row.querySelector('.name')!.textContent, row.querySelector('[data-row-sub]')!.textContent, row.children[n].textContent!.trim()])
-                .toEqual(['精靈武器', '最終暴擊機率', '5%']);
+                .toEqual(['精靈武器', '示範', '5%']);
             expect(groupRows()[1].children[n].textContent!.trim()).toBe('5%');
             expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('52%');
             await weaponSet(1);

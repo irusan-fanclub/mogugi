@@ -5,7 +5,7 @@ export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** Parts inside a card that start folded at every width. */
 export const INNER = ['otherStats', 'derivedParts', 'otherColumns', 'rateParts', ...FOLDED_LISTS.map(listFold)];
-const FOLDED_WHEN_NARROW = ['sources', 'detail', 'total'];
+const OPEN_WHEN_NARROW = ['overview'];
 const KEY = 'mw-gear-folds';
 
 function read(storage) {
@@ -20,7 +20,7 @@ export function createFolds(storage) {
   const chosen = read(storage);
   const now = { ...chosen };
   return {
-    isOpen: (id, narrow) => now[id] ?? (!INNER.includes(id) && (!narrow || !FOLDED_WHEN_NARROW.includes(id))),
+    isOpen: (id, narrow) => now[id] ?? (!INNER.includes(id) && (!narrow || OPEN_WHEN_NARROW.includes(id))),
     set(id, open) {
       now[id] = open;
       chosen[id] = open;

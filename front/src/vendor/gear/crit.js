@@ -65,20 +65,20 @@ export function withCritCap(groups, gear, data, weaponSet) {
       group.sum[key] = missing ? null : round((group.sum[key] ?? 0) + value);
     }
   }
-  for (const { pocket, effect, value } of finalCritRows(gear, data, weaponSet)) {
+  for (const { pocket, name, value } of finalCritRows(gear, data, weaponSet)) {
     const group = out.find((g) => g.id === 'weapon');
-    group.rows.push({ label: '', name: '精靈武器', sub: effect, pocket, stats: { [key]: value } });
+    group.rows.push({ label: '', name: '精靈武器', sub: name, pocket, stats: { [key]: value } });
     group.sum[key] = round((group.sum[key] ?? 0) + value);
   }
   return { groups: out, column: { key, after: 'critRate', label: '暴擊率上限', unit: '%', value: withFinal(critCap(gear, data), finalCrit(gear, data, weaponSet)), gap: null } };
 }
 
-/** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands: [{ pocket, effect, value }]. */
+/** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands: [{ pocket, name, value }], name being that of the ability. */
 function finalCritRows(gear, data, weaponSet) {
   const held = weaponPockets(weaponSet);
   return egoList(gear, data).filter((e) => held.includes(e.pocket)).flatMap((e) => e.rows.filter((r) => r.level > 0).map((r) => {
     const [, effect, value] = /(最終暴擊機率)[^[]*\[\*?([\d.]+)%\]/.exec(r.description ?? '') ?? [];
-    return { pocket: e.pocket, effect, value: Number(value) || 0 };
+    return { pocket: e.pocket, name: r.name || effect, value: Number(value) || 0 };
   })).filter((r) => r.value);
 }
 
