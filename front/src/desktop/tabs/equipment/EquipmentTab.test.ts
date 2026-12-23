@@ -621,15 +621,15 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(document.querySelector('[data-crit]')).toBeNull();
             ownerStats.value = panel({ parts, limits }); await nextTick();
-            expect(q('[data-crit]').textContent).toBe('上限至少 47%');
+            expect(q('[data-crit]').textContent).toBe('上限至少 44%');
             q('[data-crit]').click(); await nextTick();
             expect(title()).toBe('暴擊率');
             expect(q('[data-crit]').getAttribute('aria-pressed')).toBe('true');
             expect(q('[data-crit-missing]').textContent).toBe('沒讀到農場，上限可能更高');
             ownerFarm.value = farm(1); await nextTick();
-            expect(q('[data-crit]').textContent).toBe('上限 47%');
+            expect(q('[data-crit]').textContent).toBe('上限 44%');
             expect(document.querySelector('[data-crit-missing]')).toBeNull();
-            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限47%');
+            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限44%');
             for (const part of ['基礎', '才能', '秘法', '結界模型']) expect(q('[data-detail]').textContent).not.toContain(part);
             expect(document.querySelector('[data-crit-final]')).toBeNull();
             ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
@@ -729,23 +729,23 @@ describe('EquipmentTab', () => {
             const lines = () => Array.from(q('[data-detail]').querySelectorAll('.line'), e => e.textContent);
             ownerStats.value = panel({ parts: { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] }, limits });
             await mountTab();
-            expect(q('[data-crit]').textContent).toBe('上限 52%');
+            expect(q('[data-crit]').textContent).toBe('上限 49%');
             q('[data-crit]').click(); await nextTick();
             const rate = lines()[0]!.replace('目前算出的暴擊率', '');
-            expect(parseFloat(rate)).toBeLessThan(47);
-            expect(lines().slice(1)).toEqual(['暴擊率上限52%', '精靈武器最終暴擊機率+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
+            expect(parseFloat(rate)).toBeLessThan(44);
+            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '精靈武器最終暴擊機率+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
             ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
-            expect(lines().slice(1)).toEqual(['暴擊率上限52%', '實際暴擊率52%']);
+            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '實際暴擊率49%']);
             await expandAll();
             const n = qa('[data-table] thead th').findIndex(c => c.textContent === '暴擊率上限');
             const row = itemRows().find(r => r.querySelector('[data-row-sub]'))!;
             expect([row.querySelector('.name')!.textContent, row.querySelector('[data-row-sub]')!.textContent, row.children[n].textContent!.trim()])
                 .toEqual(['精靈武器', '示範', '5%']);
             expect(groupRows()[1].children[n].textContent!.trim()).toBe('5%');
-            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('52%');
+            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('49%');
             await weaponSet(1);
             expect(document.querySelector('[data-row-sub]')).toBeNull();
-            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('47%');
+            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('44%');
         });
         it('writes the parts of the cap of the critical rate beside the rate, and what was not read as lacking', async () => {
             const label = '暴擊率上限';
@@ -759,9 +759,9 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({ limits: { str: 0, critical: 14 } });
             await mountTab();
             await expandAll();
-            expect(['基礎值', '才能', '秘法同步', '農場', '武器'].map(group)).toEqual(['33%', '—', '14%', '缺', '—']);
-            expect([item('暴擊率基礎上限'), item('秘法等級獎勵')]).toEqual(['33%', '14%']);
-            expect([at(q('[data-unsorted-row]')), at(q('[data-table] tfoot tr'))]).toEqual(['—', '47%']);
+            expect(['基礎值', '才能', '秘法同步', '農場', '武器'].map(group)).toEqual(['30%', '—', '14%', '缺', '—']);
+            expect([item('暴擊率基礎上限'), item('秘法等級獎勵')]).toEqual(['30%', '14%']);
+            expect([at(q('[data-unsorted-row]')), at(q('[data-table] tfoot tr'))]).toEqual(['—', '44%']);
             // It is no stat, so the stat panel and the list of sources do not have it.
             expect(document.querySelector('[data-stat="critCap"]')).toBeNull();
             q('[data-source="arcana"]').click(); await nextTick();

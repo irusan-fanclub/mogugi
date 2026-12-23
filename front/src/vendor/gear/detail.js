@@ -8,7 +8,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
-import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
@@ -52,7 +52,8 @@ const enchantSection = (entry, gear, data, unmet) => section('魔力賦予', [
 
 function blessSection(item) {
   const bless = blessEffects(item);
-  return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
+  const unread = unreadBless(item);
+  return section('聖水', [...statRows(sumEffects(bless.effects)), unread ? { text: `有 ${unread} 項效果讀不到，請用新版 mogugi 重新複製。` } : null, unmappedRow(bless.unmapped.length - unread)]);
 }
 
 /** Lines with conditions, as in the enchant section; what has no column is named by its code. */

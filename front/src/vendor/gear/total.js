@@ -2,7 +2,7 @@
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows, syncRow } from './base.js';
+import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, knowsCritical, missingBase, skillRows, syncRow } from './base.js';
 import { farmList } from './farm.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
@@ -266,6 +266,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   // Attributes and pools, and all that is made of them.
   const incomplete = baseMode === 'packet' ? [] : missingBase(gear);
   if (incomplete.length) for (const k of FROM_BASE) add(k, `缺${incomplete.join('、')}`);
+  if (!knowsCritical(gear, data)) add('critDamage', '未含技能「暴擊」');
   if (lacksArcanaDamage(gear)) totals.arcanaDamage.partial = '代碼缺圖騰的數值，請用新版 mogugi 重新複製';
   missing(['attackMax', 'attackMin'], attack);
   missing(['balance'], balance);

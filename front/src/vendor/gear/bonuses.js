@@ -81,6 +81,9 @@ export function ergEffects(item, data) {
   return { level, effects: [], unmapped: value === 0 ? [] : [{ set, value }], ...(stats && { lacks: stats }) };
 }
 
+/** Codes from before 2026-12-23 have 254 where the packet keeps the real code, over 253, in another place: how many such lines. */
+export const unreadBless = (item) => list(item.blessEffects).filter((l) => l.code === 254).length;
+
 export function blessEffects(item) {
   const effects = [];
   const unmapped = [];

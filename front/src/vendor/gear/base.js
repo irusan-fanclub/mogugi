@@ -3,6 +3,8 @@ import { ownBase } from './growth.js';
 import { raceOf } from './info.js';
 
 const STATS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck']; // the order of stat_bonus
+/** The skill 暴擊: its var1 is the critical damage at that rank, 150 at rank 1. It does not add up over the ranks as the bonuses do. */
+const CRITICAL = 23003;
 const clean = (stats) => Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, Math.round(v * 100) / 100]).filter(([, v]) => v));
 
 /** Names of skill rank 1 and up, as the game writes them. */
@@ -30,10 +32,14 @@ export function skillRows(gear, data) {
       const r = data.rank(id, level, race);
       if (r) for (const stat of STATS) if (r[`bonus_${stat}`]) sum[stat] = (sum[stat] ?? 0) + r[`bonus_${stat}`];
     }
+    if (Number(id) === CRITICAL && data.rank(id, rank, race)?.var1) sum.critDamage = data.rank(id, rank, race).var1;
     if (Object.keys(sum).length) rows.push({ label: '技能', rank, name: data.skills[id]?.local_name ?? `#${id}`, stats: clean(sum) });
   }
   return rows;
 }
+
+/** Whether the critical damage of the skill is in the base; a character who has not learned it lacks nothing. */
+export const knowsCritical = (gear, data) => Boolean(gear.panel && gear.skillRanks && (!gear.skillRanks[CRITICAL] || data.rank(CRITICAL, gear.skillRanks[CRITICAL], raceOf(gear))?.var1));
 
 /** One row per arcana the character has, with its classId. */
 export function arcanaLevelRows(gear, data) {
@@ -97,9 +103,9 @@ export function baseRows(gear, data, mode = BASE_MODE) {
   if (!gear.skillRanks) rows.push({ label: '', name: '沒讀到技能段位，無法計算技能加成', stats: {} });
   if (mode !== 'packet') return rows;
   const known = add(rows);
-  // Without the block of the server nothing of the character is known.
+  // Without the block of the server nothing of the character is known. It has no critical damage, so there is nothing to compare that with.
   const packet = packetBase(gear);
-  for (const row of rows.flatMap((r) => [r, ...(r.children ?? [])])) row.stats = Object.fromEntries(Object.entries(row.stats).filter(([k]) => k in packet));
+  for (const row of rows.flatMap((r) => [r, ...(r.children ?? [])])) row.stats = Object.fromEntries(Object.entries(row.stats).filter(([k]) => k in packet || k === 'critDamage'));
   return [...rows, { label: '', name: '未知差值', stats: clean(Object.fromEntries(Object.entries(packet).map(([k, v]) => [k, v - (known[k] ?? 0)]))) }];
 }
 

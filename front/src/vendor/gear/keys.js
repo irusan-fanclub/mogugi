@@ -48,6 +48,11 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * it is dropped alone.
  */
 
+/**
+ * stardust: { supportDamage }, the % the shapes of the stardust add to its support damage, 0 to 100: the largest of the shapes the
+ * character can use, whichever is in use. 0 means none has a bonus; left out when it was not read.
+ */
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 

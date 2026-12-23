@@ -1,10 +1,11 @@
 // The critical rate that counts: the smaller of the panel and the cap, then what an ego weapon adds over the cap.
-// The cap and its parts are confirmed by a player (55.5% with everything) and in iruneko knowledge/combat/critical-rate-cap.md, not read in the client.
+// The base of 30 is from a player: the game shows the cap nowhere, and no table or client text has a base. The other parts: iruneko
+// knowledge/combat/critical-rate-cap.md. The cap is their plain sum.
 import { egoList, talentList } from './bonuses.js';
 import { displayed } from './info.js';
 import { weaponPockets } from './sources.js';
 
-const BASE_CAP = 33;
+const BASE_CAP = 30;
 const PER_PERCENT = 100; // critical_rate_bonus +250 is 2.5%, which makes the confirmed 7.5% of all talents
 
 const list = (v) => (Array.isArray(v) ? v : []);
