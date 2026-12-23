@@ -72,6 +72,26 @@ func TestParseOwnerProfile_NoGrandmaster(t *testing.T) {
 	}
 }
 
+func TestParseOwnerProfile_StardustShapes(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	p, _ := ParseOwnerProfile(msg)
+	if want := []uint32{1, 2}; !reflect.DeepEqual(p.StardustShapes, want) {
+		t.Errorf("shapes = %v, want %v", p.StardustShapes, want)
+	}
+	msg, _ = loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
+	p, _ = ParseOwnerProfile(msg)
+	if want := []uint32{}; !reflect.DeepEqual(p.StardustShapes, want) {
+		t.Errorf("shapes = %v, want %v", p.StardustShapes, want)
+	}
+
+	if p, _ = ParseOwnerProfile(msg[:200]); p.StardustShapes != nil {
+		t.Errorf("shapes = %v before the section, want nil", p.StardustShapes)
+	}
+	if b, _ := json.Marshal(OwnerProfile{StardustShapes: []uint32{}}); !strings.Contains(string(b), `"stardustShapes":[]`) {
+		t.Error("no shapes must stay apart from unread ones")
+	}
+}
+
 func TestParseOwnerProfile_TruncatedKeepsEarlierSections(t *testing.T) {
 	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
 	p, err := ParseOwnerProfile(msg[:5000])

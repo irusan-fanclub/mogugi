@@ -16,6 +16,9 @@ type OwnerProfile struct {
 	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
 	// Blessing is the stage (1..4) of 布蘿妮的祝福, 0 for none.
 	Blessing *uint8 `json:"blessing"`
+	// StardustShapes lists the stardust shapes the character can use, by Shape id of
+	// OptionWeapon.xml; nil when unread. Inferred from matching ids, not confirmed in game.
+	StardustShapes []uint32 `json:"stardustShapes"`
 	// SupportRace is 1 for elf, 2 for giant, 0 for none or undecided.
 	SupportRace *uint8 `json:"supportRace"`
 	// SupportHeld is the sides whose titles are held, as SupportElf|SupportGiant.
@@ -131,7 +134,7 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	if job := w.u8(); w.err == nil { // CJobComponent
 		p.TrainingTalent = &job
 	}
-	w.optionWeapon()
+	p.StardustShapes = w.optionWeapon()
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
 	p.Blessing = w.blessing() // CKeyword
@@ -360,11 +363,18 @@ func (w *profileWalker) titleMgr(p *OwnerProfile) {
 	}
 }
 
-func (w *profileWalker) optionWeapon() {
+// optionWeapon walks COptionWeaponComponent (stardust): grade, current shape,
+// support levels, usable shapes, and a list of unknown meaning.
+func (w *profileWalker) optionWeapon() []uint32 {
 	w.skip("hi")
 	w.each(int(w.u32()), func() { w.skip("hhh") })
-	w.each(int(w.u32()), func() { w.skip("i") })
+	shapes := []uint32{}
+	w.each(int(w.u32()), func() { shapes = append(shapes, w.u32()) })
 	w.each(int(w.u32()), func() { w.skip("ih") })
+	if w.err != nil {
+		return nil
+	}
+	return shapes
 }
 
 // items walks the item container: Int count then count item records.

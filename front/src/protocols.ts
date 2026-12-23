@@ -345,6 +345,8 @@ export type ownerProfile = {
     egoWeapons?: { eid: string; type: number; options: string }[] | null;
     /** Stage 1..4 of 布蘿妮的祝福, 0 for none; missing from older recordings. */
     blessing?: number | null;
+    /** Stardust shapes the character can use (Shape ids of OptionWeapon.xml); null when unread. */
+    stardustShapes?: number[] | null;
     /** 1 elf, 2 giant, 0 none or undecided; missing from older recordings. */
     supportRace?: number | null;
     /** Talent picked at the rebirth (0 is one, 100-104 are hero talents); this and the next three are missing when unread and from older recordings. */

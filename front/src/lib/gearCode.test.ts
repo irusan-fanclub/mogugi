@@ -231,6 +231,19 @@ describe('buildGear', () => {
         expect(buildGear(input({ profile: null }))).not.toHaveProperty('blessing');
     });
 
+    it('puts the usable stardust shapes at the top level, empty when read and none', () => {
+        for (const stardustShapes of [[1, 2, 28], []]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardustShapes } }));
+            expect(gear.stardust).toEqual({ shapes: stardustShapes });
+            expect(gear.profile).not.toHaveProperty('stardustShapes');
+        }
+        for (const stardustShapes of [null, undefined]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardustShapes } }));
+            expect(gear).not.toHaveProperty('stardust');
+            expect(gear.profile).not.toHaveProperty('stardustShapes');
+        }
+    });
+
     it('carries the conditions, empty when read and none', () => {
         const conditions = [{ id: 1175, params: '6:f:36;20:f:4;' }, { id: 9, params: '' }];
         expect(buildGear(input({ conditions })).conditions).toEqual(conditions);

@@ -18,9 +18,11 @@ export const RATE_SKILLS = [21002, 22011, 53001, 54101, 54102, 54103, 54104, 541
 export const PASSIVE_SKILLS = [20001, 23002, 23018, 23019, 23060, 23061, 27209, 27211, 54302, 58003, 59023];
 // Skills whose damage the module's attack.js names as a source of the weapon damage.
 export const WEAPON_SKILLS = [21001, 23002, 54302];
+// Critical Hit: var1 is the damage a critical adds, in percent.
+export const CRITICAL_SKILLS = [23003];
 const VAR_COLUMNS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
 const among = ids => `skill_id IN (${ids.join(', ')})`;
-const HAS_VARS = among([...RATE_SKILLS, ...WEAPON_SKILLS]);
+const HAS_VARS = among([...RATE_SKILLS, ...WEAPON_SKILLS, ...CRITICAL_SKILLS]);
 const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS]);
 // Race rows stay even when all zero: without one the module falls back to the base row.
 const SKILL_RANK_SQL = `SELECT skill_id, race, skill_level, ${BONUS.join(', ')},

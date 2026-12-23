@@ -55,7 +55,7 @@ function localIso(d: Date): string {
 
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
-    const { ogham, skillRanks, egoWeapons, blessing, ...profile } = i.profile ?? {};
+    const { ogham, skillRanks, egoWeapons, blessing, stardustShapes, ...profile } = i.profile ?? {};
     const gear: Record<string, unknown> = {
         v: 1,
         capturedAt: localIso(i.now),
@@ -78,6 +78,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .map(({ type, options }) => ({ pocket, type, options })));
     }
     if (blessing != null) gear.blessing = blessing;
+    if (stardustShapes) gear.stardust = { shapes: stardustShapes };
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);
     return gear;
 }
