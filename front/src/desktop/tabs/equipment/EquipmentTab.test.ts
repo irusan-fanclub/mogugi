@@ -600,7 +600,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critRate']);
         });
-        it('tells the cap beside the critical rate, and what it is made of in the detail', async () => {
+        it('tells the cap beside the critical rate, and the rate that counts in the detail', async () => {
             const limits = { str: 0, critical: 14 };
             const parts = { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] };
             const farm = (facilityId: number) => ({ recorded: true, count: 1, at: 1, items: [{ facilityId, metadata: '' }] }) as never;
@@ -616,7 +616,8 @@ describe('EquipmentTab', () => {
             ownerFarm.value = farm(1); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限 47%');
             expect(document.querySelector('[data-crit-missing]')).toBeNull();
-            expect(qa('[data-crit-part]').map(e => e.textContent)).toEqual(['基礎33%', '才能等級獎勵—', '秘法等級獎勵14%', '結界模型—']);
+            expect(q('[data-crit-cap]').textContent).toBe('上限47%');
+            for (const part of ['基礎', '才能', '秘法', '結界模型']) expect(q('[data-detail]').textContent).not.toContain(part);
             expect(document.querySelector('[data-crit-final]')).toBeNull();
             ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限未知');
