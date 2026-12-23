@@ -327,8 +327,8 @@ describe('EquipmentTab', () => {
             expect(source('circles').textContent).toContain('第 2 組，3 個效果');
             expect(qa('[data-circle-set]').map(e => [e.querySelector('h4')!.textContent, ...[...e.querySelectorAll('[data-circle]')].map(c => c.textContent)]))
                 .toEqual([
-                    ['第 2 組', '第一幕增加 40%10 級', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
-                    ['第 1 組', '毒雲增加 40%10 級'],
+                    ['第 2 組', '第一幕增加40%等級10', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
+                    ['第 1 組', '毒雲增加40%等級10'],
                 ]);
             expect(detail()).toContain('組合取自登入時（2026-01-02 03:04），改過的話要重新登入');
             expect(totals()).toEqual(before);
