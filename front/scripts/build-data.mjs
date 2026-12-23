@@ -19,7 +19,7 @@ const REGION = 'tw';
 const VER = 'v175';
 // The release tag has a revision suffix that the asset name does not.
 const TAG = `${REGION}-${VER}.2`;
-const REPO = 'irusan-fanclub/mabitsequal-builds';
+const REPO = 'mickey9910326/mabitsequal-builds';
 const ASSET = `mabi_${REGION}_${VER}.sqlite`;
 const SHA_ASSET = `${ASSET}.sha256`;
 
