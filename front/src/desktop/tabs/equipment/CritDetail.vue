@@ -18,7 +18,7 @@ const missing = computed(() => [...(props.crit.cap.value === null ? ['秘法等�
     <div class="title" data-detail-title>暴擊率</div>
     <div class="line"><span>目前算出的暴擊率</span><span>{{ crit.panel === null ? '—' : `${crit.panel}%` }}</span></div>
     <div class="line" data-crit-cap><span>暴擊率上限</span><span>{{ crit.total === null ? '未知' : `${crit.total}%` }}</span></div>
-    <div v-if="showFinal" class="line" data-crit-final><span>精靈武器最終暴擊機率</span><span>+{{ crit.final }}%</span></div>
+    <div v-if="showFinal" class="line" data-crit-final><span>精靈封印解除</span><span>+{{ crit.final }}%</span></div>
     <div v-if="crit.value !== null" class="line sum" data-crit-value><span>實際暴擊率</span><span>{{ crit.value }}%</span></div>
     <div v-if="missing.length" class="warn" data-crit-missing>沒讀到{{ missing.join('、') }}，{{ crit.cap.value === null ? '無法計算上限' : '上限可能更高' }}</div>
   </div>

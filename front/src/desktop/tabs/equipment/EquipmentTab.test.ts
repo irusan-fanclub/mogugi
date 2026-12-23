@@ -733,7 +733,7 @@ describe('EquipmentTab', () => {
             q('[data-crit]').click(); await nextTick();
             const rate = lines()[0]!.replace('目前算出的暴擊率', '');
             expect(parseFloat(rate)).toBeLessThan(44);
-            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '精靈武器最終暴擊機率+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
+            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '精靈封印解除+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
             ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
             expect(lines().slice(1)).toEqual(['暴擊率上限49%', '實際暴擊率49%']);
             await expandAll();
