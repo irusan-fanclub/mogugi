@@ -25,6 +25,8 @@ vi.mock('@/lib/gearCode', async importOriginal => {
     const real = await importOriginal<typeof import('@/lib/gearCode')>();
     return { ...real, encodeGear: vi.fn(real.encodeGear) };
 });
+const openExternal = vi.hoisted(() => vi.fn());
+vi.mock('@/lib/openExternal', () => ({ openExternal }));
 const realEncode = (await vi.importActual<typeof import('@/lib/gearCode')>('@/lib/gearCode')).encodeGear;
 
 const worn = (pocket: number, id: number, over: Record<string, unknown> = {}) =>
@@ -144,6 +146,17 @@ describe('EquipmentTab', () => {
             copyButton().click();
             await vi.waitFor(() => expect(toasts()).toEqual(['已複製']));
             expect(writeText).toHaveBeenCalledWith(code().value);
+        });
+        it('opens the web page with the whole code behind the #', async () => {
+            openExternal.mockClear();
+            await mountTab();
+            const button = q('[data-gear-open]') as HTMLButtonElement;
+            expect(button.disabled).toBe(true);
+            ownerProfile.value = profile();
+            await hasCode();
+            expect(button.disabled).toBe(false);
+            button.click();
+            expect(openExternal.mock.calls).toEqual([[`https://mabinogi.moguforge.com/gear/#${code().value}`]]);
         });
         it('does not re-encode when only current life, mana or stamina changed', async () => {
             const stats = (over: Record<string, unknown> = {}) => panel({ life: 1, mana: 1, stamina: 1, str: 5, ...over });
