@@ -5,6 +5,7 @@ import { critOf, critParts, withCritCap, type CapColumn, type Crit } from '@/ven
 import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from '@/vendor/gear/final-damage.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
+import { withSharpness, type SharpnessColumn } from '@/vendor/gear/sharpness.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
 import { artisanEffects, echoList, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
@@ -33,6 +34,8 @@ export interface GearRow {
     stats: Stats;
     /** Its part of the cap of the critical rate; null when that was not read. Only in capGroups and detailGroups. */
     critCap?: number | null;
+    /** Its part of the piercing level; null when that cannot be told. Only in capGroups and detailGroups. */
+    sharpness?: number | null;
     /** The second line of the name. */
     sub?: string;
     /** What the row adds up; the row counts them already. */
@@ -76,6 +79,7 @@ export interface GearGroup {
     rows: GearRow[];
     sum: Stats;
     critCap?: number | null;
+    sharpness?: number | null;
 }
 
 export interface GearModel {
@@ -89,9 +93,10 @@ export interface GearModel {
     finalDamage: { label: string; value: string }[];
     /** The critical rate with its cap; null while the tables are loading. */
     crit: Crit | null;
-    /** The groups with the parts of the cap, for the source table only. */
+    /** The groups with the parts of the cap and of the piercing level, for the source table only. */
     capGroups: GearGroup[];
     capColumn: CapColumn;
+    sharpnessColumn: SharpnessColumn;
     /** What the detail lists: the single items where there are some, with the parts of the cap that were read. */
     detailGroups: GearGroup[];
 }
@@ -187,18 +192,26 @@ function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolea
     if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
+/** The columns that are no stats, which the module adds one after the other. */
+function addedColumns(groups: SourceGroup[], gear: Gear, data: GearData, weaponSet: 'I' | 'II') {
+    const cap = withCritCap(groups, gear, data, weaponSet);
+    const sharpness = withSharpness(cap.groups, gear, data, weaponSet);
+    return { groups: sharpness.groups, capColumn: cap.column, sharpnessColumn: sharpness.column };
+}
+
 /** The module keeps the order of the rows and adds some at the end for the parts that have none. */
-function capGroups(groups: GearGroup[], capped: ReturnType<typeof withCritCap>['groups']): GearGroup[] {
+function capGroups(groups: GearGroup[], capped: ReturnType<typeof addedColumns>['groups']): GearGroup[] {
     return groups.map((g, i) => {
         const { rows, sum } = capped[i]!;
         return {
-            ...g, critCap: sum.critCap,
-            rows: rows.map(({ label, name, sub, itemId, stats: { critCap } }, n): GearRow => ({
+            ...g, critCap: sum.critCap, sharpness: sum.sharpness,
+            rows: rows.map(({ label, name, sub, itemId, stats: { critCap, sharpness } }, n): GearRow => ({
                 ...(g.rows[n] ?? {
                     key: `${g.id}:cap:${n}`, label, name, stats: {}, unmapped: 0, covered: false, pet: false,
                     ...(itemId != null && { itemId }), ...(sub && { sub }),
                 }),
                 critCap,
+                sharpness,
             })),
         };
     });
@@ -298,21 +311,21 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
     })) as GearModel['totals'];
     const parts = critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' });
     const crit = critOf(parts);
-    const cap = withCritCap(table.groups, gear, tables.data, set ? 'II' : 'I');
-    const capped = capGroups(groups, cap.groups);
+    const { groups: withColumns, ...columns } = addedColumns(table.groups, gear, tables.data, set ? 'II' : 'I');
+    const capped = capGroups(groups, withColumns);
     return {
         groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,
-        capGroups: capped, capColumn: cap.column, detailGroups: detailGroups(lists, capped),
+        capGroups: capped, ...columns, detailGroups: detailGroups(lists, capped),
     };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn, detailGroups }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn, sharpnessColumn, detailGroups }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     const blank = (g: GearGroup): GearGroup => ({
-        ...g, sum: {}, critCap: undefined,
-        rows: g.rows.map(({ critCap: _cap, children: _children, awakening: _awakening, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        ...g, sum: {}, critCap: undefined, sharpness: undefined,
+        rows: g.rows.map(({ critCap: _cap, sharpness: _sharpness, children: _children, awakening: _awakening, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
     });
     return {
         groups: groups.map(blank),
@@ -323,6 +336,7 @@ export function blankModel({ groups, lists, totals, unclassified, capGroups, cap
         crit: null,
         capGroups: capGroups.map(blank),
         capColumn: { ...capColumn, value: null },
+        sharpnessColumn: { ...sharpnessColumn, value: null },
         detailGroups: detailGroups.map(blank),
     };
 }

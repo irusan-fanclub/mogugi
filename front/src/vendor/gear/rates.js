@@ -1,4 +1,4 @@
-// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg + own number of the weapon) x (1 + weapon / 100) x (1 + sets / 100).
+// Arcana skill rates, all in %. Total = (base + max(reforge, echo stone) + ogham + circle + relic + erg + own number of the weapon) x (1 + weapon / 100) x (1 + sets / 100) x each (1 + sync / 100).
 import { arcanaOf } from './arcana/index.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
@@ -31,6 +31,21 @@ function syncRate(gear, data, { column, text }) {
 }
 
 const round = (v) => Math.round(v * 100) / 100;
+const raise = (percents) => percents.reduce((n, v) => n * (1 + v / 100), 1);
+
+/** (row definition) => { all, borrowing, missing }: the damage in % its arcana sync adds, by `boosts` of the arcana. A level counts only what its text says. */
+function syncBoosts(gear, data, boosts = []) {
+  const { currentClassId, classes = [] } = gear.profile.multiClass;
+  const level = classes.find((c) => c.classId === currentClassId)?.arcanaLevel;
+  const row = data.arcanaSync(currentClassId, level);
+  return (d) => {
+    const mine = boosts.filter((b) => (b.keys ? b.keys.includes(d.key) : !b.borrowed || d.borrows));
+    const said = mine.filter((b) => b.text.test(row?.description ?? ''));
+    const known = said.filter((b) => Number.isFinite(row[b.column]));
+    const of = (list) => list.map((b) => row[b.column]).filter(Boolean);
+    return { all: of(known), borrowing: of(known.filter((b) => b.borrowed)), missing: Boolean(level && mine.length && !row) || known.length < said.length };
+  };
+}
 
 /** Base rates of a skill rank, or null when a number is not in the official text of that rank. */
 export function baseRate(data, skillId, level) {
@@ -166,8 +181,9 @@ export function oghamTotals(gear, data) {
  * ranks: { [skillId]: rank } picked by the player; manual: typed circle fields; circles: from pickCircles().
  */
 export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {}, circles = null } = {}) {
-  const defs = arcanaOf(gear.profile?.multiClass?.currentClassId).rates;
+  const { rates: defs, boosts } = arcanaOf(gear.profile?.multiClass?.currentClassId);
   if (!defs) return null;
+  const boostsOf = syncBoosts(gear, data, boosts);
   const reforges = reforgeTotals(gear, data, weaponSet);
   const oghams = oghamTotals(gear, data);
   const relics = relicList(gear, data);
@@ -193,11 +209,12 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const own = weaponOwn(main?.id)[d.weaponAdd] ?? 0;
     // Each set is a condition of its own, and the client multiplies by them one after the other.
     const sets = round((active.reduce((n, s) => n * (1 + (d.sets?.[s.id] ?? 0) / 100), 1) - 1) * 100);
-    const missing = [...(base === null && d.sync ? ['秘法同步等級的數值'] : []), ...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...new Set([d.code, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
+    const boost = boostsOf(d);
+    const missing = [...((base === null && d.sync) || boost.missing ? ['秘法同步等級的數值'] : []), ...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...new Set([d.code, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
       missing, key: d.key, name: d.name, short: d.short ?? null, skill: d.skill, circleField: d.circle ?? null, leftOut: [...(d.leftOut ?? []), ...(combo?.skill_id === d.skill ? [`歐甘組合「${combo.local_name}」`] : [])], fromClient: d.fromClient ?? false, fromSync: Boolean(d.sync), ownName: d.ownName ?? '本身',
       rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false, unused: reforges[d.code]?.unused ?? null,
-      ogham, circle, relic, erg, own, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg + own) * (1 + weapon / 100) * (1 + sets / 100)),
+      ogham, circle, relic, erg, own, weapon, sets, sync: boost.all, syncBorrowed: boost.borrowing, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg + own) * (1 + weapon / 100) * (1 + sets / 100) * raise(boost.all)),
     };
   });
   return rows.map((r, i) => ({ ...r, ...borrow(r, defs[i].borrows, rows) }));
@@ -206,6 +223,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
 /**
  * An arcana skill also deals the damage of a talent skill: { from: row keys, name, hits: how many times it counts, how: 'add' or 'share' }.
  * Both parts are of the same attack (owner or puppet), so the rates add up; 'share' takes the rate of the row as a percentage of the other.
+ * borrowed.sync: what the arcana sync adds to the borrowed part, in its total but not in each.
  * borrowed.total and combined are null while a number is unknown.
  */
 function borrow(row, borrows, rows) {
@@ -213,9 +231,9 @@ function borrow(row, borrows, rows) {
   const { from, how = 'add', hits = 1, unit = '發' } = borrows;
   const used = from.map((key) => rows.find((r) => r.key === key));
   const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total, 0));
-  const total = each === null ? null : round(each * hits);
+  const total = each === null ? null : round(each * hits * raise(row.syncBorrowed));
   return {
-    borrowed: { name: borrows.name ?? used[0].name, how, hits, unit, each, total, rows: used, missing: [...new Set(used.flatMap((r) => r.missing))] },
+    borrowed: { name: borrows.name ?? used[0].name, how, hits, unit, each, sync: row.syncBorrowed, total, rows: used, missing: [...new Set(used.flatMap((r) => r.missing))] },
     combined: total === null || row.total === null ? null : round(how === 'share' ? total * row.total / 100 : total + row.total),
   };
 }
@@ -225,6 +243,6 @@ export function rateFormula(r) {
   if (r.base === null) return null;
   const parts = [[r.fromSync ? '秘法同步' : '技能', r.base], [r.fromEcho ? '回音石' : '細工', r.reforge], ['歐甘', r.ogham], ['魔法陣', r.circle], ['遺物', r.relic], ['聚能', r.erg], ['武器', r.own]]
     .filter(([label, v]) => v || v === r.base).map(([label, v]) => `${label} ${v}`).join('＋');
-  const times = [['武器', r.weapon], ['套裝', r.sets]].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`).join(' ');
+  const times = [['武器', r.weapon], ['套裝', r.sets], ...r.sync.map((v) => ['同步', v])].filter(([, v]) => v).map(([label, v]) => `× ${label} ${round(1 + v / 100)}`).join(' ');
   return times ? `（${parts}）${times}` : parts;
 }

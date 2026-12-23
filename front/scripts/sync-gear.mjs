@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util';
 
 export const MODULES = [
     'total', 'info', 'sources', 'bonuses', 'farm', 'effects', 'meta', 'rates', 'data', 'normalize',
-    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special', 'ranks', 'columns', 'circles', 'detail', 'crit', 'folds', 'final-damage', 'relics', 'base', 'growth', 'stardust',
+    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special', 'ranks', 'columns', 'circles', 'detail', 'crit', 'folds', 'final-damage', 'relics', 'base', 'growth', 'stardust', 'sharpness',
     'arcana/index', 'arcana/bishop', 'arcana/dark-mage', 'arcana/alchemic-archer', 'arcana/blast-lancer',
     'arcana/variable-gunner', 'arcana/forbidden-alchemist', 'arcana/melodic-puppeteer',
 ].map(name => `${name}.js`);

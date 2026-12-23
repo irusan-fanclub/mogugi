@@ -669,7 +669,7 @@ describe('EquipmentTab', () => {
             expect(q('[data-other-stats]')).toBeNull();
             expect(keys()).toContain('magicAttack');
             ownerProfile.value = profile({ multiClass: arcana(9) }); await nextTick();
-            expect(keys()).toEqual(['attackMax', 'attackMin', 'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'str', 'int', 'dex', 'will', 'luck',
+            expect(keys()).toEqual(['attackMax', 'attackMin', 'critRate', 'critDamage', 'extraDamage', 'arcanaDamage', 'balance', 'armorPierce', 'sharpness', 'str', 'int', 'dex', 'will', 'luck',
                 'life', 'mana', 'stamina', 'defense', 'protection', 'magicDefense', 'magicProtection']);
             const fold = q('[data-other-stats]');
             expect([fold.textContent!.trim(), fold.getAttribute('aria-expanded')]).toEqual(['其他素質（5 項）', 'false']);
@@ -713,7 +713,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(groupRows()).toHaveLength(16);
             expect(itemRows()).toHaveLength(0);
-            expect(qa('[data-table] thead th')).toHaveLength(27);
+            expect(qa('[data-table] thead th')).toHaveLength(28);
             await expandAll();
             expect(itemRows().length).toBeGreaterThan(20);
             expect(names().join()).toContain('長劍');
@@ -726,20 +726,20 @@ describe('EquipmentTab', () => {
             const wide = () => new Set(qa('[data-table] tr').map(r => r.children.length));
             ownerProfile.value = profile({ multiClass: arcana(7) });
             await mountTab();
-            expect(heads()).toHaveLength(22);
+            expect(heads()).toHaveLength(23);
             expect(heads().slice(1, 6)).toEqual(['最大傷害', '最小傷害', '暴擊率', '暴擊率上限', '暴擊傷害']);
-            expect(wide()).toEqual(new Set([22]));
+            expect(wide()).toEqual(new Set([23]));
             const button = q('[data-other-columns]');
             expect(button.textContent!.trim()).toBe('顯示全部欄位（還有 5 欄）');
             button.click(); await nextTick();
             expect(button.textContent!.trim()).toBe('只顯示主要欄位');
             expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
-            expect(wide()).toEqual(new Set([27]));
+            expect(wide()).toEqual(new Set([28]));
             button.click(); await nextTick();
             ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
-            expect(heads()).toHaveLength(27);
+            expect(heads()).toHaveLength(28);
         });
         it('counts the ego weapon in the cap, and names it in the table only', async () => {
             useDb({ ego_ability: [{ ego_ability_id: 10105, ego_weapon_type: 1, local_name: '示範', description: '武器最終暴擊機率[5%]增加 (超過上限套用)', max_level: 1 }] });
@@ -788,6 +788,30 @@ describe('EquipmentTab', () => {
             ownerStats.value = panel({}); await nextTick();
             expect([group('秘法同步'), at(q('[data-table] tfoot tr'))]).toEqual(['缺', '—']);
             expect(q('[data-detail]').textContent).not.toContain('暴擊率上限');
+        });
+        it('has the piercing level behind the armour pierce: what each worn item gives, by weapon set', async () => {
+            ownerEquipment.value = [worn(10, 2, { metadata: 'LP:1:5;' }), worn(11, 3, { metadata: 'LP:1:7;' }), worn(9, 1, { metadata: 'LP:1:3;' })];
+            await mountTab();
+            await expandAll();
+            const heads = qa('[data-table] thead th').map(e => e.textContent!.trim());
+            const n = heads.indexOf('銳利');
+            expect(heads[n - 1]).toBe('防禦貫通');
+            const at = (row: Element) => row.children[n].textContent!.trim();
+            const item = (text: string) => at(itemRows().find(r => r.textContent!.includes(text))!);
+            const total = () => at(q('[data-table] tfoot tr'));
+            const stat = () => q('[data-stat="sharpness"] [data-value]').textContent;
+            expect([item('長劍'), item('頭盔'), at(groupRows()[1]), at(groupRows()[2]), total(), stat()]).toEqual(['5', '3', '5', '3', '8', '8']);
+            expect([at(groupRows()[0]), at(q('[data-unsorted-row]'))]).toEqual(['—', '—']);
+            expect(q('[data-stat="armorPierce"]').nextElementSibling!.getAttribute('data-stat')).toBe('sharpness');
+            await weaponSet(1);
+            expect([item('短劍'), total(), stat()]).toEqual(['7', '10', '10']);
+        });
+        it('says that the piercing level cannot be told when the main hand has none', async () => {
+            ownerEquipment.value = [worn(10, 2), worn(9, 1, { metadata: 'LP:1:3;' })];
+            await mountTab();
+            const n = qa('[data-table] thead th').findIndex(e => e.textContent!.trim() === '銳利');
+            expect([groupRows()[1], q('[data-table] tfoot tr')].map(r => r.children[n].textContent!.trim())).toEqual(['缺', '—']);
+            expect(q('[data-stat="sharpness"] [data-value]').textContent).toBe('—');
         });
         it('expands one group with its own button', async () => {
             await mountTab();

@@ -16,6 +16,8 @@ export default {
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', borrows: { from: ['charge'], name: '衝射', hits: BULLETS } },
     { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', borrows: { from: ['retreat'], name: '退遠', hits: BULLETS } },
   ],
+  // borrowed: arcana skills only, with the talent skill in them. Assumed from the text; no damage was measured.
+  boosts: [{ column: 'var4', borrowed: true, text: /幻變槍手技能傷害增加\{3\}%/ }],
   circles: {
     circleCross: 'SkillVar2:54303', circleBulletCap: 'SkillVar8:54307', circleCharge: 'SkillVar2:54306', circleRetreat: 'SkillVar2:54305',
     circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command

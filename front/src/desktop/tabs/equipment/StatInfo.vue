@@ -12,6 +12,8 @@ const props = defineProps<{
     classId: number;
     finalDamage: GearModel['finalDamage'];
     crit: GearModel['crit'];
+    /** The piercing level; null when it cannot be told. */
+    sharpness: number | null;
     /** The game data is still being read. */
     loading: boolean;
     version: string | null;
@@ -37,10 +39,12 @@ const critCap = computed(() => {
     return `上限${cap.missing.length ? '至少' : ''} ${total}%`;
 });
 
-/** The four alchemy stats share a line. */
+/** The four alchemy stats share a line, and the piercing level follows the armour pierce. */
 function lines(keys: GearStatKey[]): Entry[] {
     const alchemy = keys.filter(k => k.startsWith('alchemy')).map(entry);
     const out = keys.filter(k => !k.startsWith('alchemy')).map(entry);
+    const pierce = out.findIndex(e => e.key === 'armorPierce');
+    if (pierce >= 0) out.splice(pierce + 1, 0, { key: 'sharpness', label: '銳利', value: `${props.sharpness ?? '—'}` });
     if (alchemy.length) {
         out.push({
             key: 'alchemy', label: '鍊金術傷害（火／水／風／土）', value: alchemy.map(e => e.value).join('／'),
