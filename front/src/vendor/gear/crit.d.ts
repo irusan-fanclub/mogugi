@@ -18,6 +18,8 @@ export interface Crit {
     cap: CritCap;
     /** What the ego weapon in hand adds over the cap. */
     final: number;
+    /** The cap to show: cap and final. */
+    total: number | null;
     /** What counts: the smaller of panel and cap, then final. */
     value: number | null;
 }
@@ -30,15 +32,15 @@ export interface CapColumn {
     after: 'critRate';
     label: string;
     unit: string;
-    /** The whole cap; null when it is not known. */
+    /** The whole cap with what the ego weapon adds; null when it is not known. */
     value: number | null;
     /** Nothing tells what no source explains. */
     gap: null;
 }
 
-/** Copies of the groups with the cap; a part without a row of its own gets one at the end of its group. */
-export function withCritCap(groups: SourceGroup[], gear: Gear, data: GearData): {
-    groups: (Omit<SourceGroup, 'rows' | 'sum'> & { rows: (Omit<SourceRow, 'stats'> & { stats: CapStats })[]; sum: CapStats })[];
+/** Copies of the groups with the cap; a part without a row of its own gets one at the end of its group, an ego weapon always. */
+export function withCritCap(groups: SourceGroup[], gear: Gear, data: GearData, weaponSet: 'I' | 'II'): {
+    groups: (Omit<SourceGroup, 'rows' | 'sum'> & { rows: (Omit<SourceRow, 'stats'> & { stats: CapStats; sub?: string })[]; sum: CapStats })[];
     column: CapColumn;
 };
 

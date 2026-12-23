@@ -616,12 +616,12 @@ describe('EquipmentTab', () => {
             ownerFarm.value = farm(1); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限 47%');
             expect(document.querySelector('[data-crit-missing]')).toBeNull();
-            expect(q('[data-crit-cap]').textContent).toBe('上限47%');
+            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限47%');
             for (const part of ['基礎', '才能', '秘法', '結界模型']) expect(q('[data-detail]').textContent).not.toContain(part);
             expect(document.querySelector('[data-crit-final]')).toBeNull();
             ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限未知');
-            expect(q('[data-crit-cap]').textContent).toBe('上限未知');
+            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限未知');
             expect(q('[data-crit-missing]').textContent).toBe('沒讀到秘法等級獎勵、農場，無法計算上限');
             // Without a rate and a cap there is nothing to show, so the detail goes back to the weapon.
             ownerStats.value = null; await nextTick();
@@ -705,6 +705,34 @@ describe('EquipmentTab', () => {
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
             expect(heads()).toHaveLength(27);
+        });
+        it('counts the ego weapon in the cap, and tells it apart only while the rate is under the cap', async () => {
+            useDb({ ego_ability: [{ ego_ability_id: 10105, ego_weapon_type: 1, local_name: '示範', description: '武器最終暴擊機率[5%]增加 (超過上限套用)', max_level: 1 }] });
+            const limits = { str: 0, critical: 14 };
+            const farm = { recorded: true, count: 0, at: 1, items: [] } as never;
+            ownerFarm.value = farm;
+            ownerEquipment.value = [worn(10, 2)];
+            ownerProfile.value = profile({ talent: { ownedTitleIds: [] }, egoWeapons: [{ eid: 'e10', type: 1, options: '105:1' }] });
+            const lines = () => Array.from(q('[data-detail]').querySelectorAll('.line'), e => e.textContent);
+            ownerStats.value = panel({ parts: { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] }, limits });
+            await mountTab();
+            expect(q('[data-crit]').textContent).toBe('上限 52%');
+            q('[data-crit]').click(); await nextTick();
+            const rate = lines()[0]!.replace('目前算出的暴擊率', '');
+            expect(parseFloat(rate)).toBeLessThan(47);
+            expect(lines().slice(1)).toEqual(['暴擊率上限52%', '精靈武器最終暴擊機率+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
+            ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
+            expect(lines().slice(1)).toEqual(['暴擊率上限52%', '實際暴擊率52%']);
+            await expandAll();
+            const n = qa('[data-table] thead th').findIndex(c => c.textContent === '暴擊率上限');
+            const row = itemRows().find(r => r.querySelector('[data-row-sub]'))!;
+            expect([row.querySelector('.name')!.textContent, row.querySelector('[data-row-sub]')!.textContent, row.children[n].textContent!.trim()])
+                .toEqual(['精靈武器', '最終暴擊機率', '5%']);
+            expect(groupRows()[1].children[n].textContent!.trim()).toBe('5%');
+            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('52%');
+            await weaponSet(1);
+            expect(document.querySelector('[data-row-sub]')).toBeNull();
+            expect(q('[data-table] tfoot tr').children[n].textContent!.trim()).toBe('47%');
         });
         it('writes the parts of the cap of the critical rate beside the rate, and what was not read as lacking', async () => {
             const label = '暴擊率上限';

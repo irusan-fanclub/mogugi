@@ -49,9 +49,11 @@ export function critCap(gear, data) {
  * The cap as one more column of the source table: { groups, column }. It is not one of STATS, so it is in no other list of stats.
  * groups: copies of the groups of sourceTable() with stats.critCap and sum.critCap. A number, null for a part the code lacks, absent where
  * there is none. A part whose source has no row gets one at the end of its group.
+ * What the ego weapons in the hands add is a row of its own each, { name, sub, pocket, stats: { critCap } }, sub being the second line of the name.
+ * It counts in the sums and in the last row (the user, 2026-12-23), but not in critCap().
  * column: for tableColumns(). value: the last row, null when the cap is not known. gap: the row of what no source explains, always null.
  */
-export function withCritCap(groups, gear, data) {
+export function withCritCap(groups, gear, data, weaponSet) {
   const key = 'critCap';
   const out = groups.map((g) => ({ ...g, rows: g.rows.map((r) => ({ ...r, stats: { ...r.stats } })), sum: { ...g.sum } }));
   for (const { missing, rows } of capParts(gear, data)) {
@@ -63,21 +65,37 @@ export function withCritCap(groups, gear, data) {
       group.sum[key] = missing ? null : round((group.sum[key] ?? 0) + value);
     }
   }
-  return { groups: out, column: { key, after: 'critRate', label: '暴擊率上限', unit: '%', value: critCap(gear, data).value, gap: null } };
+  for (const { pocket, effect, value } of finalCritRows(gear, data, weaponSet)) {
+    const group = out.find((g) => g.id === 'weapon');
+    group.rows.push({ label: '', name: '精靈武器', sub: effect, pocket, stats: { [key]: value } });
+    group.sum[key] = round((group.sum[key] ?? 0) + value);
+  }
+  return { groups: out, column: { key, after: 'critRate', label: '暴擊率上限', unit: '%', value: withFinal(critCap(gear, data), finalCrit(gear, data, weaponSet)), gap: null } };
 }
 
-/** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands. */
-export function finalCrit(gear, data, weaponSet) {
+/** "武器最終暴擊機率[5%]增加 (超過上限套用)" of the ego weapons in the hands: [{ pocket, effect, value }]. */
+function finalCritRows(gear, data, weaponSet) {
   const held = weaponPockets(weaponSet);
-  return egoList(gear, data).filter((e) => held.includes(e.pocket)).flatMap((e) => e.rows)
-    .reduce((n, r) => n + (r.level > 0 ? Number(/最終暴擊機率[^[]*\[\*?([\d.]+)%\]/.exec(r.description ?? '')?.[1]) || 0 : 0), 0);
+  return egoList(gear, data).filter((e) => held.includes(e.pocket)).flatMap((e) => e.rows.filter((r) => r.level > 0).map((r) => {
+    const [, effect, value] = /(最終暴擊機率)[^[]*\[\*?([\d.]+)%\]/.exec(r.description ?? '') ?? [];
+    return { pocket: e.pocket, effect, value: Number(value) || 0 };
+  })).filter((r) => r.value);
 }
+
+export const finalCrit = (gear, data, weaponSet) => finalCritRows(gear, data, weaponSet).reduce((n, r) => n + r.value, 0);
+
+/** The cap the page shows: with what the ego weapon adds. */
+const withFinal = (cap, final) => (cap.value === null ? null : round(cap.value + final));
 
 /** What critOf() needs, for the model. */
 export const critParts = (gear, data, { totals, weaponSet }) => ({ rate: totals.critRate.value, cap: critCap(gear, data), final: finalCrit(gear, data, weaponSet) });
 
-/** { panel, value, cap, final }. value: what counts, or null when the panel number or the cap is not known. */
+/**
+ * { panel, value, cap, final, total }. panel: what the panel has, without the ego weapon. cap: critCap(), without it too.
+ * total: the cap to show, with it (final); null when the cap is not known.
+ * value: what counts, the smaller of panel + final and total, or null when the panel number or the cap is not known.
+ */
 export function critOf({ rate, cap, final }) {
   const panel = rate === null ? null : displayed('critRate', rate);
-  return { panel, cap, final, value: panel === null || cap.value === null ? null : round(Math.min(panel, cap.value) + final) };
+  return { panel, cap, final, total: withFinal(cap, final), value: panel === null || cap.value === null ? null : round(Math.min(panel, cap.value) + final) };
 }

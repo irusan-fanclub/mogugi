@@ -31,12 +31,12 @@ const entry = (key: GearStatKey): Entry => {
     return { key, label: c.label, value: fmtStat(key, props.totals[key].value), partial: props.totals[key].partial };
 };
 
-/** Beside the critical rate; empty when neither is known. That the ego weapon goes over the cap is not confirmed. */
+/** Beside the critical rate; empty when neither is known. The cap has what the ego weapon adds. */
 const critCap = computed(() => {
     if (!props.crit) return '';
-    const { panel, cap, final } = props.crit;
-    if (cap.value === null) return panel === null ? '' : '上限未知';
-    return `上限${cap.missing.length ? '至少' : ''} ${cap.value}%${final ? `＋精靈武器 ${final}%` : ''}`;
+    const { panel, cap, total } = props.crit;
+    if (total === null) return panel === null ? '' : '上限未知';
+    return `上限${cap.missing.length ? '至少' : ''} ${total}%`;
 });
 
 /** The four alchemy stats share a line. */

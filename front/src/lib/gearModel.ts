@@ -33,6 +33,8 @@ export interface GearRow {
     stats: Stats;
     /** Its part of the cap of the critical rate; null when that was not read. Only in the rows of the source table. */
     critCap?: number | null;
+    /** The second line of the name. */
+    sub?: string;
     /** What the row adds up; the row counts them already. */
     children?: { label: string; name: string | null; stats: Stats }[];
     /** Lines that have no stat column. */
@@ -183,16 +185,16 @@ function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolea
     if (inactive.length) row.inactive = inactive.map(conditionText);
 }
 
-/** The module keeps the order of the rows and adds one at the end for a part that has none. */
+/** The module keeps the order of the rows and adds some at the end for the parts that have none. */
 function capGroups(groups: GearGroup[], capped: ReturnType<typeof withCritCap>['groups']): GearGroup[] {
     return groups.map((g, i) => {
         const { rows, sum } = capped[i]!;
         return {
             ...g, critCap: sum.critCap,
-            rows: rows.map(({ label, name, itemId, stats: { critCap } }, n): GearRow => ({
+            rows: rows.map(({ label, name, sub, itemId, stats: { critCap } }, n): GearRow => ({
                 ...(g.rows[n] ?? {
-                    key: `${g.id}:cap`, label, name, stats: {}, unmapped: 0, covered: false, pet: false,
-                    ...(itemId != null && { itemId }),
+                    key: `${g.id}:cap:${n}`, label, name, stats: {}, unmapped: 0, covered: false, pet: false,
+                    ...(itemId != null && { itemId }), ...(sub && { sub }),
                 }),
                 critCap,
             })),
@@ -280,7 +282,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         return [key, total];
     })) as GearModel['totals'];
     const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
-    const cap = withCritCap(table.groups, gear, tables.data);
+    const cap = withCritCap(table.groups, gear, tables.data, set ? 'II' : 'I');
     return {
         groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,
         capGroups: capGroups(groups, cap.groups), capColumn: cap.column,
