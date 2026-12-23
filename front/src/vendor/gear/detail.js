@@ -7,7 +7,7 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
+import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
@@ -137,9 +137,24 @@ function echoDetail(stone) {
   };
 }
 
-function groupDetail(group) {
-  return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.rank ? rankText(r.rank) : r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
+/** Why a list has no rows. */
+function emptyText(id, gear) {
+  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼，或在下面自己新增。';
+  if (id === 'totem' && !Array.isArray(gear.totems)) return '代碼沒有圖騰資料。';
+  return ['farm', 'totem'].includes(id) ? '沒有會加素質的項目' : null;
+}
+
+/** The name alone, and below it what is special: a pet house, that something higher counts, effects without a stat. */
+function placedRow(r) {
+  const state = r.label.replace(/^(?:圖騰|農場(?:（(.*)）)?)$/, '$1');
+  return { label: r.name ?? `#${r.itemId}`, note: [state, r.unmapped ? `另有 ${r.unmapped} 項效果不在素質欄位裡` : ''].filter(Boolean).join('；') };
+}
+
+function groupDetail(group, gear) {
+  const placed = ['farm', 'totem'].includes(group.id);
+  const none = group.rows.length ? null : emptyText(group.id, gear);
+  return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', none ? [{ text: none }] : statRows(group.sum)),
+    { list: group.id, ...section('各項', group.rows.map((r) => ({ ...(placed ? placedRow(r) : { label: `${r.name ?? ''} ${r.rank ? rankText(r.rank) : r.label === '技能' ? '' : r.label}`.trim() }), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
@@ -149,8 +164,7 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
   const [kind, ...rest] = selected.split(':');
   const id = rest.join(':');
   const pocket = Number(id);
-  const row = (rows) => rows.find((r) => r.key === id);
-  if (kind === 'group') return groupDetail(groups.find((g) => g.id === id));
+  if (kind === 'group') return groupDetail(groups.find((g) => g.id === id), gear);
   if (kind === 'ogham') {
     const o = oghamList(gear, data).find((x) => x.slot === pocket);
     if (!o) return NOTHING(`歐甘符文 ${id}`);
@@ -158,13 +172,6 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
     return { label: `歐甘符文 ${id}`, name: o.name ?? `#${o.kind}`, sub: `${o.level} 級`, sections: [
       section('效果', o.lines.map((text) => ({ text }))),
       section('組合效果', combo ? [{ text: combo.local_name }, { text: plainText(combo.effect_description) }] : [])] };
-  }
-  if (kind === 'farm' || kind === 'totem') {
-    const r = kind === 'farm' ? row(groups.find((g) => g.id === 'farm').rows) : groups.find((g) => g.id === 'totem').rows[pocket];
-    const label = kind === 'farm' ? '農場物品' : '圖騰';
-    if (!r) return NOTHING(label);
-    const lines = kind === 'totem' ? totemList(gear, data.names)[pocket].unmapped.length : r.unmapped;
-    return { label, name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('素質', [...statRows(r.stats), unmappedRow(lines)])] };
   }
   const entry = (gear.items ?? []).find((e) => e.pocket === pocket);
   if (pocket >= 62 && pocket <= 64) return entry ? echoDetail(echoList(gear, data).find((e) => e.pocket === pocket)) : NOTHING('回音石');
