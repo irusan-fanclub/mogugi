@@ -370,3 +370,110 @@ func TestFixtureDungeonSeedsTeammate(t *testing.T) {
 		t.Fatal("teammate not seeded before the party packets")
 	}
 }
+
+// ownSnapshot is a 0x5209 cut after its position: head, race, look, region, x, y.
+func ownSnapshot(t *testing.T, id uint64, name string, region uint32, at int64) *packet.GamePacket {
+	t.Helper()
+	n := strconv.FormatUint(id, 10)
+	return partyPacket(t, packet.OpcodeChannelCharacterInfoR, 1152921504606846977, at,
+		"1:1 4:"+n+" 1:2 6:"+name+" 6: 6: 3:10002 1:45 2:207 1:192 2:80 3:18705 3:0 3:0 3:0 3:0 3:"+
+			strconv.FormatUint(uint64(region), 10)+" 3:293018 3:347758")
+}
+
+// A login sends no 0x6599; its region is in the snapshot. Capture 12/22
+// 23:16:33: 18 players in town became teammates after a character switch.
+func TestLoginLeavesTheOldRegion(t *testing.T) {
+	const first, second = 4503599632377702, 4503599630207674
+	p := newEventPublisherForTest(t)
+	p.readOnly.Store(true)
+	p.handlePacket(ownSnapshot(t, first, "地獄磨菇", 300, 90))
+	p.handleSetLocation(setLocationPacket(first, 35029))
+	if z := p.zoneEvt.Load(); z == nil || !z.InDungeon {
+		t.Fatal("not in a dungeon before the switch")
+	}
+
+	p.handlePacket(ownSnapshot(t, second, "蘑菇嫩煎雞", 3100, 100))
+	if z := p.zoneEvt.Load(); z == nil || z.InDungeon {
+		t.Fatalf("zone after login = %+v, want outside", z)
+	}
+	takeParties(p)
+	p.applyEntityAppear(&packet.EntityInfo{Id: 4503599627454950, Name: "志氣彥", RaceId: 10002}, time.Unix(101, 0))
+	p.settlePartySeeds(time.Unix(104, 0))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("town player joined: %+v", got)
+	}
+}
+
+// Farms and guild halls use dynamic ids too, but 0x9571 announces them.
+func TestSingleMapInstanceIsNotADungeon(t *testing.T) {
+	const me = 4503599630207674
+	p := newEventPublisherForTest(t)
+	p.ownerId = me
+	p.handlePacket(partyPacket(t, packet.OpcodeEnterDynamicRegion, 1, 100,
+		"4:4503599630207674 3:300 3:35008 6:DynamicRegion35008 3:2147483650 3:841 6:Farm_Grassland_66 3:100 1:0"))
+	p.handleSetLocation(setLocationPacket(me, 35008))
+	if z := p.zoneEvt.Load(); z == nil || z.InDungeon {
+		t.Fatalf("farm zone = %+v, want outside", z)
+	}
+	p.applyEntityAppear(&packet.EntityInfo{Id: 4503599627454950, Name: "visitor", RaceId: 10002}, time.Unix(101, 0))
+	p.settlePartySeeds(time.Unix(104, 0))
+	if got := takeParties(p); len(got) != 0 {
+		t.Fatalf("farm visitor joined: %+v", got)
+	}
+
+	// The id is recycled for a dungeon.
+	p.handlePacket(dynamicRegionInfoPacket(35008, dynRegionFixture{35008, 4062, "MRD_1S"}))
+	p.handleSetLocation(setLocationPacket(me, 3100))
+	p.handlePacket(dynamicRegionInfoPacket(35008, dynRegionFixture{35008, 4062, "MRD_1S"}))
+	p.handleSetLocation(setLocationPacket(me, 35008))
+	if z := p.zoneEvt.Load(); z == nil || !z.InDungeon {
+		t.Fatalf("dungeon zone = %+v, want inside", z)
+	}
+}
+
+// Started in game, the first map change is what names the owner; the
+// teammates' appears come 2 ms before it (captures 12/15 12:26, 12/17 00:52).
+func TestDungeonSeedsBeforeOwnerIsKnown(t *testing.T) {
+	const me, mate = 4503599630022047, 4503599632926878
+	p := newEventPublisherForTest(t)
+	p.ownerId = 0
+	p.applyEntityAppear(&packet.EntityInfo{Id: me, Name: "地域磨菇", RaceId: 10002}, time.Unix(100, 0))
+	p.applyEntityAppear(&packet.EntityInfo{Id: mate, Name: "地獄哞菇", RaceId: 8002}, time.Unix(100, 0))
+	p.handleSetLocation(setLocationPacket(me, 35018))
+	takeParties(p)
+	p.settlePartySeeds(time.Unix(103, 0))
+	got := takeParties(p)
+	if len(got) != 1 || memberNames(got[0].Members) != "地獄哞菇" {
+		t.Fatalf("seeded = %+v", got)
+	}
+}
+
+// Real run: a character switch in town, then the farm and back. No party.
+func TestFixtureCharacterSwitchSeedsNoOne(t *testing.T) {
+	old := dataDirOverride
+	dataDirOverride = t.TempDir() // the capture's farm list is saved there
+	t.Cleanup(func() { dataDirOverride = old })
+	for _, e := range replayFixture(t, "packet_capture_20261222_224729.pcapng") {
+		switch v := e.(type) {
+		case *event.EventParty:
+			if len(v.Members) != 0 {
+				t.Fatalf("roster at %d = %s", v.At, memberNames(v.Members))
+			}
+		case *event.EventZone:
+			if v.InDungeon {
+				t.Fatalf("in a dungeon at %d", v.At)
+			}
+		}
+	}
+}
+
+// Real run: started in game, and the first packet naming the owner is the
+// dungeon entry itself.
+func TestFixtureFirstDungeonSeedsTeammate(t *testing.T) {
+	for _, e := range replayFixture(t, "packet_capture_20261217_005209.pcapng") {
+		if v, ok := e.(*event.EventParty); ok && memberNames(v.Members) == "地獄哞菇" {
+			return
+		}
+	}
+	t.Fatal("teammate not seeded")
+}

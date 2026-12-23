@@ -8,6 +8,7 @@ type EntitySnapshot struct {
 	RaceId uint32
 	Name   string
 	Master string
+	Region uint32 // where the entity stands; 0 when the shape doesn't match
 	Items  []InventoryItem
 }
 
@@ -35,6 +36,14 @@ func ParseEntitySnapshot(msg Message) (*EntitySnapshot, error) {
 
 		snap.Id, _ = msg[1].Data().(uint64)
 		snap.RaceId, _ = msg[6].Data().(uint32)
+	}
+	// Position after the look fields: region, x, y.
+	if len(msg) > 18 &&
+		msg[16].Type() == MessageElemTypeInt &&
+		msg[17].Type() == MessageElemTypeInt &&
+		msg[18].Type() == MessageElemTypeInt {
+
+		snap.Region, _ = msg[16].Data().(uint32)
 	}
 
 	for _, e := range msg {
