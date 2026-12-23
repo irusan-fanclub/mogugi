@@ -16,7 +16,7 @@ import (
 
 var (
 	chartIDRe  = regexp.MustCompile(`^[a-z0-9-]{1,40}$`)
-	chartKinds = map[string]bool{"condition": true, "hitlog": true, "skill": true}
+	chartKinds = map[string]bool{"condition": true, "skill": true}
 	// Dark theme background, shown before the page paints.
 	windowBackground = application.NewRGB(0x16, 0x18, 0x1d)
 )

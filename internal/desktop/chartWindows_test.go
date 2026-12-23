@@ -22,9 +22,9 @@ func TestChartURLEncodes(t *testing.T) {
 }
 
 func TestValidChartOpen(t *testing.T) {
-	good := map[string]any{"id": "dps-1", "kind": "hitlog", "title": "T", "spec": "{}"}
+	good := map[string]any{"id": "dps-1", "kind": "skill", "title": "T", "spec": "{}"}
 	r, ok := validChartOpen(good)
-	if !ok || r.ID != "dps-1" || r.Kind != "hitlog" || r.Title != "T" || r.Spec != "{}" {
+	if !ok || r.ID != "dps-1" || r.Kind != "skill" || r.Title != "T" || r.Spec != "{}" {
 		t.Fatalf("got %+v ok=%v", r, ok)
 	}
 	with := func(k string, v any) map[string]any {
@@ -53,12 +53,12 @@ func TestValidChartOpen(t *testing.T) {
 			t.Errorf("%s: accepted", name)
 		}
 	}
-	for _, k := range []string{"condition", "hitlog"} {
+	for _, k := range []string{"condition", "skill"} {
 		if _, ok := validChartOpen(with("kind", k)); !ok {
 			t.Errorf("kind %s rejected", k)
 		}
 	}
-	for _, k := range []string{"cumulative", "dps", "count", "distribution"} {
+	for _, k := range []string{"cumulative", "hitlog", "dps", "count", "distribution"} {
 		if _, ok := validChartOpen(with("kind", k)); ok {
 			t.Errorf("removed kind %s accepted", k)
 		}
@@ -127,8 +127,8 @@ func TestSkillKindAndDefaultSize(t *testing.T) {
 	if got := clampState(windowState{}, screens, limitsFor("skill")); got.Width != 880 || got.Height != 640 {
 		t.Fatalf("skill default: %+v", got)
 	}
-	if got := clampState(windowState{}, screens, limitsFor("hitlog")); got.Width != 640 || got.Height != 420 {
-		t.Fatalf("hitlog default: %+v", got)
+	if got := clampState(windowState{}, screens, limitsFor("condition")); got.Width != 640 || got.Height != 420 {
+		t.Fatalf("condition default: %+v", got)
 	}
 	if limitsFor("skill").minW != minChartWidth || limitsFor("skill").minH != minChartHeight {
 		t.Fatal("min size must stay")

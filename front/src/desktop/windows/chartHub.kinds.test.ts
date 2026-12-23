@@ -27,7 +27,6 @@ import { startChartHub } from './chartHub';
 import { chartHubId } from '@/lib/chartTransport';
 import { laneColorVar } from '../charts/dpsTimelineOption';
 import { STATUS_PICKS_KEY, type ConditionPayload } from './conditionPayload';
-import type { HitLogPayload } from './hitlogPayload';
 import { SKILL_GROUPS_KEY, SKILL_HIDDEN_KEY, SKILL_SPLIT_KEY, type SkillPayload } from './skillPayload';
 import { EMPTY_FIGHT, EMPTY_TARGET_FIGHT, fightContext } from './fightContext';
 import { defaultGroups, type SkillGroupsState } from '@/lib/skillAnalysis';
@@ -70,7 +69,7 @@ afterEach(() => { stop(); vi.useRealTimers(); });
 describe('chart:unbind', () => {
     it('drops the instance unless this hub is the one to keep', () => {
         dcManager.value.onDamage(hit(100, 10));
-        hello('d~1', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
+        hello('d~1', { kind: 'skill', attackerId: 'p1', targetId: '' });
         fire(EV.unbind, { id: 'd~1', keep: chartHubId });
         dcManager.value.onDamage(hit(101, 10));
         vi.advanceTimersByTime(500);
@@ -238,7 +237,7 @@ describe('condition kind', () => {
     });
 });
 
-describe('hitlog kind', () => {
+describe('skill kind without skillId (技能時間軸)', () => {
     const base = () => {
         dcManager.value.onDamage(hit(100, 1500, { Conditions: [{ CCId: 5 }, { CCId: 7 }] as never, TargetConditions: [{ CCId: 9 }] as never }));
         dcManager.value.onDamage(hit(110, 20, { IsCritical: true, IsDelayed: true, SkillId: 11 }));
@@ -246,34 +245,51 @@ describe('hitlog kind', () => {
     };
     it('lists hits with names, flags and cond lists', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        const p = msgs<HitLogPayload>()[0].payload;
-        expect(p.header).toBe('p1 -> All');
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.header).toBe('技能時間軸（p1）');
         expect(p.hits).toHaveLength(3);
         expect(p.hits[0]).toMatchObject({
-            at: 100, skillIcon: '/icons/skill/10.png', skillName: 'Smash', crit: false, delayed: false,
+            at: 100, skillId: 10, crit: false, delayed: false,
             cond: [{ id: 5, name: 'Five' }, { id: 7, name: 'Seven' }], targetCond: [{ id: 9, name: 'Nine' }],
         });
-        expect(p.hits[0].damage).toBe('1.50K');
+        expect(p.hits[0].damage).toBe('1,500');
+        expect(p.skillIcon).toBeNull();
+        expect(p.skills![10]).toEqual({ name: 'Smash', icon: '/icons/skill/10.png' });
+        expect(Object.keys(p.skills!)).toEqual(['10', '11']);
     });
     it('the spec target filters the hits', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: 't2' });
-        expect(msgs<HitLogPayload>()[0].payload.hits.map(h => h.at)).toEqual([120]);
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: 't2' });
+        expect(msgs<SkillPayload>()[0].payload.hits.map(h => h.at)).toEqual([120]);
     });
     it('the all-hits log uses the time-filtered damages and updates with the range', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        expect(msgs<HitLogPayload>()[0].payload.hits).toHaveLength(3);
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        expect(msgs<SkillPayload>()[0].payload.hits).toHaveLength(3);
         setTimeRange(105, 125);
         vi.advanceTimersByTime(500);
-        expect(msgs<HitLogPayload>()[1].payload.hits.map(h => h.at)).toEqual([110, 120]);
-        expect(msgs<HitLogPayload>()[1].payload.header).toBe('p1 -> All');
+        expect(msgs<SkillPayload>()[1].payload.hits.map(h => h.at)).toEqual([110, 120]);
+        expect(msgs<SkillPayload>()[1].payload.header).toBe('技能時間軸（p1）');
+    });
+    it('lists hits by time even when they arrived out of order', () => {
+        dcManager.value.onDamage(hit(120, 1));
+        dcManager.value.onDamage(hit(100, 1, { SkillId: 11 }));
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.hits.map(h => [h.at, h.skillId])).toEqual([[100, 11], [120, 10]]);
+    });
+    it('sends no stats: the window shows none', () => {
+        base();
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.stats).toBeNull();
+        expect(p.groupStats).toEqual([]);
     });
     it('caps the hit list and says so in the header', () => {
         for (let i = 0; i < 5100; i++) dcManager.value.onDamage(hit(1000 + i, 1));
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        const p = msgs<HitLogPayload>()[0].payload;
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
         expect(p.hits).toHaveLength(5000);
         expect(p.hits.at(-1)!.at).toBe(1000 + 5099);
         expect(p.header).toContain('5100');
@@ -289,7 +305,7 @@ describe('skill kind', () => {
         for (let i = 0; i < 5001; i++) dcManager.value.onDamage(hit(1000 + i, 1));
         hello('s', SKILL);
         const m = msgs<SkillPayload>()[0];
-        expect(m.payload.stats.hits).toBe(5001);
+        expect(m.payload.stats!.hits).toBe(5001);
         expect(m.payload.hits).toHaveLength(5000);
         expect(m.payload.hits.at(-1)!.at).toBe(1000 + 5000);
         expect(m.payload.header).toContain('最近 5000 筆');
@@ -300,10 +316,10 @@ describe('skill kind', () => {
         dcManager.value.onDamage(hit(1001, 50, { PetId: 'pet1' }));
         try {
             hello('s', SKILL);
-            expect(msgs<SkillPayload>('s').at(-1)!.payload.stats.damage).toBe(100);
+            expect(msgs<SkillPayload>('s').at(-1)!.payload.stats!.damage).toBe(100);
             setShowPetSkills(true);
             hello('p', SKILL);
-            expect(msgs<SkillPayload>('p').at(-1)!.payload.stats.damage).toBe(150);
+            expect(msgs<SkillPayload>('p').at(-1)!.payload.stats!.damage).toBe(150);
         } finally {
             setShowPetSkills(false);
         }
@@ -414,15 +430,15 @@ describe('skill kind', () => {
         fightContext.value = EMPTY_FIGHT;
         hello('s', SKILL);
         const p = msgs<SkillPayload>()[0].payload;
-        expect(p.stats.castsPerSec).toBeNull();
+        expect(p.stats!.castsPerSec).toBeNull();
         expect(p.activeSec).toBeNull();
         expect(p.rangeSec).toBe(0);
-        expect(p.stats.casts).toBe(1);
+        expect(p.stats!.casts).toBe(1);
     });
     it('a skill with hits but no use records counts each hit as a cast', () => {
         for (const At of [100, 102, 106]) dcManager.value.onDamage(hit(At, 5));
         hello('s', SKILL);
-        const s = msgs<SkillPayload>()[0].payload.stats;
+        const s = msgs<SkillPayload>()[0].payload.stats!;
         expect([s.casts, s.activeCasts, s.activeHits, s.activeHitRate]).toEqual([3, 3, 3, 1]);
         expect(s.castGapAvg).toBe(3);
         expect(s.castGapMax).toBe(4);
@@ -432,7 +448,7 @@ describe('skill kind', () => {
         actorManager.value.entityMap['p1'].skillUses.push(...[{ SkillId: 10, At: 100 }] as never[]);
         for (const At of [100, 102, 106]) dcManager.value.onDamage(hit(At, 5));
         hello('s', SKILL);
-        const s = msgs<SkillPayload>()[0].payload.stats;
+        const s = msgs<SkillPayload>()[0].payload.stats!;
         expect([s.casts, s.activeCasts, s.activeHits, s.activeHitRate]).toEqual([1, 1, 3, 3]);
     });
     it('uses the fight context for activeSec, span and casts', () => {
@@ -444,13 +460,13 @@ describe('skill kind', () => {
         const p = msgs<SkillPayload>()[0].payload;
         expect(p.activeSec).toBe(10);
         expect(p.rangeSec).toBe(30);
-        expect(p.stats.casts).toBe(2);
-        expect(p.stats.castsPerSec).toBeCloseTo(0.2);
+        expect(p.stats!.casts).toBe(2);
+        expect(p.stats!.castsPerSec).toBeCloseTo(0.2);
         setTimeRange(100, 105);
         vi.advanceTimersByTime(500);
         const q = msgs<SkillPayload>().at(-1)!.payload;
         expect(q.rangeSec).toBe(5);
-        expect(q.stats.casts).toBe(1);
+        expect(q.stats!.casts).toBe(1);
     });
     it('counts an owned summon cast as the attacker cast, not a pet cast', () => {
         feed(appear('p1', 10002, 'Hero'), { ...appear('m1', 990001, 'Puppet'), OwnerId: 'p1' }, { ...appear('pet', 30001, 'Pet'), OwnerId: 'p1' });
@@ -460,7 +476,7 @@ describe('skill kind', () => {
         uses('pet', [103]);
         dcManager.value.onDamage(hit(100.5, 5));
         hello('s', SKILL);
-        expect(msgs<SkillPayload>()[0].payload.stats.casts).toBe(3);
+        expect(msgs<SkillPayload>()[0].payload.stats!.casts).toBe(3);
     });
     it('uses the window target active time, not the battle tab selection', () => {
         dcManager.value.onDamage(hit(100, 5, { TargetId: 'tA' }));

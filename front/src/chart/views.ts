@@ -1,7 +1,6 @@
 import type { Component } from 'vue';
 import type { ChartKind } from '@/lib/chartProtocol';
 import ConditionView from './views/ConditionView.vue';
-import HitLogView from './views/HitLogView.vue';
 import SkillView from './views/SkillView.vue';
 
 /**
@@ -10,7 +9,6 @@ import SkillView from './views/SkillView.vue';
  */
 export const CHART_VIEWS: Partial<Record<ChartKind, Component>> = {
     condition: ConditionView,
-    hitlog: HitLogView,
     skill: SkillView,
 };
 

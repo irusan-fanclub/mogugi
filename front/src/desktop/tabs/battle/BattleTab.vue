@@ -408,8 +408,8 @@ function open(spec: ChartSpec, title: string) {
 function openTimeline(p: PlayerVM) {
     if (p.hasCondition) open({ kind: 'condition', attackerId: p.id }, `狀態時間軸 - ${p.name}`);
 }
-function openPlayerHits(p: PlayerVM) {
-    open({ kind: 'hitlog', attackerId: p.id, targetId: targetId.value }, `${p.name} → All`);
+function openSkillTimeline(p: PlayerVM) {
+    open({ kind: 'skill', attackerId: p.id, targetId: targetId.value }, `技能時間軸（${p.name}）`);
 }
 function openSkillHits(p: PlayerVM, skillId: number) {
     open({ kind: 'skill', attackerId: p.id, targetId: targetId.value, skillId }, `單一技能分析（${p.name}：${skillName(skillId)}）`);
@@ -431,7 +431,7 @@ function playerMenu(e: MouseEvent, p: PlayerVM) {
         { label: isOpen(p.realName) ? '收合' : '展開', icon: 'mdi-unfold-more-horizontal', action: () => toggleOpen(p.realName) },
         'divider',
         { label: '開狀態時間軸', icon: 'mdi-chart-timeline', disabled: !p.hasCondition, action: () => openTimeline(p) },
-        { label: '開全部命中', icon: 'mdi-format-list-bulleted', action: () => openPlayerHits(p) },
+        { label: '開技能時間軸', icon: 'mdi-timeline-text', action: () => openSkillTimeline(p) },
         'divider',
         { label: '複製名稱', icon: 'mdi-content-copy', action: () => copy(p.name) },
         { label: '改別名', icon: 'mdi-pencil', action: () => { editingName.value = p.realName; } },
@@ -621,7 +621,7 @@ onBeforeUnmount(() => {
         @toggle="toggleOpen(p.realName)"
         @arcana="toggleArcana(p.id)"
         @timeline="openTimeline(p)"
-        @hits="openPlayerHits(p)"
+        @skill-timeline="openSkillTimeline(p)"
         @menu="e => playerMenu(e, p)"
       >
         <SkillTable

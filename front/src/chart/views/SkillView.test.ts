@@ -12,14 +12,14 @@ const stats = (over: Partial<SkillStats> = {}): SkillStats => ({
     critRate: 0.25, max: 5000, dps: 800, activeCasts: 3, activeHits: 5, activeHitRate: 2.5, ...over,
 });
 const hit = (n: number, cc: number[] = [], tc: number[] = []): SkillHit => ({
-    at: n, damage: '1,000', crit: false, delayed: false,
+    at: n, skillId: 1, damage: '1,000', crit: false, delayed: false,
     cond: cc.map(id => ({ id, name: `C${id}` })), targetCond: tc.map(id => ({ id, name: `T${id}` })),
 });
 const state = (conds: SkillGroupsState['groups'][0]['conds'] = []): SkillGroupsState => ({
     groups: [{ id: 'a', name: 'A', conds }, { id: 'b', name: 'B', conds: [] }], baseId: 'a',
 });
 const payload = (over: Partial<SkillPayload> = {}): SkillPayload => ({
-    header: '單一技能分析（p1：Skill）', skillIcon: '/icons/skill/1.png', startAt: 0, activeSec: 65, rangeSec: 125, stats: stats(), groups: state(), groupStats: [], split: null, hiddenCc: [], groupsT: 0, splitT: 0, hiddenT: 0,
+    header: '單一技能分析（p1：Skill）', skillIcon: '/icons/skill/1.png', skills: null, startAt: 0, activeSec: 65, rangeSec: 125, stats: stats(), groups: state(), groupStats: [], split: null, hiddenCc: [], groupsT: 0, splitT: 0, hiddenT: 0,
     options: [{ side: 'self', ccId: 7, name: 'C7', icon: '', coverage: 0.5 }], condInfo: {}, hits: [hit(1, [7]), hit(2), hit(3, [7])], ...over,
 });
 const data = (p: SkillPayload) => ({ id: 's', title: 't', version: 1, payload: p });
@@ -291,6 +291,20 @@ describe('SkillView', () => {
         expect(rows()[0].find('.dmg').text()).toBe('1,000');
         expect(rows()[0].find('.fixed img').exists()).toBe(false);
         expect(rows()[0].findAll('[data-cell]')).toHaveLength(1);
+    });
+
+    it('the all-skills timeline names the skill on every row and has no header icon, stats or comparison', () => {
+        const skills = { 1: { name: '技能一', icon: '/icons/skill/1.png' }, 2: { name: '技能二', icon: '/icons/skill/2.png' } };
+        w = mk(payload({ skillIcon: null, skills, stats: null, hits: [hit(1), { ...hit(2), skillId: 2 }] }));
+        expect(w.find('[data-skill-icon]').exists()).toBe(false);
+        expect(w.findAll('[data-stat]')).toHaveLength(0);
+        expect(w.find('[data-test=cmp]').exists()).toBe(false);
+        expect(w.find('[data-test=set-base]').exists()).toBe(false);
+        expect(w.text()).not.toContain('基準');
+        expect(w.findAll('[data-test=group]')).toHaveLength(2);
+        expect(w.find('[data-grid-head]').text()).toContain('技能');
+        expect(rows().map(r => r.find('[data-skill]').text())).toEqual(['技能一', '技能二']);
+        expect(rows()[1].find('[data-skill] img').attributes('src')).toBe('/icons/skill/2.png');
     });
 
     it('empty list: no slots', () => {

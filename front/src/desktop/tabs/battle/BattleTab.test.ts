@@ -423,7 +423,7 @@ describe('BattleTab skill table', () => {
 });
 
 describe('BattleTab player buttons and bar', () => {
-    it('the share bar opens the hit log without expanding', async () => {
+    it('the share bar opens nothing; the button opens the skill timeline without expanding', async () => {
         seed();
         mountTab();
         await flushPromises();
@@ -432,8 +432,14 @@ describe('BattleTab player buttons and bar', () => {
         expect(row.querySelector('.player-row [aria-label="累積"]')).toBeNull();
         row.querySelector<HTMLElement>('.share-bar')!.click();
         await nextTick();
-        const kinds = emitDesktop.mock.calls.map(c => (c as unknown as [string, { kind: string }])[1].kind);
-        expect(kinds).toEqual(['hitlog']);
+        expect(emitDesktop).not.toHaveBeenCalled();
+        row.querySelector<HTMLElement>('[aria-label="技能時間軸"]')!.click();
+        await nextTick();
+        expect(emitDesktop).toHaveBeenCalledTimes(1);
+        const sent = (emitDesktop.mock.calls[0] as unknown as [string, { kind: string; spec: string; title: string }])[1];
+        expect(sent.kind).toBe('skill');
+        expect(JSON.parse(sent.spec)).toEqual({ kind: 'skill', attackerId: B, targetId: '' });
+        expect(sent.title).toBe('技能時間軸（乙）');
         expect(document.querySelector('.skill-table')).toBeNull();
     });
 
@@ -491,7 +497,7 @@ describe('BattleTab context menus', () => {
         await flushPromises();
         rows()[0].querySelector('.player-row')!.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
         await nextTick();
-        expect(menuLabels()).toEqual(expect.arrayContaining(['展開', '開全部命中', '複製名稱', '改別名', '隨機別名', '隱藏秘法']));
+        expect(menuLabels()).toEqual(expect.arrayContaining(['展開', '開技能時間軸', '複製名稱', '改別名', '隨機別名', '隱藏秘法']));
         clickItem('複製名稱');
         await flushPromises();
         expect(writeText).toHaveBeenCalledWith('蘑菇雞');

@@ -21,6 +21,8 @@ const SLOT_ICON = 18;
 const GROUP_MIN_W = 230;
 // Sticky-left pane width; .fixed, the header and the list floor all derive from it.
 const FIXED_W = 210;
+// Skill column of the all-skills timeline, inside the same pane.
+const SKILL_W = 150;
 const HEAD_H = 40;
 const GUTTER = 24;
 const SPLIT_MIN = 80;
@@ -86,6 +88,7 @@ function setTopH(h: number, save: boolean) {
     ratio.value = clampH(h) / winH.value;
     if (save) splitEdit.edit(ratio.value);
 }
+const topEl = ref<HTMLElement>();
 let dragY = 0;
 let dragH = 0;
 let dragId = -1;
@@ -95,7 +98,8 @@ function onDown(e: PointerEvent) {
     dragging.value = true;
     dragId = e.pointerId;
     dragY = e.clientY;
-    dragH = topH.value;
+    // The timeline's upper block may be shorter than its limit; drag from what is on screen.
+    dragH = payload.value?.skills ? topEl.value?.offsetHeight || topH.value : topH.value;
 }
 function onMove(e: PointerEvent) {
     if (dragging.value && e.pointerId === dragId) setTopH(dragH + e.clientY - dragY, false);
@@ -229,7 +233,8 @@ const layout = computed(() => {
 });
 const resetSide = (g: { hiddenIds: string[] }) => setHidden(new Set([...hidden.value].filter(id => !g.hiddenIds.includes(id))));
 const groups = computed(() => layout.value.groups);
-const totalW = computed(() => FIXED_W + groups.value.reduce((n, g) => n + g.width, 0));
+const fixedW = computed(() => FIXED_W + (payload.value?.skills ? SKILL_W : 0));
+const totalW = computed(() => fixedW.value + groups.value.reduce((n, g) => n + g.width, 0));
 
 // The list scrolls both ways; the header follows its horizontal position.
 const headEl = ref<HTMLElement>();
@@ -277,15 +282,15 @@ const stats = computed(() => {
 <template>
     <div class="skill">
         <template v-if="payload && local">
-            <div class="top" data-top :style="{ height: `${topH}px` }">
-                <div class="head"><img class="skill-icon" data-skill-icon :src="payload.skillIcon" width="24" height="24" alt="">{{ head }}</div>
-                <div class="stats">
+            <div ref="topEl" class="top" data-top :style="{ [payload.skills ? 'maxHeight' : 'height']: `${topH}px` }">
+                <div class="head"><img v-if="payload.skillIcon" class="skill-icon" data-skill-icon :src="payload.skillIcon" width="24" height="24" alt="">{{ head }}</div>
+                <div v-if="payload.stats" class="stats">
                     <div v-for="[k, v] in stats" :key="k" class="stat" data-stat>
                         <div class="k">{{ k }}</div>
                         <div class="v">{{ v }}</div>
                     </div>
                 </div>
-                <SkillGroupsPanel :state="local" :stats="payload.groupStats" :options="payload.options" :cond-info="payload.condInfo" :active-id="activeId"
+                <SkillGroupsPanel :state="local" :stats="payload.groupStats" :options="payload.options" :cond-info="payload.condInfo" :active-id="activeId" :compare="!payload.skills"
                     @change="onChange" @select="activeId = $event" />
                 <label class="only"><input v-model="onlyMatch" type="checkbox" data-test="only-match"> 只看符合條件的</label>
             </div>
@@ -295,7 +300,7 @@ const stats = computed(() => {
             <div class="grid" data-grid @scroll.capture="syncX">
                 <div ref="headEl" class="hscroll">
                     <div class="head-row" data-grid-head :style="{ minWidth: `${totalW + GUTTER}px`, height: `${HEAD_H}px` }">
-                        <span class="fixed"><span class="c-time">時間</span><span class="c-dmg">傷害</span><span class="c-crit" /></span>
+                        <span class="fixed" :style="{ width: `${fixedW}px` }"><span class="c-time">時間</span><span v-if="payload.skills" class="c-skill" :style="{ width: `${SKILL_W}px` }">技能</span><span class="c-dmg">傷害</span><span class="c-crit" /></span>
                         <span v-for="g in groups" :key="g.side" class="hgroup" :class="{ sep: g.sep }" :style="{ width: `${g.width}px` }">
                             <span class="glabel">
                                 {{ SIDE_LABEL[g.side] }}
@@ -313,8 +318,11 @@ const stats = computed(() => {
                 <DVirtualList class="list" :items="shownHits" :item-height="ROW_HEIGHT" :min-width="totalW" row-overflow>
                     <template #default="{ item }">
                         <div class="hit" :class="{ dim: !matches(item) }" data-hit>
-                            <span class="fixed">
+                            <span class="fixed" :style="{ width: `${fixedW}px` }">
                                 <span class="c-time time" data-time>{{ relTime(item.at) }}</span>
+                                <span v-if="payload.skills" class="c-skill" data-skill :style="{ width: `${SKILL_W}px` }" :title="payload.skills[item.skillId]?.name">
+                                    <img :src="payload.skills[item.skillId]?.icon" width="18" height="18" alt=""><span class="sname">{{ payload.skills[item.skillId]?.name }}</span>
+                                </span>
                                 <span class="c-dmg dmg" :class="{ delayed: item.delayed }" :title="item.delayed ? '追加傷害（非獨立攻擊）' : undefined">{{ item.damage }}</span>
                                 <span class="c-crit crit">{{ item.crit ? '爆' : '' }}</span>
                             </span>
@@ -354,10 +362,10 @@ const stats = computed(() => {
 .list { flex: 1; min-height: 0; overflow: auto; }
 .hit { display: flex; align-items: center; height: 100%; box-sizing: border-box; border-bottom: 1px solid var(--c-line); }
 .head-row { display: flex; align-items: stretch; color: var(--c-text-dim); font-size: var(--fs-xs); box-sizing: border-box; }
-.hit.dim .cell, .hit.dim .c-time, .hit.dim .c-dmg, .hit.dim .c-crit { opacity: 0.35; }
+.hit.dim .cell, .hit.dim .c-time, .hit.dim .c-skill, .hit.dim .c-dmg, .hit.dim .c-crit { opacity: 0.35; }
 .fixed {
     position: sticky; left: 0; z-index: 1; flex: none; display: flex; align-items: center;
-    width: 210px; box-sizing: border-box; padding-left: 12px; height: 100%; background: var(--c-bg);
+    box-sizing: border-box; padding-left: 12px; height: 100%; background: var(--c-bg);
 }
 .head-row .fixed { align-items: flex-end; padding-bottom: 4px; }
 .reset { margin-left: 6px; padding: 0 4px; border: 1px solid var(--c-accent); border-radius: var(--radius); background: none; color: var(--c-accent); font-size: 10px; line-height: 12px; cursor: pointer; }
@@ -365,6 +373,9 @@ const stats = computed(() => {
 .gpad { flex: none; }
 .c-time { flex: none; width: 56px; font-variant-numeric: tabular-nums; }
 .time { color: var(--c-text-dim); font-family: var(--font-num); }
+.c-skill { flex: none; box-sizing: border-box; display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.c-skill img { flex: none; border-radius: 2px; }
+.sname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-dmg { flex: none; width: 110px; text-align: right; font-variant-numeric: tabular-nums; }
 .c-crit { flex: none; width: 32px; text-align: center; }
 .dmg { color: var(--c-number); font-family: var(--font-num); }

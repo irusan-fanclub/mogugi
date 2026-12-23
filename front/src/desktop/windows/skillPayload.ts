@@ -10,26 +10,41 @@ import {
     defaultGroups, groupStats, isGroupsState, skillStats,
     type CondSide, type GroupStats, type SkillGroupsState, type SkillStats,
 } from '@/lib/skillAnalysis';
-import { MAX_HITS, type HitLogHit } from './hitlogPayload';
-import { inTimeRange, rangeKey, skillBucket } from './hubSources';
+import { inTimeRange, playerBucket, rangeKey, skillBucket } from './hubSources';
 import type { KindProvider } from './hubTypes';
 
 export const SKILL_GROUPS_KEY = 'skillAnalysis.groups';
 export const SKILL_SPLIT_KEY = 'skillAnalysis.split';
 export const SKILL_HIDDEN_KEY = 'skillAnalysis.hiddenCc';
 
-/** A hit row without skill name or icon: every row of this window is the same skill. */
-export type SkillHit = Omit<HitLogHit, 'skillIcon' | 'skillName'>;
+/** Most recent hits sent per window; the rest would make every update megabytes of IPC. */
+export const MAX_HITS = 5000;
+
+export interface HitCond { id: number; name: string }
+export interface SkillHit {
+    at: number;
+    skillId: number;
+    /** Already formatted. */
+    damage: string;
+    crit: boolean;
+    delayed: boolean;
+    cond: HitCond[];
+    targetCond: HitCond[];
+}
 export interface SkillCondOption { side: CondSide; ccId: number; name: string; icon: string; coverage: number }
 export interface SkillPayload {
     /** Title, plus （最近 5000 筆，共 N 筆） when capped. */
     header: string;
-    skillIcon: string;
+    /** Null in the all-skills timeline. */
+    skillIcon: string | null;
+    /** Name and icon by skill id, for the all-skills timeline's skill column; null for one skill. */
+    skills: Record<number, { name: string; icon: string }> | null;
     /** Hit times show relative to this: the manual range start, else the fight start. */
     startAt: number;
     activeSec: number | null;
     rangeSec: number;
-    stats: SkillStats;
+    /** Null in the all-skills timeline, like groupStats is empty: it shows no numbers. */
+    stats: SkillStats | null;
     /** Always the stored state. */
     groups: SkillGroupsState;
     groupStats: GroupStats[];
@@ -111,6 +126,8 @@ export function skillCastAts(
     return castsOrHits(own, hits).map(u => u.At);
 }
 
+const skillIconUrl = (id: number) => `/icons/skill/${id}.png`;
+
 export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
     if (spec.kind !== 'skill') return null;
     const { attackerId, targetId, skillId } = spec;
@@ -139,21 +156,22 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
     const groupsT = readStored().t;
 
     const dc = env.collector(attackerId);
-    const { damages, sum } = skillBucket(dc, targetId, skillId);
+    const { damages, sum } = skillId === undefined ? playerBucket(dc, targetId) : skillBucket(dc, targetId, skillId);
     // Same pet filter as the skill table, so the row and this window agree.
     const showPet = showPetSkills.value;
     const hits = inTimeRange(showPet ? damages : damages.filter(d => d.PetId === ''));
     const lo = timeRangeMin.value, hi = timeRangeMax.value;
     // The window's own target, not the battle tab's current selection.
     const fight = env.fight().forTarget(targetId);
-    const castAts = skillCastAts(
+    const castAts = skillId === undefined ? [] : skillCastAts(
         attributedSkillUses(attackerId, Object.values(actorManager.value.entityMap)),
         skillId, fight.span, lo, hi, hits,
     );
     const activeSec = fight.activeSec(attackerId);
     const excluded = fight.excluded(attackerId);
     const rangeSec = lo !== null && hi !== null ? hi - lo : fight.span ? fight.span.end - fight.span.start : 0;
-    const title = `單一技能分析（${env.actorName(attackerId)}：${env.skillName(skillId)}）`;
+    const title = skillId === undefined ? `技能時間軸（${env.actorName(attackerId)}）`
+        : `單一技能分析（${env.actorName(attackerId)}：${env.skillName(skillId)}）`;
 
     return {
         title,
@@ -161,12 +179,15 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
             castAts.length, castAts[castAts.length - 1], rangeKey(), rangeSec, fight.span?.start, activeSec,
             JSON.stringify(excluded), title].join('|'),
         build: (): SkillPayload => {
-            const stats = skillStats({ hits, castAts, excluded, activeSec });
-            const shown = hits.length > MAX_HITS ? hits.slice(hits.length - MAX_HITS) : hits;
+            const all = skillId === undefined;
+            const stats = all ? null : skillStats({ hits, castAts, excluded, activeSec });
+            const sorted = all ? [...hits].sort((a, b) => a.At - b.At) : hits;
+            const shown = sorted.length > MAX_HITS ? sorted.slice(sorted.length - MAX_HITS) : sorted;
             return {
                 header: hits.length > MAX_HITS ? `${title}（最近 ${MAX_HITS} 筆，共 ${hits.length} 筆）` : title,
-                skillIcon: `/icons/skill/${skillId}.png`,
-                startAt: lo ?? fight.span?.start ?? hits[0]?.At ?? 0,
+                skillIcon: skillId === undefined ? null : skillIconUrl(skillId),
+                skills: !all ? null : Object.fromEntries([...new Set(hits.map(d => d.SkillId))].map(id => [id, { name: env.skillName(id), icon: skillIconUrl(id) }])),
+                startAt: lo ?? fight.span?.start ?? sorted[0]?.At ?? 0,
                 activeSec,
                 rangeSec,
                 stats,
@@ -176,11 +197,12 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
                 groupsT,
                 splitT: splitStored?.t ?? 0,
                 hiddenT: hiddenStored?.t ?? 0,
-                groupStats: groupStats(hits, castAts, groups, stats.damage),
+                groupStats: stats ? groupStats(hits, castAts, groups, stats.damage) : [],
                 options: optionsOf(hits),
                 condInfo: Object.fromEntries(groups.groups.flatMap(g => g.conds).map(x => [x.ccId, { name: condName(x.ccId), icon: ccIconUrl('', x.ccId) }])),
                 hits: shown.map(d => ({
                     at: d.At,
+                    skillId: d.SkillId,
                     damage: formatThousands(d.Damage),
                     crit: d.IsCritical,
                     delayed: d.IsDelayed,

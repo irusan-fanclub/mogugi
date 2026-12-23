@@ -30,14 +30,14 @@ function mountAt(search: string) {
     w = mount(ChartApp);
     return flushPromises();
 }
-const spec = encodeURIComponent(JSON.stringify({ kind: 'hitlog', attackerId: 'p1', targetId: '' }));
+const spec = encodeURIComponent(JSON.stringify({ kind: 'skill', attackerId: 'p1', targetId: '' }));
 
 beforeEach(() => { bridge.handlers.clear(); bridge.emitted.length = 0; });
 afterEach(() => { w?.unmount(); w = null; });
 
 describe('ChartApp', () => {
     it('shows an error and sends no hello when spec is missing', async () => {
-        await mountAt('?id=a&kind=hitlog');
+        await mountAt('?id=a&kind=skill');
         expect(w!.find('[data-chart-error]').text()).toContain('spec');
         expect(hellos()).toHaveLength(0);
     });
@@ -53,15 +53,15 @@ describe('ChartApp', () => {
     });
 
     it('shows an error for malformed spec JSON', async () => {
-        await mountAt('?id=a&kind=hitlog&spec=%7Bnope');
+        await mountAt('?id=a&kind=skill&spec=%7Bnope');
         expect(w!.find('[data-chart-error]').exists()).toBe(true);
         expect(hellos()).toHaveLength(0);
     });
 
     it('sends hello with empty options, waits for data, and resends on main-ready', async () => {
-        await mountAt(`?id=a&kind=hitlog&title=T&spec=${spec}`);
+        await mountAt(`?id=a&kind=skill&title=T&spec=${spec}`);
         expect(hellos()).toHaveLength(1);
-        expect(hellos()[0].data).toEqual({ id: 'a', spec: { kind: 'hitlog', attackerId: 'p1', targetId: '' }, opts: {} });
+        expect(hellos()[0].data).toEqual({ id: 'a', spec: { kind: 'skill', attackerId: 'p1', targetId: '' }, opts: {} });
         expect(w!.text()).toContain('等待主視窗…');
         fire('chart:main-ready', undefined);
         await flushPromises();
@@ -69,8 +69,14 @@ describe('ChartApp', () => {
     });
 
     it('ignores data for other windows and shows its own', async () => {
-        await mountAt(`?id=a&kind=hitlog&title=T&spec=${spec}`);
-        const payload = { header: 'N', hits: [] };
+        await mountAt(`?id=a&kind=skill&title=T&spec=${spec}`);
+        const payload = {
+            header: 'N', skillIcon: null, skills: {}, startAt: 0, activeSec: null, rangeSec: 0,
+            stats: { casts: 0, castsPerSec: null, castGapAvg: null, castGapMax: null, hits: 0, damage: 0, normalAvg: null, critAvg: null,
+                critRate: null, max: null, dps: null, activeCasts: 0, activeHits: 0, activeHitRate: null },
+            groups: { groups: [{ id: 'a', name: 'A', conds: [] }], baseId: 'a' }, groupStats: [], split: null,
+            groupsT: 0, splitT: 0, hiddenT: 0, hiddenCc: [], options: [], condInfo: {}, hits: [],
+        };
         fire('chart:data', { id: 'other', title: 'X', version: 1, payload });
         await flushPromises();
         expect(w!.text()).toContain('等待主視窗…');
