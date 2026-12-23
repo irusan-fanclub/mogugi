@@ -293,10 +293,12 @@ describe('SkillView', () => {
         expect(rows()[0].findAll('[data-cell]')).toHaveLength(1);
     });
 
-    it('the all-skills timeline names the skill on every row and has no header icon', () => {
+    it('the all-skills timeline names the skill on every row and has no header icon or stats', () => {
         const skills = { 1: { name: '技能一', icon: '/icons/skill/1.png' }, 2: { name: '技能二', icon: '/icons/skill/2.png' } };
         w = mk(payload({ skillIcon: null, skills, hits: [hit(1), { ...hit(2), skillId: 2 }] }));
         expect(w.find('[data-skill-icon]').exists()).toBe(false);
+        expect(w.findAll('[data-stat]')).toHaveLength(0);
+        expect(w.findAll('[data-test=group]')).toHaveLength(2);
         expect(w.find('[data-grid-head]').text()).toContain('技能');
         expect(rows().map(r => r.find('[data-skill]').text())).toEqual(['技能一', '技能二']);
         expect(rows()[1].find('[data-skill] img').attributes('src')).toBe('/icons/skill/2.png');

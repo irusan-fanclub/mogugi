@@ -282,7 +282,7 @@ const stats = computed(() => {
         <template v-if="payload && local">
             <div class="top" data-top :style="{ height: `${topH}px` }">
                 <div class="head"><img v-if="payload.skillIcon" class="skill-icon" data-skill-icon :src="payload.skillIcon" width="24" height="24" alt="">{{ head }}</div>
-                <div class="stats">
+                <div v-if="!payload.skills" class="stats">
                     <div v-for="[k, v] in stats" :key="k" class="stat" data-stat>
                         <div class="k">{{ k }}</div>
                         <div class="v">{{ v }}</div>
