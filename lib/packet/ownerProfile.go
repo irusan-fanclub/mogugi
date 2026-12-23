@@ -176,8 +176,8 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	w.skip("bqfi") // CCommerceComponent
 	p.Talent = w.talent()
 	afterTalent := w.i
-	w.each(int(w.u32()), func() { w.skip("ibb") }) // CShapeShiftComponent
-	w.skip("i")                                    // feature 0x395
+	w.each(int(w.u32()), func() { w.skip("ibb") })     // CShapeShiftComponent
+	w.each(int(w.u32()), func() { w.skip("ibiiiii") }) // feature 0x395: id, flag, region, x, y, two ints
 	w.each(int(w.u32()), func() { w.skip("iq") })
 	w.skip("iqqSbi")                              // CRockPaperScissorsComponent
 	w.each(int(w.u32()), func() { w.skip("qi") }) // CRegisterComponent
@@ -514,12 +514,16 @@ func (w *profileWalker) talent() *OwnerTalent {
 }
 
 // newEgo returns the weapon list once it is completely read, even if the
-// component's tail then fails; nil otherwise.
+// component's tail then fails; nil otherwise, or when a record came empty.
 func (w *profileWalker) newEgo() []OwnerEgoWeapon {
 	w.skip("hhhhh")
 	weapons := []OwnerEgoWeapon{}
+	empty := false
 	w.each(int(w.u32()), func() {
-		w.skip("i")
+		if w.u32() == 0 { // nothing follows; all ones otherwise
+			empty = true
+			return
+		}
 		e := OwnerEgoWeapon{Type: w.u16()}
 		w.skip("hh")
 		e.EId = w.u64()
@@ -528,7 +532,7 @@ func (w *profileWalker) newEgo() []OwnerEgoWeapon {
 		w.skip("hiq")
 		weapons = append(weapons, e)
 	})
-	if w.err != nil {
+	if w.err != nil || empty {
 		weapons = nil
 	}
 	w.marker(4)
@@ -542,7 +546,9 @@ func (w *profileWalker) newEgo() []OwnerEgoWeapon {
 		w.each(int(w.u32()), func() { w.skip("if") })
 	})
 	switch tag := w.u16(); {
-	case w.err != nil || tag == 0xFFFF:
+	case w.err != nil || tag == 0xFFFF || tag == 0x0D:
+	case tag == 0x00:
+		w.skip("ii")
 	case tag == 0x08:
 		w.skip("f")
 	case tag == 0x0B:
