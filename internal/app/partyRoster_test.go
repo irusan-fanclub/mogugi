@@ -477,3 +477,24 @@ func TestFixtureFirstDungeonSeedsTeammate(t *testing.T) {
 	}
 	t.Fatal("teammate not seeded")
 }
+
+// Capture 12/22 10:55: a login without 0x8E98 still showed the party of the
+// day before. A login in a party gets the full list again.
+func TestLoginForgetsTheOldParty(t *testing.T) {
+	const me = 4503599632926878
+	p := newEventPublisherForTest(t)
+	p.readOnly.Store(true)
+	p.handlePacket(ownSnapshot(t, me, "地獄哞菇", 3100, 90))
+	p.handleParty(partyPacket(t, packet.OpcodePartyJoined, me, 100, partyJoinedSpec))
+	takeParties(p)
+
+	p.handlePacket(ownSnapshot(t, me, "地獄哞菇", 3100, 200))
+	got := takeParties(p)
+	if len(got) != 1 || len(got[0].Members) != 0 || got[0].At != 200 {
+		t.Fatalf("after login = %+v", got)
+	}
+	p.handleParty(partyPacket(t, packet.OpcodePartyJoined, me, 204, partyJoinedSpec))
+	if got = takeParties(p); len(got) != 1 || len(got[0].Members) != 5 {
+		t.Fatalf("list after login = %+v", got)
+	}
+}

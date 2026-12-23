@@ -1003,6 +1003,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 	// block, so checking it unconditionally here is safe).
 	if snap.Name != "" && isOwnCharacterId(snap.Id) {
 		t.setOwnerCharacter(snap.Id, snap.Name)
+		t.forgetParty(snap.Id, p.At)
 		if snap.Region != 0 {
 			t.enterRegion(p, snap.Id, snap.Region)
 		}

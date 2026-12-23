@@ -179,6 +179,23 @@ func (t *eventPublisher) handleParty(p *packet.GamePacket) {
 	}
 }
 
+// forgetParty drops character id's roster at login: 0x8E98 follows if it is
+// still in a party, and nothing says so if the party ended while it was away.
+func (t *eventPublisher) forgetParty(id uint64, at time.Time) {
+	t.Lock()
+	r := t.parties[id]
+	delete(t.parties, id)
+	var e *event.EventParty
+	if r != nil && len(r.members) > 0 && id == t.ownerId {
+		e = t.partyEventLocked(id)
+		e.At = at.Unix()
+	}
+	t.Unlock()
+	if e != nil {
+		t.publish(e)
+	}
+}
+
 // seedSettle is how long an appear waits before it is judged: a map change's
 // appears arrive before its 0x6599, so the region they belong to is known
 // only once the location packet has come.
