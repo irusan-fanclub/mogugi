@@ -12,8 +12,6 @@ const props = defineProps<{
     classId: number;
     finalDamage: GearModel['finalDamage'];
     crit: GearModel['crit'];
-    /** The detail shows the cap of the critical rate. */
-    critSelected: boolean;
     /** The game data is still being read. */
     loading: boolean;
     version: string | null;
@@ -22,7 +20,7 @@ const props = defineProps<{
     /** Sources that were not read. */
     unread: string[];
 }>();
-const emit = defineEmits<{ copy: [text: string]; selectCrit: [] }>();
+const emit = defineEmits<{ copy: [text: string] }>();
 const ctx = useContextMenu();
 
 interface Entry { key: string; label: string; value: string; partial?: string }
@@ -37,6 +35,16 @@ const critCap = computed(() => {
     const { panel, cap, total } = props.crit;
     if (total === null) return panel === null ? '' : '上限未知';
     return `上限${cap.missing.length ? '至少' : ''} ${total}%`;
+});
+
+/** What the rate comes to. The ego weapon is told apart only where that does not just reach the cap. */
+const critLines = computed(() => {
+    if (!props.crit || props.crit.value === null) return [];
+    const { final, finalName, total, value } = props.crit;
+    return [
+        ...(final > 0 && value !== total ? [{ key: 'final', label: finalName || '最終暴擊機率', value: `+${final}%` }] : []),
+        { key: 'value', label: '實際暴擊率', value: `${value}%` },
+    ];
 });
 
 /** The four alchemy stats share a line. */
@@ -74,20 +82,21 @@ function menu(e: MouseEvent, s: Pick<Entry, 'label' | 'value'>) {
     <div v-if="loading" class="note">讀取遊戲資料中</div>
     <div v-else-if="unread.length" class="warn" data-gear-unread>未讀到：{{ unread.join('、') }}，素質會少算</div>
     <dl v-for="(g, i) in groups" :key="i" class="group">
-      <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
-        <dt class="lab">{{ s.label }}</dt>
-        <dd>
-          <button
-            v-if="s.key === 'critRate' && critCap"
-            type="button"
-            class="cap"
-            data-crit
-            :aria-pressed="critSelected"
-            @click="emit('selectCrit')"
-          >{{ critCap }}</button>
-          <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
-        </dd>
-      </div>
+      <template v-for="s in g" :key="s.key">
+        <div class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
+          <dt class="lab">{{ s.label }}</dt>
+          <dd>
+            <span v-if="s.key === 'critRate' && critCap" class="partial cap" data-crit>{{ critCap }}</span>
+            <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
+          </dd>
+        </div>
+        <template v-if="s.key === 'critRate'">
+          <div v-for="c in critLines" :key="c.key" class="row" data-crit-line @contextmenu="menu($event, c)">
+            <dt class="lab">{{ c.label }}</dt>
+            <dd>{{ c.value }}</dd>
+          </div>
+        </template>
+      </template>
     </dl>
     <dl v-if="finalDamage.length" class="group" data-final-damage>
       <div v-for="s in finalDamage" :key="s.label" class="row" @contextmenu="menu($event, s)">
@@ -128,12 +137,7 @@ dd { margin: 0; font-family: var(--font-num); text-align: right; }
 .fold + .group { margin-top: 0; border-top: 0; }
 .lab { color: var(--c-text-dim); }
 .note { margin-top: var(--space-3); font-size: var(--fs-sm); color: var(--c-text-dim); }
-.cap {
-    margin-right: var(--space-2); padding: 0; border: 0; background: transparent;
-    color: var(--c-text-dim); font-family: var(--font-ui); font-size: var(--fs-xs); text-decoration: underline dotted; cursor: pointer;
-}
-.cap:hover, .cap[aria-pressed="true"] { color: var(--c-accent); }
-.cap:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
+.cap { margin-right: var(--space-2); font-family: var(--font-ui); }
 .partial { font-size: var(--fs-xs); color: var(--c-text-dim); }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 </style>

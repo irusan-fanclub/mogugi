@@ -22,7 +22,6 @@ import { useContextMenu, type MenuItem } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import CircleDetail from './CircleDetail.vue';
 import CharacterInfo from './CharacterInfo.vue';
-import CritDetail from './CritDetail.vue';
 import GearCodeBar from './GearCodeBar.vue';
 import SourceBoard from './SourceBoard.vue';
 import SourceDetail, { type ArcanaSkill } from './SourceDetail.vue';
@@ -148,7 +147,6 @@ const skills = computed((): ArcanaSkill[] | null => {
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
 const selectable = (id: string) => id === 'farm' || id === 'totem' || id === 'circles'
-    || (id === 'crit' && (model.value.crit?.cap.value ?? model.value.crit?.panel ?? null) !== null)
     || (OTHER_SOURCES.includes(id as GroupId) && sources.value.some(g => g.id === id))
     || (/^(p:\d+$|ogham:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
@@ -214,13 +212,11 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :class-id="classId"
           :final-damage="model.finalDamage"
           :crit="model.crit"
-          :crit-selected="selected === 'crit'"
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
           :unread="unread"
           @copy="copy"
-          @select-crit="picked = 'crit'"
         />
       </section>
       <section class="block">
@@ -244,7 +240,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <section :key="selected" class="block detail-block">
         <h3 data-block-title>明細</h3>
         <CircleDetail v-if="selected === 'circles'" :circles="circles" :loading="!tables" />
-        <CritDetail v-else-if="selected === 'crit'" :crit="model.crit!" />
         <SourceDetail
           v-else
           :row="selectedRow"

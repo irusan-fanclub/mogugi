@@ -628,7 +628,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile({ multiClass: arcana(8) }); await nextTick();
             expect(first(5)).toEqual(['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth', 'critRate']);
         });
-        it('tells the cap beside the critical rate, and the rate that counts in the detail', async () => {
+        it('tells the cap beside the critical rate, and the rate that counts below it', async () => {
             const limits = { str: 0, critical: 14 };
             const parts = { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] };
             const farm = (facilityId: number) => ({ recorded: true, count: 1, at: 1, items: [{ facilityId, metadata: '' }] }) as never;
@@ -637,24 +637,17 @@ describe('EquipmentTab', () => {
             expect(document.querySelector('[data-crit]')).toBeNull();
             ownerStats.value = panel({ parts, limits }); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限至少 44%');
-            q('[data-crit]').click(); await nextTick();
-            expect(title()).toBe('暴擊率');
-            expect(q('[data-crit]').getAttribute('aria-pressed')).toBe('true');
-            expect(q('[data-crit-missing]').textContent).toBe('沒讀到農場，上限可能更高');
+            expect(q('[data-crit]').tagName).toBe('SPAN');
+            const lines = () => qa('[data-crit-line]').map(e => e.textContent);
+            const rate = q('[data-stat="critRate"] [data-value]').textContent;
+            expect(lines()).toEqual([`實際暴擊率${rate}`]);
             ownerFarm.value = farm(1); await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限 44%');
-            expect(document.querySelector('[data-crit-missing]')).toBeNull();
-            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限44%');
-            for (const part of ['基礎', '才能', '秘法', '結界模型']) expect(q('[data-detail]').textContent).not.toContain(part);
-            expect(document.querySelector('[data-crit-final]')).toBeNull();
             ownerStats.value = panel({ parts }); ownerFarm.value = null; await nextTick();
             expect(q('[data-crit]').textContent).toBe('上限未知');
-            expect(q('[data-crit-cap]').textContent).toBe('暴擊率上限未知');
-            expect(q('[data-crit-missing]').textContent).toBe('沒讀到秘法等級獎勵、農場，無法計算上限');
-            // Without a rate and a cap there is nothing to show, so the detail goes back to the weapon.
+            expect(lines()).toEqual([]);
             ownerStats.value = null; await nextTick();
             expect(document.querySelector('[data-crit]')).toBeNull();
-            expect(title()).not.toBe('暴擊率');
         });
         it('folds the stats of no use to the arcana, and remembers when they are opened', async () => {
             const keys = () => qa('.group [data-stat]').map(e => e.dataset.stat);
@@ -741,16 +734,15 @@ describe('EquipmentTab', () => {
             ownerFarm.value = farm;
             ownerEquipment.value = [worn(10, 2)];
             ownerProfile.value = profile({ talent: { ownedTitleIds: [] }, egoWeapons: [{ eid: 'e10', type: 1, options: '105:1' }] });
-            const lines = () => Array.from(q('[data-detail]').querySelectorAll('.line'), e => e.textContent);
+            const lines = () => qa('[data-crit-line]').map(e => e.textContent);
             ownerStats.value = panel({ parts: { will: [110, 0], luck: [60, 0], critRate: [0, 1, 2] }, limits });
             await mountTab();
             expect(q('[data-crit]').textContent).toBe('上限 49%');
-            q('[data-crit]').click(); await nextTick();
-            const rate = lines()[0]!.replace('目前算出的暴擊率', '');
+            const rate = q('[data-stat="critRate"] [data-value]').textContent!;
             expect(parseFloat(rate)).toBeLessThan(44);
-            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '示範+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
+            expect(lines()).toEqual(['示範+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
             ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
-            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '實際暴擊率49%']);
+            expect(lines()).toEqual(['實際暴擊率49%']);
             await expandAll();
             const n = qa('[data-table] thead th').findIndex(c => c.textContent === '暴擊率上限');
             const row = itemRows().find(r => r.querySelector('[data-row-sub]'))!;
