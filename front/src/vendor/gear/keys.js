@@ -48,6 +48,14 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * it is dropped alone.
  */
 
+/**
+ * stardust: { grade, levels, enabled, supportDamage }, each left out when it was not read; codes from before 2026-12-23 have none of it.
+ * grade: 0 to 15, 0 for no stardust. levels: those of the support effects 1 to 15 in order, 0 to 10, only the ones that are open.
+ * supportDamage: the % its shapes add to the support damage, 0 to 100, the largest of the shapes the character can use, whichever is
+ * in use. enabled: which of the effects 1, 2 and 5 are open and switched on, [] for none; the others have no switch. mogugi makes it from
+ * IMOWCTS of the stardust item, which lists the ones that are off.
+ */
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 

@@ -11,6 +11,7 @@ import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } fr
 import {
     OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
 } from '@/lib/gearModel';
+import { gearStardust } from '@/lib/gearCode';
 import { circleInfo } from '@/lib/magicCircles';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
@@ -21,10 +22,10 @@ import { useContextMenu, type MenuItem } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import CircleDetail from './CircleDetail.vue';
 import CharacterInfo from './CharacterInfo.vue';
-import CritDetail from './CritDetail.vue';
 import GearCodeBar from './GearCodeBar.vue';
 import SourceBoard from './SourceBoard.vue';
 import SourceDetail, { type ArcanaSkill } from './SourceDetail.vue';
+import StardustDetail from './StardustDetail.vue';
 import SourceTable from './SourceTable.vue';
 import StatInfo from './StatInfo.vue';
 
@@ -117,7 +118,8 @@ const model = computed(() => {
 });
 // Worn items and totems go by the names the board shows.
 const groups = computed(() => model.value.groups.map(g => ({ ...g, rows: g.rows.map(named) })));
-// The board and the detail show the single items where the table has only what they add up to.
+const tableGroups = computed(() => model.value.capGroups.map(g => ({ ...g, rows: g.rows.map(named) })));
+// The board shows the single items where the table has only what they add up to.
 const sources = computed(() => {
     const { lists } = model.value;
     return [...lists, ...groups.value.filter(g => !lists.some(l => l.id === g.id))];
@@ -130,6 +132,7 @@ function named(row: GearRow): GearRow {
 }
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
+const stardust = computed(() => gearStardust(data.value.profile?.stardust, data.value.equipment));
 const circles = computed(() => circleInfo(data.value.magicCircles, classId.value, (tables.value ?? NO_TABLES).data));
 
 /** Null when the arcana or the ranks were not read. */
@@ -143,22 +146,25 @@ const skills = computed((): ArcanaSkill[] | null => {
 
 const rows = computed(() => groups.value.flatMap(g => g.rows));
 const picked = ref<string | null>(null);
-const selectable = (id: string) => id === 'farm' || id === 'circles'
-    || (id === 'crit' && (model.value.crit?.cap.value ?? model.value.crit?.panel ?? null) !== null)
+const selectable = (id: string) => id === 'farm' || id === 'totem' || id === 'circles'
     || (OTHER_SOURCES.includes(id as GroupId) && sources.value.some(g => g.id === id))
-    || (/^(p:\d+$|ogham:|totem:)/.test(id) && rows.value.some(r => r.key === id));
+    || (/^(p:\d+$|ogham:)/.test(id) && rows.value.some(r => r.key === id));
 const selected = computed(() => picked.value && selectable(picked.value)
     ? picked.value : `p:${WEAPON_POCKETS.wl[weaponSet.value]}`);
 // A source that disappeared must not take the selection back when it returns.
 watch(selected, id => { if (id !== picked.value) picked.value = null; });
 const selectedRow = computed(() => rows.value.find(r => r.key === selected.value));
-const selectedGroup = computed(() => sources.value.find(g => g.id === selected.value));
+const selectedGroup = computed(() => {
+    const g = model.value.detailGroups.find(x => x.id === selected.value);
+    return g && { ...g, rows: g.rows.map(named) };
+});
 const selectedTip = computed(() => {
     const [kind, key] = selected.value.split(':');
     if (kind === 'p') return entries.value.get(Number(key))?.tip ?? null;
-    if (kind === 'totem') return totems.value.find(t => t.eid === key)?.tip ?? null;
     return null;
 });
+const totemTips = computed(() => Object.fromEntries(totems.value.map(t => [`totem:${t.eid}`, t.tip])));
+const totemsRead = computed(() => !!data.value.profile && !!data.value.totems);
 
 async function copy(text: string) {
     try {
@@ -209,13 +215,11 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :class-id="classId"
           :final-damage="model.finalDamage"
           :crit="model.crit"
-          :crit-selected="selected === 'crit'"
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
           :unread="unread"
           @copy="copy"
-          @select-crit="picked = 'crit'"
         />
       </section>
       <section class="block">
@@ -228,7 +232,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :farm="data.farm"
           :circles="circles"
           :runes="runes"
-          :read="!!data.profile && !!data.totems"
+          :read="totemsRead"
           :worn="worn"
           :loading="!tables"
           @select="picked = $event"
@@ -239,23 +243,26 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <section :key="selected" class="block detail-block">
         <h3 data-block-title>明細</h3>
         <CircleDetail v-if="selected === 'circles'" :circles="circles" :loading="!tables" />
-        <CritDetail v-else-if="selected === 'crit'" :crit="model.crit!" />
         <SourceDetail
           v-else
           :row="selectedRow"
           :group="selectedGroup"
           :tip="selectedTip"
+          :totem-tips="totemTips"
+          :totems-read="totemsRead"
           :farm="data.farm"
           :skills="skills"
           :runes="runes"
           :worn="worn"
         />
+        <StardustDetail v-if="selected === 'p:54' && stardust" :stardust="stardust" :data="(tables ?? NO_TABLES).data" />
       </section>
     </div>
 
     <SourceTable
       class="block"
-      :groups="groups"
+      :groups="tableGroups"
+      :cap="model.capColumn"
       :totals="model.totals"
       :unclassified="model.unclassified"
       :class-id="classId"

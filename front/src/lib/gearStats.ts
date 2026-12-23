@@ -45,10 +45,11 @@ export function fmtStat(key: GearStatKey, v: number | null | undefined): string 
     return GEAR_COLUMNS.find(c => c.key === key)!.percent ? `${Math.round(shown * 10) / 10}%` : `${shown}`;
 }
 
-/** "label value" per stat, in column order; what formats as 0 is left out. */
-export function statLines(stats: Partial<Record<GearStatKey, number>>): string[] {
-    return GEAR_COLUMNS.flatMap(({ key, label }) => {
+/** "label value" per stat, in column order, then the cap of the critical rate; what formats as 0 is left out. */
+export function statLines(stats: Partial<Record<GearStatKey, number>>, critCap?: number | null): string[] {
+    const lines = GEAR_COLUMNS.flatMap(({ key, label }) => {
         const text = fmtStat(key, stats[key]);
         return text === '—' || text === '0' || text === '0%' ? [] : [`${label} ${text}`];
     });
+    return critCap ? [...lines, `暴擊率上限 ${critCap}%`] : lines;
 }

@@ -27,6 +27,8 @@ export const PARAM = {
   52: ['magicDefense'], 53: ['magicAttack'], 54: ['magicProtection'],
   94: ['alchemyFire'], 95: ['alchemyEarth'], 96: ['alchemyWind'], 97: ['alchemyWater'], 241: ALCHEMY, 265: ['critDamage'], 288: ['arcanaDamage'],
 };
+/** % of arcana damage an item has by itself, by item id: ar_damage_rate_bonus in the client's ItemDB_SubEquip.xml, tw v175, where only these two have it. Not in gamedata. */
+const OWN_ARCANA_DAMAGE = { 3160099: 3, 3160151: 3 };
 const NO_VALUE_CODE = 153; // a flag line, not a stat
 
 const list = (v) => (Array.isArray(v) ? v : []);
@@ -79,6 +81,7 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
   const meta = parseMeta(item.metadata, ITEM_KEYS);
   add('magicDefense', Number(meta.MDEF));
   add('magicProtection', Number(meta.MPROT));
+  add('arcanaDamage', OWN_ARCANA_DAMAGE[item.id]);
 
   const [p, s] = [['p', item.prefixEffects, item.enchantPrefix], ['s', item.suffixEffects, item.enchantSuffix]]
     .map(([side, lines, id]) => readLines(lines, { name: `${pocket}:${side}`, option: optionsets[id], gear, unmet }));

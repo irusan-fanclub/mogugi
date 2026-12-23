@@ -1,18 +1,21 @@
 // What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows, list }] }.
 // list: the id of the source whose single items the section has.
 // A row is { label, value, note } or { text }.
+import { rankText } from './base.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { artisanEffects, blessEffects, echoList, egoList, ergEffects, metalwareList, oghamCombo, oghamList, relicList, setList, upgradeEffects } from './bonuses.js';
+import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
+import { gradeDamage, supportList, SWITCHED } from './stardust.js';
+import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
 const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
 };
+const STARDUST = 54;
 const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 
 export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
@@ -26,7 +29,9 @@ const plainText = (s) => String(s ?? '').replace(/<[^>]*>/g, '').replaceAll('\\n
 export const finalDamageText = (percent) => `最終傷害 ×${shown(1 + percent / 100)}`;
 
 /** Stat rows in column order. */
-export const statRows = (stats) => STATS.filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
+/** critCap: only where detailGroups() of crit.js put it. */
+const CAP = { key: 'critCap', label: '暴擊率上限', unit: '%' };
+export const statRows = (stats) => [...STATS, CAP].filter(({ key }) => stats[key]).map(({ key, label, unit }) => ({ label, value: `${signed(stats[key])}${unit}` }));
 const lineRow = (r) => ({ label: r.name ?? r.code ?? `#${r.id}`, value: r.value === null ? '—' : `${shown(r.value)}${r.unit ?? ''}`, note: `Lv.${r.level}` });
 const section = (title, rows) => ({ title, rows: rows.filter(Boolean) });
 const row = (label, value) => (value === null || value === undefined || value === '' ? null : { label, value });
@@ -49,9 +54,10 @@ const enchantSection = (entry, gear, data, unmet) => section('魔力賦予', [
   ...enchantRows('接頭', ['enchantPrefix', 'prefixEffects'], entry, gear, data, unmet),
   ...enchantRows('接尾', ['enchantSuffix', 'suffixEffects'], entry, gear, data, unmet)]);
 
-function blessSection(item) {
+function blessSection(item, data) {
   const bless = blessEffects(item);
-  return section('聖水', [...statRows(sumEffects(bless.effects)), unmappedRow(bless.unmapped.length)]);
+  const unread = unreadBless(item);
+  return section('聖水', [...statRows(sumEffects(bless.effects)), ...holyPoints(item).map(({ id, points }) => ({ label: `套裝「${data.setElements[id]?.local_name ?? `#${id}`}」`, value: signed(points) })), unread ? { text: `有 ${unread} 項效果讀不到，請用新版 mogugi 重新複製。` } : null, unmappedRow(bless.unmapped.length - unread)]);
 }
 
 /** Lines with conditions, as in the enchant section; what has no column is named by its code. */
@@ -105,7 +111,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
   const percent = (v) => (v ? `${shown(v)}%` : null);
   const sub = upgradeText(item);
   const ego = egoList(gear, data).find((e) => e.pocket === pocket);
-  const setIds = new Set((data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id));
+  const setIds = new Set([...(data.itemSets.get(item.id) ?? []).map((r) => r.set_element_id), ...holyPoints(item).map((p) => p.id)]);
   const sets = setList(wornItems(gear, weaponSet).map((e) => e.item), data).filter((s) => setIds.has(s.id));
   return {
     label: POCKET_LABEL[pocket] ?? '裝備', name: data.names[item.id] ?? `#${item.id}`, sub,
@@ -117,13 +123,13 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
       enchantSection(entry, gear, data, unmet),
       section('細工', metalwareList(item, data).map(lineRow)),
-      blessSection(item),
+      blessSection(item, data),
       specialSection(special),
       ergSection(item, data),
       artisanSection(entry, gear, unmet),
       linesSection('改造・聖火', upgradeEffects(item, gear, { pocket, unmet })),
       section('精靈武器', (ego?.rows ?? []).map((r) => ({ label: r.name ?? `#${r.id}`, value: `Lv.${r.level}`, help: atLevel(r.description, r.level) }))),
-      section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: s.active ? '已生效' : '未生效' }))),
+      section('套裝效果', sets.map((s) => ({ label: s.name, value: `${s.points ?? '—'}/${s.need}`, note: `${s.active ? '已生效' : '未生效'}${s.holy ? `・含聖水 ${s.holy}` : ''}` }))),
     ],
   };
 }
@@ -132,13 +138,40 @@ function echoDetail(stone) {
   return {
     label: '回音石', name: `回音石（${STONE[stone.colour] ?? '—'}）`, sub: stone.level ? `${stone.level} 級` : '',
     sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '代碼讀不到固有能力，沒有計入。' }]),
-      section('覺醒能力', stone.awakening.map(lineRow))],
+      section('覺醒能力', stone.awakening.map((a) => ({ ...lineRow(a), ...(a.value !== null && { value: `${signed(a.value)}${a.unit ?? ''}` }) })))],
   };
 }
 
-function groupDetail(group) {
-  return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
+/** Why a list has no rows. */
+function emptyText(id, gear) {
+  if (id === 'farm' && !Array.isArray(gear.farm)) return '代碼沒有農場資料。進一次自己的農場再輸出代碼。';
+  if (id === 'totem' && !Array.isArray(gear.totems)) return '代碼沒有圖騰資料。';
+  return ['farm', 'totem'].includes(id) ? '沒有會加素質的項目' : null;
+}
+
+/** The name alone, and below it what is special: a pet house, that something higher counts, effects without a stat. */
+function placedRow(r) {
+  const state = r.label.replace(/^(?:圖騰|農場(?:（(.*)）)?)$/, '$1');
+  const unmapped = r.unmapped - (r.stats.critCap ? 1 : 0); // shown as the cap
+  return { label: r.name ?? `#${r.itemId}`, note: [state, unmapped ? `另有 ${unmapped} 項效果不在素質欄位裡` : ''].filter(Boolean).join('；') };
+}
+
+function groupDetail(group, gear) {
+  const placed = ['farm', 'totem'].includes(group.id);
+  const none = group.rows.length ? null : emptyText(group.id, gear);
+  return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', none ? [{ text: none }] : statRows(group.sum)),
+    { list: group.id, ...section('各項', group.rows.map((r) => ({ ...(placed ? placedRow(r) : { label: `${r.name ?? ''} ${r.rank ? rankText(r.rank) : r.label === '技能' ? '' : r.label}`.trim() }), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
+}
+
+function stardustDetail(stardust = {}, name, data) {
+  const { grade, levels, enabled, supportDamage: bonus } = stardust;
+  const state = (id) => (enabled && SWITCHED.includes(id) ? `・${enabled.includes(id) ? '啟用' : '未啟用'}` : '');
+  const none = grade === undefined ? '代碼沒有星塵的等級，請用新版 mogugi 重新複製。' : grade === 0 ? '沒有星塵。' : null;
+  return { label: '星塵', name, sub: grade ? `${grade} 級` : '', sections: [
+    section('星塵', [none && { text: none }, grade ? row('支援效果傷害', `×${gradeDamage(grade)}`) : null,
+      row('形象的支援傷害加成', bonus === undefined ? '未讀到' : bonus ? `+${shown(bonus)}%` : '沒有'),
+      grade && !enabled ? row('啟用（爆破、閃焰、籠罩）', '未讀到') : null]),
+    section('支援效果', !grade ? [] : levels ? supportList(stardust, data).map((e) => ({ label: e.name, value: `Lv.${e.level}${state(e.id)}`, help: e.text })) : [{ text: '代碼沒有支援效果的等級。' }])] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
@@ -148,8 +181,7 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
   const [kind, ...rest] = selected.split(':');
   const id = rest.join(':');
   const pocket = Number(id);
-  const row = (rows) => rows.find((r) => r.key === id);
-  if (kind === 'group') return groupDetail(groups.find((g) => g.id === id));
+  if (kind === 'group') return groupDetail(groups.find((g) => g.id === id), gear);
   if (kind === 'ogham') {
     const o = oghamList(gear, data).find((x) => x.slot === pocket);
     if (!o) return NOTHING(`歐甘符文 ${id}`);
@@ -158,19 +190,13 @@ export function detailOf(selected, gear, data, { weaponSet, groups, unmet }) {
       section('效果', o.lines.map((text) => ({ text }))),
       section('組合效果', combo ? [{ text: combo.local_name }, { text: plainText(combo.effect_description) }] : [])] };
   }
-  if (kind === 'farm' || kind === 'totem') {
-    const r = kind === 'farm' ? row(groups.find((g) => g.id === 'farm').rows) : groups.find((g) => g.id === 'totem').rows[pocket];
-    const label = kind === 'farm' ? '農場物品' : '圖騰';
-    if (!r) return NOTHING(label);
-    const lines = kind === 'totem' ? totemList(gear, data.names)[pocket].unmapped.length : r.unmapped;
-    return { label, name: r.name ?? `#${r.itemId}`, sub: '', sections: [section('素質', [...statRows(r.stats), unmappedRow(lines)])] };
-  }
   const entry = (gear.items ?? []).find((e) => e.pocket === pocket);
   if (pocket >= 62 && pocket <= 64) return entry ? echoDetail(echoList(gear, data).find((e) => e.pocket === pocket)) : NOTHING('回音石');
   if (pocket >= 32 && pocket <= 35) {
     const r = relicList(gear, data).find((e) => e.pocket === pocket);
     return r ? { label: '遺物', name: r.name ?? `#${r.itemId}`, sub: r.level ? `${r.level} 級` : '', sections: [section('效果', [r.text ? { text: r.text } : { text: '沒有秘法技能加成。' }]),
-      enchantSection(entry, gear, data, unmet), blessSection(entry.item)] } : NOTHING('遺物');
+      enchantSection(entry, gear, data, unmet), blessSection(entry.item, data)] } : NOTHING('遺物');
   }
+  if (pocket === STARDUST && (entry?.item || gear.stardust?.grade)) return stardustDetail(gear.stardust, data.names[entry?.item.id] ?? '星塵', data);
   return entry?.item ? itemDetail(entry, gear, data, weaponSet, unmet) : NOTHING(POCKET_LABEL[pocket] ?? '裝備');
 }

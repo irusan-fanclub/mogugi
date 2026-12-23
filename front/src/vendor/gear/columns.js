@@ -14,9 +14,13 @@ export function statGroups({ headline, others }) {
   return [{ id: 'headline', keys: headline }, ...GROUPS.map(([id, keys]) => ({ id, keys: keys.filter((k) => !placed.has(k)) })), { id: 'others', keys: others }];
 }
 
-/** Columns of the source table: { key, label, unit, value }. value: a derived number, which is not in the totals. */
+/**
+ * Columns of the source table: { key, label, unit, value }. value: a derived number, which is not in the totals.
+ * A derived one stands behind the headline, or with after behind the stat of that key.
+ */
 export function tableColumns(arcana, derived, withOthers) {
-  const stats = (groups) => groups.flatMap((g) => g.keys).map((key) => STATS.find((s) => s.key === key));
+  const extra = (list) => list.map(({ key, label, unit, value }) => ({ key, label, unit, value }));
+  const stats = (groups) => groups.flatMap((g) => g.keys).flatMap((key) => [STATS.find((s) => s.key === key), ...extra(derived.filter((d) => d.after === key))]);
   const [headline, ...rest] = statGroups(arcana);
-  return [...stats([headline]), ...derived.map(({ key, label, unit, value }) => ({ key, label, unit, value })), ...stats(withOthers ? rest : rest.filter((g) => g.id !== 'others'))];
+  return [...stats([headline]), ...extra(derived.filter((d) => !d.after)), ...stats(withOthers ? rest : rest.filter((g) => g.id !== 'others'))];
 }

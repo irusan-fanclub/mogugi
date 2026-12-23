@@ -1,11 +1,12 @@
 // gearModel.ts — the live character run through the vendored gear calculator (pure; no Vue).
 import { TABLES, buildGearData, loadGearData, type GearData, type Row } from '@/vendor/gear/data.js';
-import { critOf, critParts, type Crit } from '@/vendor/gear/crit.js';
+import { rankText } from '@/vendor/gear/base.js';
+import { critOf, critParts, withCritCap, type CapColumn, type Crit } from '@/vendor/gear/crit.js';
 import { ARTISAN, DAGDA, artisanDamage, finalTotalText, type FinalDamage } from '@/vendor/gear/final-damage.js';
 import { normalizeGear, type Gear } from '@/vendor/gear/normalize.js';
 import { sourceTable, type GroupId, type SourceGroup, type SourceRow, type Stats } from '@/vendor/gear/total.js';
 import { itemEffects, totemList } from '@/vendor/gear/sources.js';
-import { artisanEffects, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
+import { artisanEffects, echoList, relicList, upgradeEffects } from '@/vendor/gear/bonuses.js';
 import { WEAPON_POCKETS } from './equipBoard';
 import { buildGear, type GearInput } from './gearCode';
 import type { GearStatKey } from './gearStats';
@@ -30,6 +31,12 @@ export interface GearRow {
     slot?: number;
     itemId?: number;
     stats: Stats;
+    /** Its part of the cap of the critical rate; null when that was not read. Only in capGroups and detailGroups. */
+    critCap?: number | null;
+    /** The second line of the name. */
+    sub?: string;
+    /** What the row adds up; the row counts them already. */
+    children?: { label: string; name: string | null; stats: Stats }[];
     /** Lines that have no stat column. */
     unmapped: number;
     /** A farm model that a better one overrides, so it gives nothing. */
@@ -40,6 +47,8 @@ export interface GearRow {
     extra?: string;
     /** On a worn item: its multiplier of the finished damage or that its time is over, or the level of a relic. */
     note?: string;
+    /** Awakenings of an echo stone, those without a stat column too; absent when it has none. */
+    awakening?: { name: string; value: string; level: number }[];
     /** Why a farm row gives nothing, in short. */
     state?: string;
     /** The game data lacks its numbers, so it is not counted. */
@@ -59,13 +68,14 @@ function farmState({ key, label, covered }: SourceRow): string | undefined {
  * A pet whose effect has no stat column is still at work.
  */
 export const isDimmed = (group: GroupId, row: GearRow) =>
-    row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped));
+    row.critCap === undefined && (row.covered || (group === 'farm' && !Object.keys(row.stats).length && !(row.pet && row.unmapped)));
 
 export interface GearGroup {
     id: GroupId;
     label: string;
     rows: GearRow[];
     sum: Stats;
+    critCap?: number | null;
 }
 
 export interface GearModel {
@@ -79,6 +89,11 @@ export interface GearModel {
     finalDamage: { label: string; value: string }[];
     /** The critical rate with its cap; null while the tables are loading. */
     crit: Crit | null;
+    /** The groups with the parts of the cap, for the source table only. */
+    capGroups: GearGroup[];
+    capColumn: CapColumn;
+    /** What the detail lists: the single items where there are some, with the parts of the cap that were read. */
+    detailGroups: GearGroup[];
 }
 
 export interface GearTables {
@@ -136,13 +151,14 @@ export function adaptRows(group: SourceGroup, pockets: Map<number, number>, empt
             key = n === 1 ? `p:${pocket}` : `p:${pocket}:${n}`;
         }
         const row: GearRow = {
-            key, label: reword(r.label), name: r.name ? reword(r.name) : null,
+            key, label: r.rank ? rankText(r.rank) : reword(r.label), name: r.name ? reword(r.name) : null,
             stats: r.stats, unmapped: r.unmapped ?? 0, covered: !!r.covered,
             pet: !!r.key?.startsWith('pet:'),
         };
         if (pocket !== undefined) row.pocket = pocket;
         if (r.slot !== undefined) row.slot = r.slot;
         if (r.itemId != null) row.itemId = r.itemId;
+        if (r.children?.length) row.children = r.children;
         if (r.finalDamage) row.extra = `最終傷害 ${times(r.finalDamage)}`;
         const state = group.id === 'farm' ? farmState(r) : undefined;
         if (state) row.state = state;
@@ -169,6 +185,35 @@ function addConditions(row: GearRow, gear: Gear, data: GearData, artisan: boolea
     const extra = artisan ? [artisanEffects(entry.item, gear, where)] : [];
     const inactive = [...own, ...extra].flatMap(c => c.inactive);
     if (inactive.length) row.inactive = inactive.map(conditionText);
+}
+
+/** The module keeps the order of the rows and adds some at the end for the parts that have none. */
+function capGroups(groups: GearGroup[], capped: ReturnType<typeof withCritCap>['groups']): GearGroup[] {
+    return groups.map((g, i) => {
+        const { rows, sum } = capped[i]!;
+        return {
+            ...g, critCap: sum.critCap,
+            rows: rows.map(({ label, name, sub, itemId, stats: { critCap } }, n): GearRow => ({
+                ...(g.rows[n] ?? {
+                    key: `${g.id}:cap:${n}`, label, name, stats: {}, unmapped: 0, covered: false, pet: false,
+                    ...(itemId != null && { itemId }), ...(sub && { sub }),
+                }),
+                critCap,
+            })),
+        };
+    });
+}
+
+/** As detailGroups() of the module: a list also gets the rows of the cap, which only the group of its name has. */
+function detailGroups(lists: GearGroup[], capped: GearGroup[]): GearGroup[] {
+    const read = capped.map(g => ({ ...g, rows: g.rows.filter(r => r.critCap !== null) }));
+    return [
+        ...lists.map((l) => {
+            const own = read.find(g => g.id === l.id);
+            return own?.critCap ? { ...l, critCap: own.critCap, rows: [...l.rows, ...own.rows.filter(r => r.critCap)] } : l;
+        }),
+        ...read.filter(g => !lists.some(l => l.id === g.id)),
+    ];
 }
 
 const times = (percent: number) => `×${Number((1 + percent / 100).toFixed(4))}`;
@@ -236,6 +281,13 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         const row = groups.find(g => g.id === 'relic')?.rows.find(r => r.key === `p:${pocket}`);
         if (row && value !== null) row.note = level === null ? '等級不明' : `等級 ${level}`;
     }
+    for (const { pocket, awakening } of echoList(gear, tables.data)) {
+        const row = groups.find(g => g.id === 'echo')?.rows.find(r => r.key === `p:${pocket}`);
+        if (row && awakening.length) {
+            row.awakening = awakening.map(({ name, code, value, unit, level }) => (
+                { name: name?.trim() || code || '效果不明', value: value === null ? '—' : `${value > 0 ? '+' : ''}${value}${unit ?? ''}`, level }));
+        }
+    }
     const lists = table.lists.map(g => ({ id: g.id, label: g.name, rows: adaptRows(g, new Map(), [], []), sum: g.sum }));
     const totals = Object.fromEntries(Object.entries(table.totals).map(([key, { value, partial, capUnknown }]) => {
         const total: GearTotal = { value };
@@ -243,17 +295,23 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         if (capUnknown) total.capUnknown = true;
         return [key, total];
     })) as GearModel['totals'];
-    const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
-    return { groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit };
+    const parts = critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' });
+    const crit = critOf(parts);
+    const cap = withCritCap(table.groups, gear, tables.data, set ? 'II' : 'I');
+    const capped = capGroups(groups, cap.groups);
+    return {
+        groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,
+        capGroups: capped, capColumn: cap.column, detailGroups: detailGroups(lists, capped),
+    };
 }
 
 /** The same sources and rows with every number unknown, for the time the tables are loading. */
-export function blankModel({ groups, lists, totals, unclassified }: GearModel): GearModel {
+export function blankModel({ groups, lists, totals, unclassified, capGroups, capColumn, detailGroups }: GearModel): GearModel {
     const each = <T, U>(record: Record<string, T>, value: () => U) =>
         Object.fromEntries(Object.keys(record).map(k => [k, value()])) as Record<GearStatKey, U>;
     const blank = (g: GearGroup): GearGroup => ({
-        ...g, sum: {},
-        rows: g.rows.map(({ inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
+        ...g, sum: {}, critCap: undefined,
+        rows: g.rows.map(({ critCap: _cap, children: _children, awakening: _awakening, inactive: _inactive, extra: _extra, note: _note, ...r }) => ({ ...r, stats: {}, unmapped: 0 })),
     });
     return {
         groups: groups.map(blank),
@@ -262,5 +320,8 @@ export function blankModel({ groups, lists, totals, unclassified }: GearModel): 
         unclassified: each(unclassified, () => null),
         finalDamage: [],
         crit: null,
+        capGroups: capGroups.map(blank),
+        capColumn: { ...capColumn, value: null },
+        detailGroups: detailGroups.map(blank),
     };
 }

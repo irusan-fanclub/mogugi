@@ -3,7 +3,7 @@ export interface ArcanaSkill { id: string; name: string; rank: number }
 </script>
 
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import type { ownerProfile } from '@/protocols';
 import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
@@ -18,8 +18,12 @@ import FoldedList from './FoldedList.vue';
 const props = defineProps<{
     row?: GearRow;
     group?: GearGroup;
-    /** Tooltip of the worn item or totem, when the source is one. */
+    /** Tooltip of the worn item, when the source is one. */
     tip: Tip | null;
+    /** Tooltips of the totems, by row key. */
+    totemTips?: Record<string, Tip | null>;
+    /** The totems were read, so an empty list means none. */
+    totemsRead?: boolean;
     farm: FarmRecord | null;
     skills: ArcanaSkill[] | null;
     runes: ownerProfile['ogham'];
@@ -40,12 +44,13 @@ const title = computed(() => {
 /** A farm row is its model or house slot, which the name of the module already tells in full. */
 function lineName(r: GearRow): string {
     if (kind.value === 'farm') return r.name ?? '農場';
+    if (kind.value === 'totem') return r.name ?? r.label;
     return [r.label, r.name].filter(Boolean).join('　');
 }
 /** A farm row that is out says why; a house slot needs no stats beside its name. */
 function effect(r: GearRow): string {
-    if (kind.value === 'farm' && (r.state || r.pet)) return r.state ?? '';
-    return [...statLines(r.stats), ...(r.extra ? [r.extra] : [])].join('、') || '—';
+    if (kind.value === 'farm' && (r.state || r.pet)) return [...(r.state ? [r.state] : []), ...statLines({}, r.critCap)].join('、');
+    return [...statLines(r.stats, r.critCap), ...(r.extra ? [r.extra] : [])].join('、') || '—';
 }
 function line(r: GearRow) {
     return {
@@ -54,6 +59,7 @@ function line(r: GearRow) {
         effect: effect(r),
         state: !!r.state,
         dim: isDimmed(props.group!.id, r),
+        tip: kind.value === 'totem' ? props.totemTips?.[r.key] : undefined,
     };
 }
 /** The rows of the selected group, each with what it gives; the pet house slots come last, under a heading. */
@@ -64,10 +70,15 @@ const sections = computed(() => {
         { heading: '寵物小屋', rows: rows.filter(r => r.pet).map(line) },
     ].filter(s => s.rows.length);
 });
+/** Totems whose tooltip is open. */
+const openTips = ref(new Set<string>());
+function toggleTip(key: string) {
+    if (!openTips.value.delete(key)) openTips.value.add(key);
+}
 /** What the folded list of the group needs; null for a group that is listed openly. */
 const folded = computed(() => {
     const { group } = props;
-    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum } : null;
+    return group?.rows.length && FOLDED_LISTS.includes(group.id) ? { id: group.id, count: group.rows.length, sum: group.sum, critCap: group.critCap } : null;
 });
 </script>
 
@@ -79,6 +90,13 @@ const folded = computed(() => {
       <div v-if="row?.note" data-note>{{ row.note }}</div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
+      <template v-if="row?.awakening">
+        <h4>覺醒能力</h4>
+        <div v-for="(a, i) in row.awakening" :key="`awake:${i}`" class="line" data-awakening>
+          <span>{{ a.name }}<span class="dim">　等級 {{ a.level }}</span></span>
+          <span>{{ a.value }}</span>
+        </div>
+      </template>
       <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>
     </template>
 
@@ -92,11 +110,6 @@ const folded = computed(() => {
       <div v-else class="dim">無</div>
     </template>
 
-    <template v-else-if="kind === 'totem'">
-      <div v-for="line in statLines(row!.stats)" :key="line">{{ line }}</div>
-      <ItemTip v-if="tip" :tip="tip" />
-    </template>
-
     <template v-else>
       <template v-if="kind === 'farm'">
         <div>{{ farmLine.value }}</div>
@@ -105,13 +118,19 @@ const folded = computed(() => {
       <component :is="folded ? FoldedList : 'div'" v-bind="folded">
         <template v-for="s in sections" :key="s.heading">
           <h4 v-if="s.heading">{{ s.heading }}</h4>
-          <div v-for="r in s.rows" :key="r.key" class="line" :class="{ dim: r.dim }" data-source-row>
-            <span>{{ r.name }}</span>
-            <span :class="{ dim: r.state }">{{ r.effect }}</span>
-          </div>
+          <template v-for="r in s.rows" :key="r.key">
+            <div class="line" :class="{ dim: r.dim }" data-source-row>
+              <button v-if="r.tip" type="button" class="open" :aria-expanded="openTips.has(r.key)" @click="toggleTip(r.key)">
+                <i class="mdi" :class="openTips.has(r.key) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ r.name }}
+              </button>
+              <span v-else>{{ r.name }}</span>
+              <span :class="{ dim: r.state }">{{ r.effect }}</span>
+            </div>
+            <ItemTip v-if="r.tip && openTips.has(r.key)" :tip="r.tip" />
+          </template>
         </template>
       </component>
-      <div v-if="!sections.length && kind !== 'farm'" class="dim">—</div>
+      <div v-if="!sections.length && kind !== 'farm'" class="dim">{{ kind === 'totem' && totemsRead ? '無' : '—' }}</div>
       <template v-if="kind === 'skill' && skills?.length">
         <h4>目前秘法技能</h4>
         <div v-for="s in skills" :key="s.id" class="line" data-skill>
@@ -131,5 +150,7 @@ const folded = computed(() => {
 }
 h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weight: normal; color: var(--c-text-dim); }
 .dim { color: var(--c-text-dim); }
+.open { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.open:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 .detail :deep(.item-tip) { max-width: none; margin-top: var(--space-3); }
 </style>

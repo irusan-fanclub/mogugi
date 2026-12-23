@@ -72,6 +72,30 @@ func TestParseOwnerProfile_NoGrandmaster(t *testing.T) {
 	}
 }
 
+func TestParseOwnerProfile_Stardust(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	p, _ := ParseOwnerProfile(msg)
+	want := &OwnerStardust{Grade: 10, Levels: []uint16{5, 5, 5, 5, 5, 1, 1, 1, 1, 1}, Shapes: []uint32{1, 2}}
+	if !reflect.DeepEqual(p.Stardust, want) {
+		t.Fatalf("stardust = %+v, want %+v", p.Stardust, want)
+	}
+	// The first five effects are the skills 58100 to 58104.
+	for i, level := range want.Levels[:5] {
+		if got := p.SkillRanks[uint16(58100+i)]; uint16(got) != level {
+			t.Errorf("skill %d has level %d, the effect %d", 58100+i, got, level)
+		}
+	}
+
+	msg, _ = loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
+	p, _ = ParseOwnerProfile(msg)
+	if want := (&OwnerStardust{Levels: []uint16{}, Shapes: []uint32{}}); !reflect.DeepEqual(p.Stardust, want) {
+		t.Errorf("stardust = %+v, want none", p.Stardust)
+	}
+	if p, _ = ParseOwnerProfile(msg[:200]); p.Stardust != nil {
+		t.Errorf("stardust = %+v before the section, want nil", p.Stardust)
+	}
+}
+
 func TestParseOwnerProfile_TruncatedKeepsEarlierSections(t *testing.T) {
 	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
 	p, err := ParseOwnerProfile(msg[:5000])

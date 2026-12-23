@@ -127,9 +127,17 @@ describe('writeGearTables', () => {
         const src = upstream();
         const zero = Object.fromEntries(BONUS.map(c => [c, 0]));
         insert(src, 'skill_rank',
-            { ...zero, skill_id: 23002, race: 'base', skill_level: 1, effect_description: '+5', var2: 0.05 });
+            { ...zero, skill_id: 23018, race: 'base', skill_level: 1, effect_description: '+5', var2: 0.05 });
         expect(write(src).prepare('SELECT * FROM gd_skill_rank').all())
-            .toMatchObject([{ skill_id: 23002, effect_description: '+5', var2: null }]);
+            .toMatchObject([{ skill_id: 23018, effect_description: '+5', var2: null }]);
+    });
+
+    it('ships the variables of a skill that gives weapon damage, at every rank', () => {
+        const src = upstream();
+        const zero = Object.fromEntries(BONUS.map(c => [c, 0]));
+        insert(src, 'skill_rank', { ...zero, skill_id: 21001, race: 'base', skill_level: 1, effect_description: '+5', var1: 1, var2: 2 });
+        expect(write(src).prepare('SELECT * FROM gd_skill_rank').all())
+            .toMatchObject([{ skill_id: 21001, effect_description: null, var1: 1, var2: 2 }]);
     });
 
     it('derives gear_item_name from equipment, totems and farm kits', () => {

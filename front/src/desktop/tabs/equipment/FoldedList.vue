@@ -4,7 +4,7 @@ import { statLines, type GearStatKey } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 
 // The single items of a source behind a button, with the sum always in sight. The choice is remembered per source.
-const props = defineProps<{ id: string; count: number; sum: Partial<Record<GearStatKey, number>> }>();
+const props = defineProps<{ id: string; count: number; sum: Partial<Record<GearStatKey, number>>; critCap?: number | null }>();
 
 const KEY = 'equipmentOpenLists';
 const stored = () => loadSetting<string[]>(KEY, [], (v): v is string[] => Array.isArray(v) && v.every(x => typeof x === 'string'));
@@ -15,7 +15,7 @@ function toggle() {
     // Read again: another list may have been switched since.
     saveSetting(KEY, [...stored().filter(id => id !== props.id), ...(open.value ? [props.id] : [])]);
 }
-const sumText = computed(() => statLines(props.sum).join('、') || '—');
+const sumText = computed(() => statLines(props.sum, props.critCap).join('、') || '—');
 </script>
 
 <template>

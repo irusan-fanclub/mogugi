@@ -33,6 +33,16 @@ describe('SourceDetail', () => {
         expect(covered!.findAll(':scope > span')[1]!.classes()).toContain('dim');
     });
 
+    it('lists the awakenings of an echo stone, and has no such heading without one', () => {
+        const stone = (over: Partial<GearRow>) => mount(SourceDetail, { props: {
+            row: row({ key: 'p:62', pocket: 62, label: '回音石', name: '示範回音石', ...over }), tip: null, farm: null, skills: null, runes: null, worn: true,
+        } });
+        const view = stone({ awakening: [{ name: '示範冷卻時間減少', value: '-19秒', level: 19 }] });
+        expect(view.findAll('h4').map(h => h.text())).toEqual(['覺醒能力']);
+        expect(view.findAll('[data-awakening] > span').map(s => s.text())).toEqual(['示範冷卻時間減少　等級 19', '-19秒']);
+        expect(stone({}).find('h4').exists()).toBe(false);
+    });
+
     it('does not dim a house slot whose pet gives an effect without a stat column', () => {
         const [slot] = detail([row({ name: '示範小屋 第 1 格：音樂增益效果 +5', pet: true, unmapped: 1 })]);
         expect(slot!.classes()).not.toContain('dim');

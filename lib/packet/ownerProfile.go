@@ -16,6 +16,8 @@ type OwnerProfile struct {
 	EgoWeapons []OwnerEgoWeapon `json:"egoWeapons"`
 	// Blessing is the stage (1..4) of 布蘿妮的祝福, 0 for none.
 	Blessing *uint8 `json:"blessing"`
+	// Stardust is nil when unread; grade 0 means the character has none.
+	Stardust *OwnerStardust `json:"stardust"`
 	// SupportRace is 1 for elf, 2 for giant, 0 for none or undecided.
 	SupportRace *uint8 `json:"supportRace"`
 	// SupportHeld is the sides whose titles are held, as SupportElf|SupportGiant.
@@ -80,6 +82,15 @@ type OwnerRune struct {
 	Slot    uint16   `json:"slot"`
 }
 
+// OwnerStardust is COptionWeaponComponent. Ids are those of OptionWeapon.xml.
+type OwnerStardust struct {
+	Grade uint16 `json:"grade"`
+	// Levels of the opened support effects: the first is SupportAbility 1.
+	Levels []uint16 `json:"levels"`
+	// Shapes the character can use; inferred from matching ids, not confirmed in game.
+	Shapes []uint32 `json:"shapes"`
+}
+
 // OwnerTitles is CTitleMgr's equipped pair (A group, the effect source).
 type OwnerTitles struct {
 	TitleId       uint32 `json:"titleId"`
@@ -131,7 +142,7 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	if job := w.u8(); w.err == nil { // CJobComponent
 		p.TrainingTalent = &job
 	}
-	w.optionWeapon()
+	p.Stardust = w.optionWeapon()
 	w.skip("iii") // SCMO, inventory width and height
 	w.items()
 	p.Blessing = w.blessing() // CKeyword
@@ -360,11 +371,25 @@ func (w *profileWalker) titleMgr(p *OwnerProfile) {
 	}
 }
 
-func (w *profileWalker) optionWeapon() {
-	w.skip("hi")
-	w.each(int(w.u32()), func() { w.skip("hhh") })
-	w.each(int(w.u32()), func() { w.skip("i") })
+// optionWeapon walks COptionWeaponComponent (stardust): grade, current shape, support
+// effects (id, level, always level-1), usable shapes, and a list of unknown meaning.
+func (w *profileWalker) optionWeapon() *OwnerStardust {
+	s := &OwnerStardust{Levels: []uint16{}, Shapes: []uint32{}}
+	s.Grade = w.u16()
+	w.skip("i")
+	inOrder := true
+	w.each(int(w.u32()), func() {
+		id := w.u16()
+		s.Levels = append(s.Levels, w.u16())
+		w.skip("h")
+		inOrder = inOrder && int(id) == len(s.Levels)
+	})
+	w.each(int(w.u32()), func() { s.Shapes = append(s.Shapes, w.u32()) })
 	w.each(int(w.u32()), func() { w.skip("ih") })
+	if w.err != nil || !inOrder {
+		return nil
+	}
+	return s
 }
 
 // items walks the item container: Int count then count item records.

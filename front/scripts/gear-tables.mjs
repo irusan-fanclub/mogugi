@@ -16,16 +16,22 @@ export const RATE_SKILLS = [21002, 22011, 53001, 54101, 54102, 54103, 54104, 541
     59060, 59061, 59062, 59063, 59064, 59121, 59122, 59123, 59161, 59162, 59163, 59164, 59165];
 // Passive skills whose stat the module's bonuses.js reads from the rank text.
 export const PASSIVE_SKILLS = [20001, 23002, 23018, 23019, 23060, 23061, 27209, 27211, 54302, 58003, 59023];
+// Skills whose damage the module's attack.js names as a source of the weapon damage.
+export const WEAPON_SKILLS = [21001, 23002, 54302];
+// Critical Hit: var1 is the damage a critical adds, in percent.
+export const CRITICAL_SKILLS = [23003];
+// Stardust support effects 1 to 5: the module's stardust.js shows their rank text.
+export const STARDUST_SKILLS = [58100, 58101, 58102, 58103, 58104];
 const VAR_COLUMNS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
 const among = ids => `skill_id IN (${ids.join(', ')})`;
-const IS_RATE_SKILL = among(RATE_SKILLS);
-const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS]);
+const HAS_VARS = among([...RATE_SKILLS, ...WEAPON_SKILLS, ...CRITICAL_SKILLS]);
+const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS, ...STARDUST_SKILLS]);
 // Race rows stay even when all zero: without one the module falls back to the base row.
 const SKILL_RANK_SQL = `SELECT skill_id, race, skill_level, ${BONUS.join(', ')},
     CASE WHEN ${HAS_TEXT} THEN effect_description END AS effect_description,
-    ${VAR_COLUMNS.map(c => `CASE WHEN ${IS_RATE_SKILL} THEN ${c} END AS ${c}`).join(', ')}
+    ${VAR_COLUMNS.map(c => `CASE WHEN ${HAS_VARS} THEN ${c} END AS ${c}`).join(', ')}
   FROM skill_rank
-  WHERE ${BONUS.map(c => `${c} <> 0`).join(' OR ')} OR race <> 'base' OR ${HAS_TEXT}`;
+  WHERE ${BONUS.map(c => `${c} <> 0`).join(' OR ')} OR race <> 'base' OR ${HAS_TEXT} OR ${HAS_VARS}`;
 
 /** No columns and no sql = every upstream column except the dropped ones. */
 export const GEAR_TABLES = [

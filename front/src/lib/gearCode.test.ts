@@ -231,6 +231,32 @@ describe('buildGear', () => {
         expect(buildGear(input({ profile: null }))).not.toHaveProperty('blessing');
     });
 
+    it('carries the stardust, but of its shapes only the bonus', () => {
+        for (const [shapes, supportDamage] of [[[1, 2, 28], 10], [[1, 2], 0], [[], 0]] as [number[], number][]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardust: { grade: 6, levels: [5, 5, 5, 5, 5, 1], shapes } } }));
+            expect(gear.stardust).toEqual({ grade: 6, levels: [5, 5, 5, 5, 5, 1], supportDamage });
+            expect(gear.profile).not.toHaveProperty('stardust');
+        }
+        for (const stardust of [null, undefined]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardust } }));
+            expect(gear).not.toHaveProperty('stardust');
+            expect(gear.profile).not.toHaveProperty('stardust');
+        }
+    });
+
+    it('carries which stardust effects are switched on, by the ones the item lists as off', () => {
+        const enabled = (metadata: string | undefined, levels = Array(15).fill(10), pocket = 54) => {
+            const equipment = [{ pocket, eid: 's', item: { id: 3620000, metadata } }] as never;
+            const gear = buildGear(input({ equipment, profile: { ...profile(), stardust: { grade: levels.length, levels, shapes: [] } } }));
+            return (gear.stardust as { enabled?: number[] }).enabled;
+        };
+        expect([undefined, '', 'IMOWCTS:s:;', 'IMOWCTS:s:1;', 'A:1:2;IMOWCTS:s:1,5;', 'IMOWCTS:s:1,2,5;'].map(m => enabled(m)))
+            .toEqual([[1, 2, 5], [1, 2, 5], [1, 2, 5], [2, 5], [2], []]);
+        expect(enabled('', [5, 5])).toEqual([1, 2]);
+        // Unread is not on: an unknown text, or no stardust item.
+        expect([enabled('IMOWCTS:s:x;'), enabled('', undefined, 51)]).toEqual([undefined, undefined]);
+    });
+
     it('carries the conditions, empty when read and none', () => {
         const conditions = [{ id: 1175, params: '6:f:36;20:f:4;' }, { id: 9, params: '' }];
         expect(buildGear(input({ conditions })).conditions).toEqual(conditions);

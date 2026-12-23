@@ -12,8 +12,6 @@ const props = defineProps<{
     classId: number;
     finalDamage: GearModel['finalDamage'];
     crit: GearModel['crit'];
-    /** The detail shows the cap of the critical rate. */
-    critSelected: boolean;
     /** The game data is still being read. */
     loading: boolean;
     version: string | null;
@@ -22,7 +20,7 @@ const props = defineProps<{
     /** Sources that were not read. */
     unread: string[];
 }>();
-const emit = defineEmits<{ copy: [text: string]; selectCrit: [] }>();
+const emit = defineEmits<{ copy: [text: string] }>();
 const ctx = useContextMenu();
 
 interface Entry { key: string; label: string; value: string; partial?: string }
@@ -31,12 +29,12 @@ const entry = (key: GearStatKey): Entry => {
     return { key, label: c.label, value: fmtStat(key, props.totals[key].value), partial: props.totals[key].partial };
 };
 
-/** Beside the critical rate; empty when neither is known. That the ego weapon goes over the cap is not confirmed. */
+/** Beside the critical rate; empty when neither is known. The cap has what the ego weapon adds. */
 const critCap = computed(() => {
     if (!props.crit) return '';
-    const { panel, cap, final } = props.crit;
-    if (cap.value === null) return panel === null ? '' : '上限未知';
-    return `上限${cap.missing.length ? '至少' : ''} ${cap.value}%${final ? `＋精靈武器 ${final}%` : ''}`;
+    const { panel, cap, total } = props.crit;
+    if (total === null) return panel === null ? '' : '上限未知';
+    return `上限${cap.missing.length ? '至少' : ''} ${total}%`;
 });
 
 /** The four alchemy stats share a line. */
@@ -77,14 +75,7 @@ function menu(e: MouseEvent, s: Pick<Entry, 'label' | 'value'>) {
       <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
         <dt class="lab">{{ s.label }}</dt>
         <dd>
-          <button
-            v-if="s.key === 'critRate' && critCap"
-            type="button"
-            class="cap"
-            data-crit
-            :aria-pressed="critSelected"
-            @click="emit('selectCrit')"
-          >{{ critCap }}</button>
+          <span v-if="s.key === 'critRate' && critCap" class="partial cap" data-crit>{{ critCap }}</span>
           <span v-if="s.partial" class="partial">{{ s.partial }}</span> <span data-value>{{ s.value }}</span>
         </dd>
       </div>
@@ -128,12 +119,7 @@ dd { margin: 0; font-family: var(--font-num); text-align: right; }
 .fold + .group { margin-top: 0; border-top: 0; }
 .lab { color: var(--c-text-dim); }
 .note { margin-top: var(--space-3); font-size: var(--fs-sm); color: var(--c-text-dim); }
-.cap {
-    margin-right: var(--space-2); padding: 0; border: 0; background: transparent;
-    color: var(--c-text-dim); font-family: var(--font-ui); font-size: var(--fs-xs); text-decoration: underline dotted; cursor: pointer;
-}
-.cap:hover, .cap[aria-pressed="true"] { color: var(--c-accent); }
-.cap:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
+.cap { margin-right: var(--space-2); font-family: var(--font-ui); }
 .partial { font-size: var(--fs-xs); color: var(--c-text-dim); }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 </style>

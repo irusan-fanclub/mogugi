@@ -2,13 +2,17 @@
 import { computed, ref, watch } from 'vue';
 import { arcanaOf } from '@/vendor/gear/arcana/index.js';
 import { tableColumns } from '@/vendor/gear/columns.js';
+import type { CapColumn } from '@/vendor/gear/crit.js';
+import type { Stats } from '@/vendor/gear/total.js';
 import { isDimmed, type GearGroup, type GearModel, type GearRow } from '@/lib/gearModel';
-import { fmtStat, GEAR_COLUMNS } from '@/lib/gearStats';
+import { fmtStat, GEAR_COLUMNS, type GearStatKey } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import DButton from '../../ui/DButton.vue';
 
 const props = defineProps<{
+    /** With the parts of the cap of the critical rate. */
     groups: GearGroup[];
+    cap: CapColumn;
     totals: GearModel['totals'];
     unclassified: GearModel['unclassified'];
     classId: number;
@@ -20,8 +24,11 @@ defineEmits<{ rowMenu: [e: MouseEvent, row: GearRow] }>();
 const arcana = computed(() => arcanaOf(props.classId));
 const allColumns = ref(loadSetting('equipmentOtherColumns', false, (v): v is boolean => typeof v === 'boolean'));
 watch(allColumns, v => saveSetting('equipmentOtherColumns', v));
-const columns = computed(() => tableColumns(arcana.value, [], allColumns.value)
-    .map(({ key }) => GEAR_COLUMNS.find(c => c.key === key)!));
+const columns = computed(() => tableColumns(arcana.value, [props.cap], allColumns.value)
+    .map(({ key, label }) => ({ key, label: GEAR_COLUMNS.find(c => c.key === key)?.label ?? label })));
+const capText = (v: number | null | undefined) => v === undefined ? '—' : v === null ? '缺' : `${v}%`;
+const cell = (key: GearStatKey | 'critCap', of: { stats: Stats; critCap?: number | null }) =>
+    key === 'critCap' ? capText(of.critCap) : fmtStat(key, of.stats[key]);
 
 const open = ref(new Set<string>());
 const allOpen = computed(() => props.groups.every(g => open.value.has(g.id)));
@@ -29,7 +36,8 @@ function toggle(id: string) {
     if (!open.value.delete(id)) open.value.add(id);
 }
 function toggleAll() {
-    open.value = new Set(allOpen.value ? [] : props.groups.map(g => g.id));
+    // The rows of the base open one by one only.
+    open.value = new Set(allOpen.value ? [] : [...open.value, ...props.groups.map(g => g.id)]);
 }
 </script>
 
@@ -61,34 +69,55 @@ function toggleAll() {
                 </button>
                 </div>
               </th>
-              <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, g.sum[c.key]) }}</td>
+              <td v-for="c in columns" :key="c.key">{{ cell(c.key, { stats: g.sum, critCap: g.critCap }) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
-              <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
+              <template v-for="r in g.rows" :key="r.key">
+              <tr :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
                 <th>
                   <div class="source child">
+                    <button v-if="r.children" type="button" class="toggle" data-children-toggle :aria-expanded="open.has(r.key)" @click="toggle(r.key)">
+                      <i class="mdi" :class="open.has(r.key) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />
+                      <span v-if="r.label" class="slot">{{ r.label }}</span><span>{{ r.name }}</span>
+                    </button>
+                    <template v-else>
                     <!-- The label of a farm row is long and repeats what its name and state say. -->
                     <span v-if="g.id === 'farm' ? r.name === null : r.label" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
                     <span v-if="r.name !== null" class="name">{{ r.name }}</span>
+                    </template>
                     <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
+                    <div v-if="r.sub" class="extra under" data-row-sub>{{ r.sub }}</div>
+                    <div v-for="(a, i) in r.awakening" :key="i" class="extra under" data-row-awakening>{{ a.name }} {{ a.value }}</div>
                     <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
                   </div>
                 </th>
-                <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, r.stats[c.key]) }}</td>
+                <td v-for="c in columns" :key="c.key">{{ cell(c.key, r) }}</td>
               </tr>
+              <template v-if="r.children && open.has(r.key)">
+                <tr v-for="(child, i) in r.children" :key="`${r.key}:${i}`" data-child-row>
+                  <th>
+                    <div class="source grandchild">
+                      <span v-if="child.label" class="slot">{{ child.label }}</span>
+                      <span v-if="child.name !== null" class="name">{{ child.name }}</span>
+                    </div>
+                  </th>
+                  <td v-for="c in columns" :key="c.key">{{ cell(c.key, child) }}</td>
+                </tr>
+              </template>
+              </template>
             </template>
           </template>
           <!-- Not a source: it is in no total. -->
           <tr class="unsorted" data-unsorted-row>
             <th><div class="source">未知差值</div></th>
-            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, unclassified[c.key]) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ c.key === 'critCap' ? '—' : fmtStat(c.key, unclassified[c.key]) }}</td>
           </tr>
         </tbody>
         <tfoot>
           <tr>
             <th><div class="source">素質資訊</div></th>
-            <td v-for="c in columns" :key="c.key">{{ fmtStat(c.key, totals[c.key].value) }}</td>
+            <td v-for="c in columns" :key="c.key">{{ c.key === 'critCap' ? capText(cap.value ?? undefined) : fmtStat(c.key, totals[c.key].value) }}</td>
           </tr>
         </tfoot>
       </table>
@@ -117,6 +146,7 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
 .unsorted th, .unsorted td, .dim th, .dim td { color: var(--c-text-dim); }
 .extra { margin-left: var(--space-2); font-size: var(--fs-xs); color: var(--c-text-dim); }
+.under { margin-left: 0; }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 .toggle {
     display: inline-flex;
@@ -127,11 +157,13 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
     background: transparent;
     color: var(--c-text);
     font: inherit;
+    text-align: left;
     cursor: pointer;
 }
 .toggle:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 /* A fixed width, so that opening rows does not widen the sticky first column. */
 .source { width: 200px; white-space: normal; overflow-wrap: anywhere; }
 .child { box-sizing: border-box; padding-left: var(--space-5); }
+.grandchild { box-sizing: border-box; padding-left: calc(var(--space-5) * 2); }
 .slot { margin-right: var(--space-3); color: var(--c-text-dim); }
 </style>

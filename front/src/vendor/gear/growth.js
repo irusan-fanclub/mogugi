@@ -45,12 +45,13 @@ export const TALENT_GROWTH = {
   104: { int: 0.25, will: 0.25, luck: 0.25 }, // treasurehunter
 };
 
-/** { start, rows: [{ label, level, stats }], missing }. Levels start at 1, which adds nothing; missing: what the code does not have. */
+/** { start, rows: [{ label, level, stats, common, own }], missing }. stats: common, which every talent gets, and own, of the training talent. Levels start at 1, which adds nothing; missing: what the code does not have. */
 export function ownBase(gear) {
   const talent = TALENT_GROWTH[gear.profile?.trainingTalent];
   const levels = [['等級', gear.panel?.level], ['探險等級', gear.panel?.exploLevel]];
   const known = levels.filter(([, level]) => level >= 1);
   const missing = [...(talent ? [] : ['修練才能']), ...levels.filter((l) => !known.includes(l)).map(([label]) => label)];
-  const gained = (level) => Object.fromEntries(STATS.map((k) => [k, (level - 1) * (LEVEL[k] + (talent[k] ?? 0))]).filter(([, v]) => v));
-  return { start: START, rows: talent ? known.map(([label, level]) => ({ label, level, stats: gained(level) })) : [], missing };
+  const gained = (level, each) => Object.fromEntries(STATS.map((k) => [k, (level - 1) * each(k)]).filter(([, v]) => v));
+  const row = ([label, level]) => ({ label, level, stats: gained(level, (k) => LEVEL[k] + (talent[k] ?? 0)), common: gained(level, (k) => LEVEL[k]), own: gained(level, (k) => talent[k] ?? 0) });
+  return { start: START, rows: talent ? known.map(row) : [], missing };
 }

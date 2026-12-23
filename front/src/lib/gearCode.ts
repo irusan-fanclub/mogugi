@@ -3,6 +3,7 @@ import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerMagicCircles
 import type { FarmRecord } from './characterInfo';
 import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
+import { SWITCHED } from '@/vendor/gear/stardust.js';
 import { deflateToBase64Url } from './deflateText';
 
 export const GEAR_PREFIX = 'mogugi-gear:1:';
@@ -20,6 +21,20 @@ export interface GearInput {
     now: Date;
 }
 
+/** Percent a usable stardust shape adds to the support damage, only the highest counts: support_damage in OptionWeapon.xml. */
+const SHAPE_SUPPORT_DAMAGE: Record<number, number> = { 28: 10 };
+
+const STARDUST_POCKET = 54;
+
+export interface GearStardust {
+    grade: number;
+    /** Of the open support effects, starting at effect 1. */
+    levels: number[];
+    supportDamage: number;
+    /** The open effects of SWITCHED that are switched on; absent when that was not read. */
+    enabled?: number[];
+}
+
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
 /** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
@@ -30,6 +45,27 @@ function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
     if (metadata) out.metadata = metadata;
     else delete out.metadata;
     return { pocket, item: out };
+}
+
+/** The item lists the effects that are switched off, as `1,5`; without the key all are on. */
+function enabledEffects(equipment: ownerEquipmentItem[], open: number): number[] | undefined {
+    const item = equipment.find(e => e.pocket === STARDUST_POCKET)?.item;
+    if (!item) return undefined;
+    const off = /(?:^|;)IMOWCTS:s:([^;]*)/.exec(item.metadata ?? '')?.[1] ?? '';
+    if (!/^[\d,]*$/.test(off)) return undefined;
+    const ids = off.split(',').filter(Boolean).map(Number);
+    return SWITCHED.filter(id => id <= open && !ids.includes(id));
+}
+
+/** Of the shapes only the bonus, not which ones the character has. Null when unread. */
+export function gearStardust(stardust: ownerProfile['stardust'], equipment: ownerEquipmentItem[]): GearStardust | null {
+    if (!stardust) return null;
+    const { grade, levels, shapes } = stardust;
+    const enabled = enabledEffects(equipment, levels.length);
+    return {
+        grade, levels, supportDamage: Math.max(0, ...shapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)),
+        ...(enabled && { enabled }),
+    };
 }
 
 /** Most conditions are only looked up by id. */
@@ -55,7 +91,7 @@ function localIso(d: Date): string {
 
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
-    const { ogham, skillRanks, egoWeapons, blessing, ...profile } = i.profile ?? {};
+    const { ogham, skillRanks, egoWeapons, blessing, stardust, ...profile } = i.profile ?? {};
     const gear: Record<string, unknown> = {
         v: 1,
         capturedAt: localIso(i.now),
@@ -78,6 +114,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .map(({ type, options }) => ({ pocket, type, options })));
     }
     if (blessing != null) gear.blessing = blessing;
+    if (stardust) gear.stardust = gearStardust(stardust, i.equipment);
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);
     return gear;
 }
