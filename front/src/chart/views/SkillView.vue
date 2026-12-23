@@ -145,7 +145,7 @@ watch(() => payload.value && [payload.value.hiddenCc.join(','), payload.value.hi
 
 watch(local, s => {
     if (!s) return;
-    if (!s.groups.some(g => g.id === activeId.value)) activeId.value = s.baseId;
+    if (!s.groups.some(g => g.id === activeId.value)) activeId.value = payload.value?.skills ? '' : s.baseId;
 }, { immediate: true });
 
 function onChange(next: SkillGroupsState) {
@@ -292,7 +292,7 @@ const stats = computed(() => {
                 </div>
                 <SkillGroupsPanel :state="local" :stats="payload.groupStats" :options="payload.options" :cond-info="payload.condInfo" :active-id="activeId" :compare="!payload.skills"
                     @change="onChange" @select="activeId = $event" />
-                <label class="only"><input v-model="onlyMatch" type="checkbox" data-test="only-match"> 只看符合條件的</label>
+                <label class="only"><input v-model="onlyMatch" type="checkbox" :disabled="!activeGroup" data-test="only-match"> 只看符合條件的</label>
             </div>
             <div class="splitter" :class="{ on: dragging }" data-splitter role="separator" aria-orientation="horizontal" tabindex="0" aria-label="調整上下區塊高度" :aria-valuemin="SPLIT_MIN" :aria-valuemax="Math.max(SPLIT_MIN, winH - SPLIT_BOTTOM_MIN)" :aria-valuenow="Math.round(topH)"
                 @keydown="onKey"
