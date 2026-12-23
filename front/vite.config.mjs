@@ -57,6 +57,8 @@ export default defineConfig({
             '/api': {
                 target: targetUrl,
                 changeOrigin: true,
+                // The login start only accepts the server's own origin.
+                headers: { origin: targetUrl },
             },
             // Game data lives in the Go server's gamedata/ dir; arcana icons stay in public/.
             '/db/': {
