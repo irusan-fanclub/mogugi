@@ -72,23 +72,27 @@ func TestParseOwnerProfile_NoGrandmaster(t *testing.T) {
 	}
 }
 
-func TestParseOwnerProfile_StardustShapes(t *testing.T) {
+func TestParseOwnerProfile_Stardust(t *testing.T) {
 	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
 	p, _ := ParseOwnerProfile(msg)
-	if want := []uint32{1, 2}; !reflect.DeepEqual(p.StardustShapes, want) {
-		t.Errorf("shapes = %v, want %v", p.StardustShapes, want)
+	want := &OwnerStardust{Grade: 10, Levels: []uint16{5, 5, 5, 5, 5, 1, 1, 1, 1, 1}, Shapes: []uint32{1, 2}}
+	if !reflect.DeepEqual(p.Stardust, want) {
+		t.Fatalf("stardust = %+v, want %+v", p.Stardust, want)
 	}
-	msg, _ = loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
-	p, _ = ParseOwnerProfile(msg)
-	if want := []uint32{}; !reflect.DeepEqual(p.StardustShapes, want) {
-		t.Errorf("shapes = %v, want %v", p.StardustShapes, want)
+	// The first five effects are the skills 58100 to 58104.
+	for i, level := range want.Levels[:5] {
+		if got := p.SkillRanks[uint16(58100+i)]; uint16(got) != level {
+			t.Errorf("skill %d has level %d, the effect %d", 58100+i, got, level)
+		}
 	}
 
-	if p, _ = ParseOwnerProfile(msg[:200]); p.StardustShapes != nil {
-		t.Errorf("shapes = %v before the section, want nil", p.StardustShapes)
+	msg, _ = loadFixture(t, "testdata/0x5209_profile_tw166_nogm.json")
+	p, _ = ParseOwnerProfile(msg)
+	if want := (&OwnerStardust{Levels: []uint16{}, Shapes: []uint32{}}); !reflect.DeepEqual(p.Stardust, want) {
+		t.Errorf("stardust = %+v, want none", p.Stardust)
 	}
-	if b, _ := json.Marshal(OwnerProfile{StardustShapes: []uint32{}}); !strings.Contains(string(b), `"stardustShapes":[]`) {
-		t.Error("no shapes must stay apart from unread ones")
+	if p, _ = ParseOwnerProfile(msg[:200]); p.Stardust != nil {
+		t.Errorf("stardust = %+v before the section, want nil", p.Stardust)
 	}
 }
 

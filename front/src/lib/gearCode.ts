@@ -58,7 +58,7 @@ function localIso(d: Date): string {
 
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
-    const { ogham, skillRanks, egoWeapons, blessing, stardustShapes, ...profile } = i.profile ?? {};
+    const { ogham, skillRanks, egoWeapons, blessing, stardust, ...profile } = i.profile ?? {};
     const gear: Record<string, unknown> = {
         v: 1,
         capturedAt: localIso(i.now),
@@ -81,8 +81,13 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .map(({ type, options }) => ({ pocket, type, options })));
     }
     if (blessing != null) gear.blessing = blessing;
-    // Only the bonus, not which shapes the character has.
-    if (stardustShapes) gear.stardust = { supportDamage: Math.max(0, ...stardustShapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)) };
+    // Of the shapes only the bonus, not which ones the character has.
+    if (stardust) {
+        gear.stardust = {
+            grade: stardust.grade, levels: stardust.levels,
+            supportDamage: Math.max(0, ...stardust.shapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)),
+        };
+    }
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);
     return gear;
 }

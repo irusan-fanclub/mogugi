@@ -231,16 +231,16 @@ describe('buildGear', () => {
         expect(buildGear(input({ profile: null }))).not.toHaveProperty('blessing');
     });
 
-    it('carries only the bonus of the stardust shapes, 0 when read and none', () => {
-        for (const [stardustShapes, supportDamage] of [[[1, 2, 28], 10], [[1, 2], 0], [[], 0]] as [number[], number][]) {
-            const gear = buildGear(input({ profile: { ...profile(), stardustShapes } }));
-            expect(gear.stardust).toEqual({ supportDamage });
-            expect(gear.profile).not.toHaveProperty('stardustShapes');
+    it('carries the stardust, but of its shapes only the bonus', () => {
+        for (const [shapes, supportDamage] of [[[1, 2, 28], 10], [[1, 2], 0], [[], 0]] as [number[], number][]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardust: { grade: 6, levels: [5, 5, 5, 5, 5, 1], shapes } } }));
+            expect(gear.stardust).toEqual({ grade: 6, levels: [5, 5, 5, 5, 5, 1], supportDamage });
+            expect(gear.profile).not.toHaveProperty('stardust');
         }
-        for (const stardustShapes of [null, undefined]) {
-            const gear = buildGear(input({ profile: { ...profile(), stardustShapes } }));
+        for (const stardust of [null, undefined]) {
+            const gear = buildGear(input({ profile: { ...profile(), stardust } }));
             expect(gear).not.toHaveProperty('stardust');
-            expect(gear.profile).not.toHaveProperty('stardustShapes');
+            expect(gear.profile).not.toHaveProperty('stardust');
         }
     });
 
