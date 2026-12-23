@@ -279,12 +279,12 @@ describe('skill kind without skillId (技能時間軸)', () => {
         const p = msgs<SkillPayload>()[0].payload;
         expect(p.hits.map(h => [h.at, h.skillId])).toEqual([[100, 11], [120, 10]]);
     });
-    it('stats cover every skill', () => {
+    it('sends no stats: the window shows none', () => {
         base();
         hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
         const p = msgs<SkillPayload>()[0].payload;
-        expect(p.stats.damage).toBe(1550);
-        expect(p.stats.hits).toBe(2);
+        expect(p.stats).toBeNull();
+        expect(p.groupStats).toEqual([]);
     });
     it('caps the hit list and says so in the header', () => {
         for (let i = 0; i < 5100; i++) dcManager.value.onDamage(hit(1000 + i, 1));
@@ -305,7 +305,7 @@ describe('skill kind', () => {
         for (let i = 0; i < 5001; i++) dcManager.value.onDamage(hit(1000 + i, 1));
         hello('s', SKILL);
         const m = msgs<SkillPayload>()[0];
-        expect(m.payload.stats.hits).toBe(5001);
+        expect(m.payload.stats!.hits).toBe(5001);
         expect(m.payload.hits).toHaveLength(5000);
         expect(m.payload.hits.at(-1)!.at).toBe(1000 + 5000);
         expect(m.payload.header).toContain('最近 5000 筆');
@@ -316,10 +316,10 @@ describe('skill kind', () => {
         dcManager.value.onDamage(hit(1001, 50, { PetId: 'pet1' }));
         try {
             hello('s', SKILL);
-            expect(msgs<SkillPayload>('s').at(-1)!.payload.stats.damage).toBe(100);
+            expect(msgs<SkillPayload>('s').at(-1)!.payload.stats!.damage).toBe(100);
             setShowPetSkills(true);
             hello('p', SKILL);
-            expect(msgs<SkillPayload>('p').at(-1)!.payload.stats.damage).toBe(150);
+            expect(msgs<SkillPayload>('p').at(-1)!.payload.stats!.damage).toBe(150);
         } finally {
             setShowPetSkills(false);
         }
@@ -430,15 +430,15 @@ describe('skill kind', () => {
         fightContext.value = EMPTY_FIGHT;
         hello('s', SKILL);
         const p = msgs<SkillPayload>()[0].payload;
-        expect(p.stats.castsPerSec).toBeNull();
+        expect(p.stats!.castsPerSec).toBeNull();
         expect(p.activeSec).toBeNull();
         expect(p.rangeSec).toBe(0);
-        expect(p.stats.casts).toBe(1);
+        expect(p.stats!.casts).toBe(1);
     });
     it('a skill with hits but no use records counts each hit as a cast', () => {
         for (const At of [100, 102, 106]) dcManager.value.onDamage(hit(At, 5));
         hello('s', SKILL);
-        const s = msgs<SkillPayload>()[0].payload.stats;
+        const s = msgs<SkillPayload>()[0].payload.stats!;
         expect([s.casts, s.activeCasts, s.activeHits, s.activeHitRate]).toEqual([3, 3, 3, 1]);
         expect(s.castGapAvg).toBe(3);
         expect(s.castGapMax).toBe(4);
@@ -448,7 +448,7 @@ describe('skill kind', () => {
         actorManager.value.entityMap['p1'].skillUses.push(...[{ SkillId: 10, At: 100 }] as never[]);
         for (const At of [100, 102, 106]) dcManager.value.onDamage(hit(At, 5));
         hello('s', SKILL);
-        const s = msgs<SkillPayload>()[0].payload.stats;
+        const s = msgs<SkillPayload>()[0].payload.stats!;
         expect([s.casts, s.activeCasts, s.activeHits, s.activeHitRate]).toEqual([1, 1, 3, 3]);
     });
     it('uses the fight context for activeSec, span and casts', () => {
@@ -460,13 +460,13 @@ describe('skill kind', () => {
         const p = msgs<SkillPayload>()[0].payload;
         expect(p.activeSec).toBe(10);
         expect(p.rangeSec).toBe(30);
-        expect(p.stats.casts).toBe(2);
-        expect(p.stats.castsPerSec).toBeCloseTo(0.2);
+        expect(p.stats!.casts).toBe(2);
+        expect(p.stats!.castsPerSec).toBeCloseTo(0.2);
         setTimeRange(100, 105);
         vi.advanceTimersByTime(500);
         const q = msgs<SkillPayload>().at(-1)!.payload;
         expect(q.rangeSec).toBe(5);
-        expect(q.stats.casts).toBe(1);
+        expect(q.stats!.casts).toBe(1);
     });
     it('counts an owned summon cast as the attacker cast, not a pet cast', () => {
         feed(appear('p1', 10002, 'Hero'), { ...appear('m1', 990001, 'Puppet'), OwnerId: 'p1' }, { ...appear('pet', 30001, 'Pet'), OwnerId: 'p1' });
@@ -476,7 +476,7 @@ describe('skill kind', () => {
         uses('pet', [103]);
         dcManager.value.onDamage(hit(100.5, 5));
         hello('s', SKILL);
-        expect(msgs<SkillPayload>()[0].payload.stats.casts).toBe(3);
+        expect(msgs<SkillPayload>()[0].payload.stats!.casts).toBe(3);
     });
     it('uses the window target active time, not the battle tab selection', () => {
         dcManager.value.onDamage(hit(100, 5, { TargetId: 'tA' }));

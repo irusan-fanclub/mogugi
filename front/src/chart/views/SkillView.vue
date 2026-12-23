@@ -88,6 +88,7 @@ function setTopH(h: number, save: boolean) {
     ratio.value = clampH(h) / winH.value;
     if (save) splitEdit.edit(ratio.value);
 }
+const topEl = ref<HTMLElement>();
 let dragY = 0;
 let dragH = 0;
 let dragId = -1;
@@ -97,7 +98,8 @@ function onDown(e: PointerEvent) {
     dragging.value = true;
     dragId = e.pointerId;
     dragY = e.clientY;
-    dragH = topH.value;
+    // The timeline's upper block may be shorter than its limit; drag from what is on screen.
+    dragH = payload.value?.skills ? topEl.value?.offsetHeight || topH.value : topH.value;
 }
 function onMove(e: PointerEvent) {
     if (dragging.value && e.pointerId === dragId) setTopH(dragH + e.clientY - dragY, false);
@@ -280,15 +282,15 @@ const stats = computed(() => {
 <template>
     <div class="skill">
         <template v-if="payload && local">
-            <div class="top" data-top :style="{ height: `${topH}px` }">
+            <div ref="topEl" class="top" data-top :style="{ [payload.skills ? 'maxHeight' : 'height']: `${topH}px` }">
                 <div class="head"><img v-if="payload.skillIcon" class="skill-icon" data-skill-icon :src="payload.skillIcon" width="24" height="24" alt="">{{ head }}</div>
-                <div v-if="!payload.skills" class="stats">
+                <div v-if="payload.stats" class="stats">
                     <div v-for="[k, v] in stats" :key="k" class="stat" data-stat>
                         <div class="k">{{ k }}</div>
                         <div class="v">{{ v }}</div>
                     </div>
                 </div>
-                <SkillGroupsPanel :state="local" :stats="payload.groupStats" :options="payload.options" :cond-info="payload.condInfo" :active-id="activeId"
+                <SkillGroupsPanel :state="local" :stats="payload.groupStats" :options="payload.options" :cond-info="payload.condInfo" :active-id="activeId" :compare="!payload.skills"
                     @change="onChange" @select="activeId = $event" />
                 <label class="only"><input v-model="onlyMatch" type="checkbox" data-test="only-match"> 只看符合條件的</label>
             </div>

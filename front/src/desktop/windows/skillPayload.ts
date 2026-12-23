@@ -43,7 +43,8 @@ export interface SkillPayload {
     startAt: number;
     activeSec: number | null;
     rangeSec: number;
-    stats: SkillStats;
+    /** Null in the all-skills timeline, like groupStats is empty: it shows no numbers. */
+    stats: SkillStats | null;
     /** Always the stored state. */
     groups: SkillGroupsState;
     groupStats: GroupStats[];
@@ -125,16 +126,6 @@ export function skillCastAts(
     return castsOrHits(own, hits).map(u => u.At);
 }
 
-/** Cast times per skill that has hits, under the same rules as skillCastAts. */
-export function castAtsBySkill(
-    uses: { SkillId: number; At: number }[], span: { start: number; end: number } | null | undefined,
-    lo: number | null, hi: number | null, hits: EntityDamage[],
-): Map<number, number[]> {
-    const hitsOf = Map.groupBy(hits, d => d.SkillId);
-    const usesOf = Map.groupBy(uses, u => u.SkillId);
-    return new Map([...hitsOf].map(([id, list]) => [id, skillCastAts(usesOf.get(id) ?? [], id, span, lo, hi, list)]));
-}
-
 const skillIconUrl = (id: number) => `/icons/skill/${id}.png`;
 
 export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
@@ -172,10 +163,10 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
     const lo = timeRangeMin.value, hi = timeRangeMax.value;
     // The window's own target, not the battle tab's current selection.
     const fight = env.fight().forTarget(targetId);
-    const uses = attributedSkillUses(attackerId, Object.values(actorManager.value.entityMap));
-    const bySkill = skillId === undefined ? castAtsBySkill(uses, fight.span, lo, hi, hits) : null;
-    const castAts = bySkill ? [...bySkill.values()].flat().sort((a, b) => a - b)
-        : skillCastAts(uses, skillId!, fight.span, lo, hi, hits);
+    const castAts = skillId === undefined ? [] : skillCastAts(
+        attributedSkillUses(attackerId, Object.values(actorManager.value.entityMap)),
+        skillId, fight.span, lo, hi, hits,
+    );
     const activeSec = fight.activeSec(attackerId);
     const excluded = fight.excluded(attackerId);
     const rangeSec = lo !== null && hi !== null ? hi - lo : fight.span ? fight.span.end - fight.span.start : 0;
@@ -188,13 +179,14 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
             castAts.length, castAts[castAts.length - 1], rangeKey(), rangeSec, fight.span?.start, activeSec,
             JSON.stringify(excluded), title].join('|'),
         build: (): SkillPayload => {
-            const stats = skillStats({ hits, castAts, excluded, activeSec });
-            const sorted = bySkill ? [...hits].sort((a, b) => a.At - b.At) : hits;
+            const all = skillId === undefined;
+            const stats = all ? null : skillStats({ hits, castAts, excluded, activeSec });
+            const sorted = all ? [...hits].sort((a, b) => a.At - b.At) : hits;
             const shown = sorted.length > MAX_HITS ? sorted.slice(sorted.length - MAX_HITS) : sorted;
             return {
                 header: hits.length > MAX_HITS ? `${title}（最近 ${MAX_HITS} 筆，共 ${hits.length} 筆）` : title,
                 skillIcon: skillId === undefined ? null : skillIconUrl(skillId),
-                skills: bySkill && Object.fromEntries([...bySkill.keys()].map(id => [id, { name: env.skillName(id), icon: skillIconUrl(id) }])),
+                skills: !all ? null : Object.fromEntries([...new Set(hits.map(d => d.SkillId))].map(id => [id, { name: env.skillName(id), icon: skillIconUrl(id) }])),
                 startAt: lo ?? fight.span?.start ?? sorted[0]?.At ?? 0,
                 activeSec,
                 rangeSec,
@@ -205,7 +197,7 @@ export const skillProvider: KindProvider = (spec: ChartSpec, opts, env) => {
                 groupsT,
                 splitT: splitStored?.t ?? 0,
                 hiddenT: hiddenStored?.t ?? 0,
-                groupStats: groupStats(hits, bySkill ?? castAts, groups, stats.damage),
+                groupStats: stats ? groupStats(hits, castAts, groups, stats.damage) : [],
                 options: optionsOf(hits),
                 condInfo: Object.fromEntries(groups.groups.flatMap(g => g.conds).map(x => [x.ccId, { name: condName(x.ccId), icon: ccIconUrl('', x.ccId) }])),
                 hits: shown.map(d => ({

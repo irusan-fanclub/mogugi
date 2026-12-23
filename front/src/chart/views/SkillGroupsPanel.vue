@@ -9,7 +9,8 @@ import { ccIconUrl, humanReadableNumber } from '@/lib/util';
 import StatusIcon from './StatusIcon.vue';
 import StatusPickerPopover, { type PickerItem, type PickerSection } from './StatusPickerPopover.vue';
 
-const props = defineProps<{ state: SkillGroupsState; stats: GroupStats[]; options: SkillCondOption[]; condInfo?: SkillPayload['condInfo']; activeId: string }>();
+/** compare false: no numbers table, so no base group either. */
+const props = withDefaults(defineProps<{ state: SkillGroupsState; stats: GroupStats[]; options: SkillCondOption[]; condInfo?: SkillPayload['condInfo']; activeId: string; compare?: boolean }>(), { compare: true, condInfo: undefined });
 const emit = defineEmits<{ change: [state: SkillGroupsState]; select: [id: string] }>();
 
 const SIDE_LABEL: Record<CondSide, string> = { self: '自身', target: '目標' };
@@ -120,7 +121,7 @@ const rows = [
 
 <template>
     <div class="groups">
-        <div class="flabel">組別（拖曳 ⠿ 排序；點組別來選取；「基準」那組是比較的對象）</div>
+        <div class="flabel">組別（拖曳 ⠿ 排序；點組別來選取{{ compare ? '；「基準」那組是比較的對象' : '' }}）</div>
         <div class="grp">
             <div v-for="(g, gi) in state.groups" :key="g.id" data-test="group" :data-gidx="gi" class="gb"
                 :class="{ on: g.id === activeId, drag: dragFrom === gi, over: overIdx === gi && dragFrom !== gi }"
@@ -133,8 +134,10 @@ const rows = [
                         <span v-else data-test="group-name" class="gname" @dblclick="startEdit(g)">{{ g.name }}</span>
                     </span>
                     <span class="gr">
-                        <span v-if="base(g.id)" class="base on">基準</span>
-                        <span v-else class="base" data-test="set-base" @click="emit('change', { ...state, baseId: g.id })">設為基準</span>
+                        <template v-if="compare">
+                            <span v-if="base(g.id)" class="base on">基準</span>
+                            <span v-else class="base" data-test="set-base" @click="emit('change', { ...state, baseId: g.id })">設為基準</span>
+                        </template>
                         <span v-if="state.groups.length > 1" class="rm" data-test="group-rm" title="刪除組別"
                             @click.stop="emit('change', removeGroup(state, g.id))">✕</span>
                     </span>
@@ -156,7 +159,7 @@ const rows = [
             <button class="addg" data-test="add-group" :disabled="state.groups.length >= MAX_GROUPS"
                 @click="emit('change', addGroup(state))">+ 組別</button>
         </div>
-        <table class="cmp" data-test="cmp">
+        <table v-if="compare" class="cmp" data-test="cmp">
             <thead>
                 <tr>
                     <th></th>
