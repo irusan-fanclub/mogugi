@@ -11,6 +11,9 @@ const mountDetail = (rows: GearRow[]) => {
     const group: GearGroup = { id: 'farm', label: '農場物品', rows, sum: {} };
     return mount(SourceDetail, { props: { group, tip: null, farm: null, skills: null, runes: null, worn: true } });
 };
+type Line = ReturnType<typeof mountDetail>;
+const head = (item: ReturnType<Line['find']>) => item.findAll('.line > span').map(s => s.text());
+const values = (item: ReturnType<Line['find']>) => item.findAll('[data-stat-line]').map(l => l.findAll('span').map(s => s.text()));
 const detail = (rows: GearRow[]) => mountDetail(rows).findAll('[data-source-row]');
 
 describe('SourceDetail', () => {
@@ -22,15 +25,15 @@ describe('SourceDetail', () => {
             row({ stats: { str: 7 } }),
             row({ key: 'farm:1', label: '農場（有更高的，未生效）', name: '被蓋過的模型', covered: true, state: '有更高的，未生效' }),
         ]);
-        expect(used!.text()).toContain('力量 7');
+        expect(values(used!)).toEqual([['力量', '7']]);
         expect(used!.classes()).not.toContain('dim');
         expect(covered!.classes()).toContain('dim');
         expect(covered!.text()).toContain('被蓋過的模型');
         expect(covered!.text()).toContain('有更高的，未生效');
         expect(covered!.text()).not.toContain('—');
         // The name comes first, so that all names line up; the state is dim on the right.
-        expect(covered!.findAll(':scope > span').map(s => s.text())).toEqual(['被蓋過的模型', '有更高的，未生效']);
-        expect(covered!.findAll(':scope > span')[1]!.classes()).toContain('dim');
+        expect(head(covered!)).toEqual(['被蓋過的模型', '有更高的，未生效']);
+        expect(covered!.findAll('.line > span')[1]!.classes()).toContain('dim');
     });
 
     it('lists the awakenings of an echo stone, and has no such heading without one', () => {
@@ -39,8 +42,20 @@ describe('SourceDetail', () => {
         } });
         const view = stone({ awakening: [{ name: '示範冷卻時間減少', value: '-19秒', level: 19 }] });
         expect(view.findAll('h4').map(h => h.text())).toEqual(['覺醒能力']);
-        expect(view.findAll('[data-awakening] > span').map(s => s.text())).toEqual(['示範冷卻時間減少　等級 19', '-19秒']);
+        const [line] = view.findAll('[data-awakening]');
+        expect([head(line!), values(line!)]).toEqual([['示範冷卻時間減少', '-19秒'], [['等級', '19']]]);
         expect(stone({}).find('h4').exists()).toBe(false);
+    });
+
+    it('gives each value a line of its own, the cap and a multiplier too', () => {
+        const [many, none, odd] = detail([
+            row({ stats: { str: 7, critDamage: 5 }, critCap: 1, extra: '最終傷害 ×1.01' }),
+            row({ key: 'farm:1' }),
+            row({ key: 'farm:2', name: '示範小屋 第 1 格：沒有數字的效果', pet: true, unmapped: 1 }),
+        ]);
+        expect(values(many!)).toEqual([['暴擊傷害', '5%'], ['力量', '7'], ['暴擊率上限', '1%'], ['最終傷害', '×1.01']]);
+        expect([head(none!), values(none!)]).toEqual([['示範模型', '—'], []]);
+        expect([head(odd!), values(odd!)]).toEqual([['示範小屋 第 1 格：沒有數字的效果'], []]);
     });
 
     it('does not dim a house slot whose pet gives an effect without a stat column', () => {
@@ -57,10 +72,10 @@ describe('SourceDetail', () => {
         const [model, empty, used] = view.findAll('[data-source-row]');
         expect(model!.text()).toContain('示範模型');
         expect(model!.text()).not.toContain('農場');
-        expect(empty!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 1 格：力量 +5', '沒有寵物']);
+        expect([head(empty!), values(empty!)]).toEqual([['示範小屋 第 1 格', '沒有寵物'], [['力量', '+5']]]);
         expect(empty!.classes()).toContain('dim');
-        // The name already tells the effect.
-        expect(used!.findAll(':scope > span').map(s => s.text())).toEqual(['示範小屋 第 2 格：敏捷 +3', '']);
+        // Its name tells the effect, so the stats do not repeat it.
+        expect([head(used!), values(used!)]).toEqual([['示範小屋 第 2 格'], [['敏捷', '+3']]]);
         expect(view.findAll('h4').map(h => h.text())).toEqual(['寵物小屋']);
         expect(view.html().indexOf('<h4')).toBeGreaterThan(view.html().indexOf('示範模型'));
         const plain = mountDetail([row({ stats: { str: 7 } })]);
