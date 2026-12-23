@@ -176,7 +176,7 @@ func parseAwakeningBin(b []byte) (Awakening, bool) {
 	return Awakening{Code: e.Code, Level: uint32(le.Uint16(b[14:])), Skill: e.Skill, Var: e.Var}, true
 }
 
-// parseEffectBin parses a 40-byte effect line: param code u16@12, value i16@14,
+// parseEffectBin parses a 40-byte effect line: param code @12, value i16@14,
 // condition function u8@32, its parameters u16@36 and @38. Returns kind for
 // caller routing (0=prefix, 1=suffix, 3=upgrade, 5=fire, 6=artisan, 10=bless, 11=relic).
 func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
@@ -186,9 +186,10 @@ func parseEffectBin(b []byte) (kind uint32, e EnchantEffect, ok bool) {
 	kind = le.Uint32(b[0:])
 	var code uint32
 	switch kind {
-	case 0, 1, 10, 11:
+	case 11:
+		// Always escaped, to the same code; the skill is what tells them apart.
 		code = uint32(le.Uint16(b[12:]))
-	case 3, 5, 6:
+	case 0, 1, 3, 5, 6, 10:
 		// The code is u8@12; 254 escapes to the u32@20.
 		if code = uint32(b[12]); code == 254 {
 			code = le.Uint32(b[20:])

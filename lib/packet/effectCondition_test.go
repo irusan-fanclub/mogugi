@@ -94,3 +94,21 @@ func TestParseItem_ArtisanUpgradeFireEffects(t *testing.T) {
 		}
 	}
 }
+
+// Codes above 253 are escaped, as 265 (critical damage) of the holy water 72025.
+func TestParseEffectBin_EscapedCode(t *testing.T) {
+	for _, kind := range []uint32{0, 1, 3, 5, 6, 10} {
+		b := make([]byte, 40)
+		le.PutUint32(b, kind)
+		b[12] = 254
+		le.PutUint16(b[14:], 4)
+		le.PutUint32(b[20:], 265)
+		if k, e, ok := parseEffectBin(b); !ok || k != kind || e.Code != 265 || e.Value != 4 {
+			t.Errorf("kind %d: got %d %+v %v, want code 265 value 4", kind, k, e, ok)
+		}
+		b[12] = 16
+		if _, e, _ := parseEffectBin(b); e.Code != 16 {
+			t.Errorf("kind %d: code = %d, want 16 without the escape", kind, e.Code)
+		}
+	}
+}
