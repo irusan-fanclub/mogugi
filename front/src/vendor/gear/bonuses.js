@@ -84,12 +84,19 @@ export function ergEffects(item, data) {
 /** Codes from before 2026-12-23 have 254 where the packet keeps the real code, over 253, in another place: how many such lines. */
 export const unreadBless = (item) => list(item.blessEffects).filter((l) => l.code === 254).length;
 
+/** Param codes of holy water that give points of a set, and the set: SetSetItemEffectOnEquip of the optionsets 72089 to 72103. */
+const HOLY_SETS = { __proto__: null, 108: 9, 266: 14, 267: 15, 268: 17, 269: 18, 270: 19, 271: 20, 272: 194, 273: 21, 274: 29, 275: 11, 276: 120, 277: 13, 278: 16, 279: 12 };
+
+/** [{ id, points }] by set. */
+export const holyPoints = (item) => list(item.blessEffects).filter((l) => HOLY_SETS[l.code]).map((l) => ({ id: HOLY_SETS[l.code], points: l.value }));
+
+/** { effects, unmapped } of the holy water; the points it gives to sets are in neither, see holyPoints(). */
 export function blessEffects(item) {
   const effects = [];
   const unmapped = [];
   for (const line of list(item.blessEffects)) {
     if (PARAM[line.code]) effects.push(...same(PARAM[line.code], line.value));
-    else unmapped.push(line);
+    else if (!HOLY_SETS[line.code]) unmapped.push(line);
   }
   return { effects, unmapped };
 }
@@ -105,6 +112,7 @@ function setStats(name) {
 /** Set elements of the worn items. points null = one item's roll is unknown, so it is not counted. */
 export function setList(items, data) {
   const sets = new Map();
+  const holy = new Map();
   for (const item of items) {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
     for (const r of data.itemSets.get(item.id) ?? []) {
@@ -112,11 +120,16 @@ export function setList(items, data) {
       const points = rolled + (Number(meta[`IMSIUV${r.set_element_id}`]) || 0);
       sets.set(r.set_element_id, (sets.get(r.set_element_id) ?? 0) + points);
     }
+    if (item.relicEffects?.length && !meta.IMROM) continue; // a relic that is off
+    for (const { id, points } of holyPoints(item)) {
+      sets.set(id, (sets.get(id) ?? 0) + points);
+      holy.set(id, (holy.get(id) ?? 0) + points);
+    }
   }
   const rows = [...sets].map(([id, points]) => {
     const e = data.setElements[id] ?? {};
     return {
-      id, name: e.local_name ?? null, description: e.description ?? null, points: Number.isNaN(points) ? null : points,
+      id, name: e.local_name ?? null, description: e.description ?? null, points: Number.isNaN(points) ? null : points, holy: holy.get(id) ?? 0,
       need: e.threshold_points ?? null, active: points >= e.threshold_points, condition: e.condition_id, effects: setStats(e.name ?? ''),
     };
   });

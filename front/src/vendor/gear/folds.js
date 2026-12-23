@@ -1,5 +1,5 @@
 // Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat'];
+export const CARDS = ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;

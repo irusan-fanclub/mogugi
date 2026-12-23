@@ -45,5 +45,5 @@ export function withCritCap(groups: SourceGroup[], gear: Gear, data: GearData, w
 };
 
 export function critParts(gear: Gear, data: GearData, of: { totals: { critRate: StatTotal }; weaponSet: 'I' | 'II' }):
-    { rate: number | null; cap: CritCap; final: number };
+    { rate: number | null; cap: CritCap; final: number; finalName: string };
 export function critOf(parts: { rate: number | null; cap: CritCap; final: number }): Crit;

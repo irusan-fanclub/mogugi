@@ -49,8 +49,10 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  */
 
 /**
- * stardust: { supportDamage }, the % the shapes of the stardust add to its support damage, 0 to 100: the largest of the shapes the
- * character can use, whichever is in use. 0 means none has a bonus; left out when it was not read.
+ * stardust: { grade, levels, supportDamage }, each left out when it was not read; codes from before 2026-12-23 have none of it.
+ * grade: 0 to 15, 0 for no stardust. levels: those of the support effects 1 to 15 in order, 0 to 10, only the ones that are open.
+ * supportDamage: the % its shapes add to the support damage, 0 to 100, the largest of the shapes the character can use, whichever is
+ * in use. Which effects are switched on was not found in the packets, so it is not here.
  */
 
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;

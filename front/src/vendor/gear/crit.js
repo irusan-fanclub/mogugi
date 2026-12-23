@@ -85,11 +85,14 @@ function finalCritRows(gear, data, weaponSet) {
 
 export const finalCrit = (gear, data, weaponSet) => finalCritRows(gear, data, weaponSet).reduce((n, r) => n + r.value, 0);
 
+/** The name of the ability that gives the final chance, as the source table has it. */
+const finalName = (gear, data, weaponSet) => finalCritRows(gear, data, weaponSet)[0]?.name ?? '';
+
 /** The cap the page shows: with what the ego weapon adds. */
 const withFinal = (cap, final) => (cap.value === null ? null : round(cap.value + final));
 
-/** What critOf() needs, for the model. */
-export const critParts = (gear, data, { totals, weaponSet }) => ({ rate: totals.critRate.value, cap: critCap(gear, data), final: finalCrit(gear, data, weaponSet) });
+/** What critOf() needs, for the model, and finalName, the name of the ability behind final. */
+export const critParts = (gear, data, { totals, weaponSet }) => ({ rate: totals.critRate.value, cap: critCap(gear, data), final: finalCrit(gear, data, weaponSet), finalName: finalName(gear, data, weaponSet) });
 
 /**
  * { panel, value, cap, final, total }. panel: what the panel has, without the ego weapon. cap: critCap(), without it too.

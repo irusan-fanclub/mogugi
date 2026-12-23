@@ -88,7 +88,7 @@ export interface GearModel {
     /** Multipliers of the finished damage, one line each, and all of them together when there are several. */
     finalDamage: { label: string; value: string }[];
     /** The critical rate with its cap; null while the tables are loading. */
-    crit: Crit | null;
+    crit: (Crit & { finalName: string }) | null;
     /** The groups with the parts of the cap, for the source table only. */
     capGroups: GearGroup[];
     capColumn: CapColumn;
@@ -281,7 +281,8 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
         if (capUnknown) total.capUnknown = true;
         return [key, total];
     })) as GearModel['totals'];
-    const crit = critOf(critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' }));
+    const parts = critParts(gear, tables.data, { totals: table.totals, weaponSet: set ? 'II' : 'I' });
+    const crit = { ...critOf(parts), finalName: parts.finalName };
     const cap = withCritCap(table.groups, gear, tables.data, set ? 'II' : 'I');
     return {
         groups, lists, totals, unclassified: table.unclassified, finalDamage: finalLines(table.finalDamage), crit,

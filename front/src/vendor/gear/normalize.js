@@ -103,7 +103,13 @@ const circles = object(({ sets, setsAt }) => {
   return { ...at, sets: sets.map((s) => s.map((c) => c && { ability: c.ability, level: c.level })) };
 });
 
-const stardust = object(({ supportDamage: n }) => (isNumber(n) && n >= 0 && n <= 100 ? { supportDamage: n } : undefined));
+const stardust = object((v) => {
+  const out = {};
+  take(out, v, 'grade', whole(15));
+  take(out, v, 'levels', (list) => (Array.isArray(list) && list.length <= 15 && list.every((n) => whole(10)(n) !== undefined) ? [...list] : undefined));
+  take(out, v, 'supportDamage', (n) => (isNumber(n) && n >= 0 && n <= 100 ? n : undefined));
+  return Object.keys(out).length ? out : undefined;
+});
 
 /** Throws when the packed skill ranks are wrong; decodeGear() reports that as a broken code. */
 export function normalizeGear(gear) {
