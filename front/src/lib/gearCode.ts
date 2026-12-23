@@ -23,6 +23,19 @@ export interface GearInput {
 /** Percent a usable stardust shape adds to the support damage, only the highest counts: support_damage in OptionWeapon.xml. */
 const SHAPE_SUPPORT_DAMAGE: Record<number, number> = { 28: 10 };
 
+/** Support effects with a switch in the game, by SupportAbility id: 爆破, 閃焰, 籠罩. */
+export const STARDUST_SWITCHES = [1, 2, 5];
+const STARDUST_POCKET = 54;
+
+export interface GearStardust {
+    grade: number;
+    /** Of the open support effects, starting at effect 1. */
+    levels: number[];
+    supportDamage: number;
+    /** The open effects of STARDUST_SWITCHES that are switched on; absent when that was not read. */
+    enabled?: number[];
+}
+
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
 /** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
@@ -33,6 +46,27 @@ function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
     if (metadata) out.metadata = metadata;
     else delete out.metadata;
     return { pocket, item: out };
+}
+
+/** The item lists the effects that are switched off, as `1,5`; without the key all are on. */
+function enabledEffects(equipment: ownerEquipmentItem[], open: number): number[] | undefined {
+    const item = equipment.find(e => e.pocket === STARDUST_POCKET)?.item;
+    if (!item) return undefined;
+    const off = /(?:^|;)IMOWCTS:s:([^;]*)/.exec(item.metadata ?? '')?.[1] ?? '';
+    if (!/^[\d,]*$/.test(off)) return undefined;
+    const ids = off.split(',').filter(Boolean).map(Number);
+    return STARDUST_SWITCHES.filter(id => id <= open && !ids.includes(id));
+}
+
+/** Of the shapes only the bonus, not which ones the character has. Null when unread. */
+export function gearStardust(stardust: ownerProfile['stardust'], equipment: ownerEquipmentItem[]): GearStardust | null {
+    if (!stardust) return null;
+    const { grade, levels, shapes } = stardust;
+    const enabled = enabledEffects(equipment, levels.length);
+    return {
+        grade, levels, supportDamage: Math.max(0, ...shapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)),
+        ...(enabled && { enabled }),
+    };
 }
 
 /** Most conditions are only looked up by id. */
@@ -81,13 +115,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .map(({ type, options }) => ({ pocket, type, options })));
     }
     if (blessing != null) gear.blessing = blessing;
-    // Of the shapes only the bonus, not which ones the character has.
-    if (stardust) {
-        gear.stardust = {
-            grade: stardust.grade, levels: stardust.levels,
-            supportDamage: Math.max(0, ...stardust.shapes.map(s => SHAPE_SUPPORT_DAMAGE[s] ?? 0)),
-        };
-    }
+    if (stardust) gear.stardust = gearStardust(stardust, i.equipment);
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);
     return gear;
 }

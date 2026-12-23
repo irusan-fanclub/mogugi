@@ -20,10 +20,12 @@ export const PASSIVE_SKILLS = [20001, 23002, 23018, 23019, 23060, 23061, 27209, 
 export const WEAPON_SKILLS = [21001, 23002, 54302];
 // Critical Hit: var1 is the damage a critical adds, in percent.
 export const CRITICAL_SKILLS = [23003];
+// Stardust support effects 1 to 5: the module's stardust.js shows their rank text.
+export const STARDUST_SKILLS = [58100, 58101, 58102, 58103, 58104];
 const VAR_COLUMNS = [1, 2, 3, 4, 5, 8, 9].map(n => `var${n}`);
 const among = ids => `skill_id IN (${ids.join(', ')})`;
 const HAS_VARS = among([...RATE_SKILLS, ...WEAPON_SKILLS, ...CRITICAL_SKILLS]);
-const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS]);
+const HAS_TEXT = among([...RATE_SKILLS, ...PASSIVE_SKILLS, ...STARDUST_SKILLS]);
 // Race rows stay even when all zero: without one the module falls back to the base row.
 const SKILL_RANK_SQL = `SELECT skill_id, race, skill_level, ${BONUS.join(', ')},
     CASE WHEN ${HAS_TEXT} THEN effect_description END AS effect_description,

@@ -11,6 +11,7 @@ import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } fr
 import {
     OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
 } from '@/lib/gearModel';
+import { gearStardust } from '@/lib/gearCode';
 import { circleInfo } from '@/lib/magicCircles';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
@@ -25,6 +26,7 @@ import CritDetail from './CritDetail.vue';
 import GearCodeBar from './GearCodeBar.vue';
 import SourceBoard from './SourceBoard.vue';
 import SourceDetail, { type ArcanaSkill } from './SourceDetail.vue';
+import StardustDetail from './StardustDetail.vue';
 import SourceTable from './SourceTable.vue';
 import StatInfo from './StatInfo.vue';
 
@@ -131,6 +133,7 @@ function named(row: GearRow): GearRow {
 }
 const classId = computed(() => data.value.profile?.multiClass?.currentClassId ?? 0);
 
+const stardust = computed(() => gearStardust(data.value.profile?.stardust, data.value.equipment));
 const circles = computed(() => circleInfo(data.value.magicCircles, classId.value, (tables.value ?? NO_TABLES).data));
 
 /** Null when the arcana or the ranks were not read. */
@@ -254,6 +257,7 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :runes="runes"
           :worn="worn"
         />
+        <StardustDetail v-if="selected === 'p:54' && stardust" :stardust="stardust" :data="(tables ?? NO_TABLES).data" />
       </section>
     </div>
 

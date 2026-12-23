@@ -95,6 +95,21 @@ describe('EquipmentTab', () => {
         expect(q('.toolbar [data-wip]').textContent).toBe('開發中');
     });
 
+    it('lists the stardust in its detail, with the switches', async () => {
+        const stardust = { grade: 15, levels: Array(15).fill(10), shapes: [28] };
+        ownerProfile.value = profile({ stardust });
+        ownerEquipment.value = [worn(54, 3620000, { metadata: 'IMOWCTS:s:1;' })];
+        await mountTab();
+        slot(54).click(); await nextTick();
+        expect(q('[data-stardust]').textContent).toContain('×1.2');
+        expect(q('[data-stardust]').textContent).toContain('+10%');
+        const effects = qa('[data-stardust-effect]').map(e => e.textContent!);
+        expect(effects).toHaveLength(15);
+        expect([0, 1, 2, 4].map(i => /未啟用|啟用/.exec(effects[i])?.[0])).toEqual(['未啟用', '啟用', undefined, '啟用']);
+        ownerProfile.value = profile({ stardust: null }); await nextTick();
+        expect(q('[data-stardust]')).toBeNull();
+    });
+
     describe('gear code', () => {
         it('is disabled until a character snapshot arrives', async () => {
             ownerEquipment.value = [worn(8, 1)];
@@ -733,7 +748,7 @@ describe('EquipmentTab', () => {
             q('[data-crit]').click(); await nextTick();
             const rate = lines()[0]!.replace('目前算出的暴擊率', '');
             expect(parseFloat(rate)).toBeLessThan(44);
-            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '精靈封印解除+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
+            expect(lines().slice(1)).toEqual(['暴擊率上限49%', '示範+5%', `實際暴擊率${parseFloat(rate) + 5}%`]);
             ownerStats.value = panel({ parts: { will: [2000, 0], luck: [2000, 0], critRate: [0, 1, 2] }, limits }); await nextTick();
             expect(lines().slice(1)).toEqual(['暴擊率上限49%', '實際暴擊率49%']);
             await expandAll();
