@@ -1,7 +1,9 @@
 // The stardust: what the detail panel shows of it. Nothing of it changes a stat or the rate of an arcana skill.
-// Effects 6 to 15 and the damage by grade are only in the client's OptionWeapon.xml, tw v171, not in gamedata and not compared with v175.
+// Effects 6 to 15 and the damage by grade are only in the client's OptionWeapon.xml (tw v171, the same in v175), not in gamedata.
 
 const NAMES = ['爆破', '閃焰', '疾風', '追逐者', '籠罩'];
+/** The effects with a switch. */
+export const SWITCHED = [1, 2, 5];
 const FIRST_SKILL = 58100; // effects 1 to 5 are the skills 58100 to 58104, whose ranks are the levels
 
 // [text, unit, figure of levels 1 to 10], in the order of the effects from 6 on.

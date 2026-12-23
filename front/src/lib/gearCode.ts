@@ -3,6 +3,7 @@ import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerMagicCircles
 import type { FarmRecord } from './characterInfo';
 import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
+import { SWITCHED } from '@/vendor/gear/stardust.js';
 import { deflateToBase64Url } from './deflateText';
 
 export const GEAR_PREFIX = 'mogugi-gear:1:';
@@ -23,8 +24,6 @@ export interface GearInput {
 /** Percent a usable stardust shape adds to the support damage, only the highest counts: support_damage in OptionWeapon.xml. */
 const SHAPE_SUPPORT_DAMAGE: Record<number, number> = { 28: 10 };
 
-/** Support effects with a switch in the game, by SupportAbility id: 爆破, 閃焰, 籠罩. */
-export const STARDUST_SWITCHES = [1, 2, 5];
 const STARDUST_POCKET = 54;
 
 export interface GearStardust {
@@ -32,7 +31,7 @@ export interface GearStardust {
     /** Of the open support effects, starting at effect 1. */
     levels: number[];
     supportDamage: number;
-    /** The open effects of STARDUST_SWITCHES that are switched on; absent when that was not read. */
+    /** The open effects of SWITCHED that are switched on; absent when that was not read. */
     enabled?: number[];
 }
 
@@ -55,7 +54,7 @@ function enabledEffects(equipment: ownerEquipmentItem[], open: number): number[]
     const off = /(?:^|;)IMOWCTS:s:([^;]*)/.exec(item.metadata ?? '')?.[1] ?? '';
     if (!/^[\d,]*$/.test(off)) return undefined;
     const ids = off.split(',').filter(Boolean).map(Number);
-    return STARDUST_SWITCHES.filter(id => id <= open && !ids.includes(id));
+    return SWITCHED.filter(id => id <= open && !ids.includes(id));
 }
 
 /** Of the shapes only the bonus, not which ones the character has. Null when unread. */

@@ -1,6 +1,9 @@
 // Types of the vendored stardust.js.
 import type { GearData } from './data.js';
 
+/** The effects with a switch. */
+export const SWITCHED: number[];
+
 /** DamageRate of the grade. */
 export function gradeDamage(grade: number): number;
 

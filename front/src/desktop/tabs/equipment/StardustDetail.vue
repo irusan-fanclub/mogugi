@@ -1,16 +1,16 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import { STARDUST_SWITCHES, type GearStardust } from '@/lib/gearCode';
+import type { GearStardust } from '@/lib/gearCode';
 import type { GearData } from '@/vendor/gear/data.js';
-import { gradeDamage, supportList } from '@/vendor/gear/stardust.js';
+import { SWITCHED, gradeDamage, supportList } from '@/vendor/gear/stardust.js';
 
 // The stardust of the character, which its item does not tell. Nothing of it changes a stat.
 const props = defineProps<{ stardust: GearStardust; data: GearData }>();
 
 const effects = computed(() => supportList(props.stardust, props.data).map(e => {
     const { enabled } = props.stardust;
-    const state = !STARDUST_SWITCHES.includes(e.id) ? '' : !enabled ? '開關未讀到' : enabled.includes(e.id) ? '啟用' : '未啟用';
-    return { ...e, state, off: state === '未啟用' };
+    const off = !!enabled && SWITCHED.includes(e.id) && !enabled.includes(e.id);
+    return { ...e, off, state: enabled && SWITCHED.includes(e.id) ? `・${off ? '未啟用' : '啟用'}` : '' };
 }));
 </script>
 
@@ -21,9 +21,10 @@ const effects = computed(() => supportList(props.stardust, props.data).map(e => 
       <div class="line"><span>星塵等級</span><span>{{ stardust.grade }}</span></div>
       <div class="line"><span>支援效果傷害</span><span>×{{ gradeDamage(stardust.grade) }}</span></div>
       <div class="line"><span>形象的支援傷害加成</span><span>{{ stardust.supportDamage ? `+${stardust.supportDamage}%` : '沒有' }}</span></div>
+      <div v-if="!stardust.enabled" class="line" data-stardust-unread><span>啟用（爆破、閃焰、籠罩）</span><span>未讀到</span></div>
       <h4>支援效果</h4>
       <div v-for="e in effects" :key="e.id" class="effect" :class="{ dim: e.off }" data-stardust-effect>
-        <div class="line"><span>{{ e.name }}</span><span>{{ e.state && `${e.state}　` }}Lv.{{ e.level }}</span></div>
+        <div class="line"><span>{{ e.name }}</span><span>Lv.{{ e.level }}{{ e.state }}</span></div>
         <div v-if="e.text" class="text">{{ e.text }}</div>
       </div>
     </template>

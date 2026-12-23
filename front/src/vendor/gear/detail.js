@@ -8,7 +8,7 @@ import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
 import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
-import { gradeDamage, supportList } from './stardust.js';
+import { gradeDamage, supportList, SWITCHED } from './stardust.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
 const ERG_TYPE = { __proto__: null, 1: 'S', 2: 'A', 3: 'B' };
@@ -161,14 +161,14 @@ function groupDetail(group, gear) {
 }
 
 function stardustDetail(stardust = {}, name, data) {
-  const { grade, levels, supportDamage: bonus } = stardust;
+  const { grade, levels, enabled, supportDamage: bonus } = stardust;
+  const state = (id) => (enabled && SWITCHED.includes(id) ? `・${enabled.includes(id) ? '啟用' : '未啟用'}` : '');
   const none = grade === undefined ? '代碼沒有星塵的等級，請用新版 mogugi 重新複製。' : grade === 0 ? '沒有星塵。' : null;
   return { label: '星塵', name, sub: grade ? `${grade} 級` : '', sections: [
     section('星塵', [none && { text: none }, grade ? row('支援效果傷害', `×${gradeDamage(grade)}`) : null,
       row('形象的支援傷害加成', bonus === undefined ? '未讀到' : bonus ? `+${shown(bonus)}%` : '沒有'),
-      // The game has a switch for these three only.
-      grade ? row('啟用（爆破、閃焰、籠罩）', '未讀到') : null]),
-    section('支援效果', !grade ? [] : levels ? supportList(stardust, data).map((e) => ({ label: e.name, value: `Lv.${e.level}`, help: e.text })) : [{ text: '代碼沒有支援效果的等級。' }])] };
+      grade && !enabled ? row('啟用（爆破、閃焰、籠罩）', '未讀到') : null]),
+    section('支援效果', !grade ? [] : levels ? supportList(stardust, data).map((e) => ({ label: e.name, value: `Lv.${e.level}${state(e.id)}`, help: e.text })) : [{ text: '代碼沒有支援效果的等級。' }])] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });
