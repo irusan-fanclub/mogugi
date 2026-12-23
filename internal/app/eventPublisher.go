@@ -66,6 +66,7 @@ type eventPublisher struct {
 	captureStatus    *event.EventCaptureStatus       // last known capture status; nil until the watchdog computes one
 	snapshotNames    map[uint64]string               // entity id -> name from 0x5209 snapshots (survives cache eviction)
 	dynRegions       map[uint32]dynRegion            // dynamic region id -> static region it clones (0xA9A0)
+	singleMapRegion  uint32                          // dynamic region that is a farm or guild hall, not a dungeon (0x9571)
 	classicRun       *classicDungeon                 // latest own classic-dungeon instance (0x9470), until left
 	parties          map[uint64]*partyRoster         // receiver character id -> its party roster
 	seedPending      []seedCandidate                 // appears awaiting settlePartySeeds, oldest first
@@ -455,6 +456,7 @@ drainLoop:
 	// Forget the region so the next SetLocation publishes its zone again.
 	t.lastRegion = 0
 	t.lastRegionName = ""
+	t.singleMapRegion = 0
 	t.Unlock()
 
 	logger.Printf("SessionReset: reason=%s", reason)
@@ -936,6 +938,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 
 	// Must precede the 26009 that warps us in, and it does (1.1s earlier in
 	// capture 1785312528).
+	case packet.OpcodeEnterDynamicRegion:
+		t.handleEnterDynamicRegion(p)
+
 	case packet.OpcodeDynamicRegionList:
 		t.handleDynamicRegionList(p)
 
@@ -998,6 +1003,10 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 	// block, so checking it unconditionally here is safe).
 	if snap.Name != "" && isOwnCharacterId(snap.Id) {
 		t.setOwnerCharacter(snap.Id, snap.Name)
+		t.forgetParty(snap.Id, p.At)
+		if snap.Region != 0 {
+			t.enterRegion(p, snap.Id, snap.Region)
+		}
 		t.Lock()
 		stats := t.ownerStatsIfChangedLocked(p.At.Unix())
 		t.Unlock()
@@ -2126,7 +2135,26 @@ func (t *eventPublisher) handleDynamicRegionList(p *packet.GamePacket) {
 
 	t.Lock()
 	t.dynRegions = m
+	if _, ok := m[t.singleMapRegion]; ok {
+		t.singleMapRegion = 0 // the id was recycled
+	}
 	t.Unlock()
+}
+
+// handleEnterDynamicRegion remembers the farm or guild hall being entered.
+func (t *eventPublisher) handleEnterDynamicRegion(p *packet.GamePacket) {
+	if len(p.Msg) < 3 || p.Msg[2].Type() != packet.MessageElemTypeInt {
+		return
+	}
+	t.Lock()
+	t.singleMapRegion = p.Msg[2].Data().(uint32)
+	t.Unlock()
+}
+
+// isDungeonRegionLocked reports whether region is a dungeon instance: a
+// dynamic id that no 0x9571 announced. Caller holds the lock.
+func (t *eventPublisher) isDungeonRegionLocked(region uint32) bool {
+	return region >= 35000 && region != t.singleMapRegion
 }
 
 // handleStatTable keeps a per-entity stat table. 0x5209 seeds it (the only
@@ -2243,9 +2271,9 @@ func (t *eventPublisher) regionBaseName(region uint32) string {
 	return b.baseName
 }
 
-// handleSetLocation logs a map change. 26009 carries (byte, region, x, y)
-// for the owner — sent on warp (moongate etc.) and on channel-in. Verified:
-// capture 1783536131, moongate ceoisland→tirchonaill = region 35011.
+// handleSetLocation handles 26009: (byte, region, x, y), sent on a warp
+// (moongate etc.). A login sends none; its region is in the 0x5209 snapshot.
+// Verified: capture 1783536131, moongate ceoisland→tirchonaill = region 35011.
 func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	if len(p.Msg) < 4 ||
 		p.Msg[1].Type() != packet.MessageElemTypeInt ||
@@ -2253,8 +2281,11 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 		p.Msg[3].Type() != packet.MessageElemTypeInt {
 		return
 	}
-	region := p.Msg[1].Data().(uint32)
+	t.enterRegion(p, p.Id, p.Msg[1].Data().(uint32))
+}
 
+// enterRegion applies the region entity id is now in, as packet p reports it.
+func (t *eventPublisher) enterRegion(p *packet.GamePacket, id uint64, region uint32) {
 	t.Lock()
 	changed := region != t.lastRegion
 	prevName := t.lastRegionName
@@ -2262,16 +2293,17 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	missionID := t.lastMissionID
 	missionCode := t.lastMission
 	var owner string
-	if e, ok := t.entityCache[p.Id]; ok {
+	if e, ok := t.entityCache[id]; ok {
 		owner = e.Name
 	}
+	inDungeon := t.isDungeonRegionLocked(region)
 	t.Unlock()
 
-	if owner != "" && isOwnCharacterId(p.Id) {
-		t.setOwnerCharacter(p.Id, owner)
+	if owner != "" && isOwnCharacterId(id) {
+		t.setOwnerCharacter(id, owner)
 	}
 	if changed {
-		t.endPartyChest(p.Id)
+		t.endPartyChest(id)
 	}
 
 	if !changed {
@@ -2284,9 +2316,9 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	name := t.regionName(region)
 	t.Lock()
 	t.lastRegionName = name
-	// Left the dungeon (back to a static region): drop the stale mission so
-	// it can't leak into the next region's log or name resolution.
-	if region < 35000 {
+	// Left the dungeon: drop the stale mission so it can't leak into the
+	// next region's log or name resolution.
+	if !inDungeon {
 		t.lastMission = ""
 		t.lastMissionID = 0
 		t.lastMissionName = ""
@@ -2303,7 +2335,7 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 
 	code, tier := "", ""
 	switch {
-	case region >= 35000:
+	case inDungeon:
 		code = dungeonCodes[missionID]
 		tier = t.regionBaseName(region)
 	case classic != nil:
@@ -2320,7 +2352,7 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	// Published after the boundary so it lands in the new segment's history.
 	zone := &event.EventZone{
 		EventBase: event.EventBase{EventId: event.EventIdZone, At: p.At.Unix()},
-		InDungeon: region >= 35000,
+		InDungeon: inDungeon,
 	}
 	t.zoneEvt.Store(zone)
 	if !t.readOnly.Load() {
@@ -2328,9 +2360,9 @@ func (t *eventPublisher) handleSetLocation(p *packet.GamePacket) {
 	}
 	t.publish(zone)
 
-	// mission kind: only meaningful inside a dungeon (dynamic region).
+	// mission kind: only meaningful inside a dungeon.
 	mission := ""
-	if region >= 35000 {
+	if inDungeon {
 		switch {
 		case missionCode != "" && missionID != 0:
 			mission = fmt.Sprintf(" mission=%s#%d", missionCode, missionID)
@@ -2499,7 +2531,11 @@ func (t *eventPublisher) regionName(region uint32) string {
 	if region >= 35000 {
 		t.Lock()
 		id, code, missionName := t.lastMissionID, t.lastMission, t.lastMissionName
+		dungeon := t.isDungeonRegionLocked(region)
 		t.Unlock()
+		if !dungeon {
+			return "農場或公會大廳"
+		}
 		if n, ok := dungeonNames[id]; ok {
 			return fmt.Sprintf("副本:%s", n)
 		}

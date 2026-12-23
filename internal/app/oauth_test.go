@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The state check is the only thing standing between this loopback listener
@@ -18,9 +20,8 @@ func TestCallbackRejectsWrongState(t *testing.T) {
 	for _, got := range []string{"", "short", strings.Repeat("a", 32), "WRONG"} {
 		r := httptest.NewRequest(http.MethodGet,
 			"/callback?code=c&state="+url.QueryEscape(got), nil)
-		msg := handleCallback(r, strings.Repeat("b", 32), "http://127.0.0.1:53682/callback")
-		if !strings.Contains(msg, "驗證失敗") {
-			t.Fatalf("state %q was accepted: %s", got, msg)
+		if stateMatches(r, strings.Repeat("b", 32)) {
+			t.Fatalf("state %q was accepted", got)
 		}
 	}
 }
@@ -30,7 +31,10 @@ func TestCallbackRejectsWrongState(t *testing.T) {
 func TestCallbackWithoutCodeIsNotAStateFailure(t *testing.T) {
 	state := strings.Repeat("b", 32)
 	r := httptest.NewRequest(http.MethodGet, "/callback?error=access_denied&state="+state, nil)
-	msg := handleCallback(r, state, "http://127.0.0.1:53682/callback")
+	if !stateMatches(r, state) {
+		t.Fatal("matching state was rejected")
+	}
+	msg := handleCallback(r, "http://127.0.0.1:53682/callback")
 	if !strings.Contains(msg, "授權未完成") {
 		t.Fatalf("unexpected message: %s", msg)
 	}
@@ -55,7 +59,7 @@ func TestStateIsRandomAnd128Bits(t *testing.T) {
 
 func TestStartReturnsAuthUrlAndBindsAPort(t *testing.T) {
 	w := httptest.NewRecorder()
-	httpHandlerLicenseOAuthStart(w, httptest.NewRequest(http.MethodPost, "/api/license/oauth/start", nil))
+	httpHandlerLicenseOAuthStart(w, startRequest())
 	defer currentOAuth.replace(func() {})
 
 	if w.Code != http.StatusOK {
@@ -99,7 +103,7 @@ func TestAllPortsBusyReturns409(t *testing.T) {
 	}()
 
 	w := httptest.NewRecorder()
-	httpHandlerLicenseOAuthStart(w, httptest.NewRequest(http.MethodPost, "/api/license/oauth/start", nil))
+	httpHandlerLicenseOAuthStart(w, startRequest())
 	if w.Code != http.StatusConflict {
 		t.Fatalf("status %d, want 409", w.Code)
 	}
@@ -168,6 +172,110 @@ func TestExchangeSendsTheAppVersion(t *testing.T) {
 	for k, v := range want {
 		if got[k] != v {
 			t.Errorf("body[%q] = %q, want %q", k, got[k], v)
+		}
+	}
+}
+
+// startRequest is what the local frontend sends to start the login.
+func startRequest() *http.Request {
+	r := httptest.NewRequest(http.MethodPost, "/api/license/oauth/start", nil)
+	r.Host = "127.0.0.1:8030"
+	r.Header.Set("Origin", "http://127.0.0.1:8030")
+	return r
+}
+
+// Any page can hit the loopback port; a wrong state must leave the login running.
+func TestWrongStateDoesNotEndTheLogin(t *testing.T) {
+	l, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	state := strings.Repeat("b", 32)
+	base := "http://" + l.Addr().String() + "/callback"
+	done := make(chan struct{})
+	go func() {
+		serveCallback(ctx, cancel, l, state, base, 0)
+		close(done)
+	}()
+
+	get := func(query string) (int, string) {
+		t.Helper()
+		res, err := http.Get(base + query)
+		if err != nil {
+			t.Fatalf("callback %q: %v", query, err)
+		}
+		defer res.Body.Close()
+		b, _ := io.ReadAll(res.Body)
+		return res.StatusCode, string(b)
+	}
+	for _, q := range []string{"", "?code=c&state=WRONG"} {
+		if code, body := get(q); code != http.StatusBadRequest || !strings.Contains(body, "驗證失敗") {
+			t.Fatalf("callback %q = %d %s", q, code, body)
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("callback %q ended the login", q)
+		}
+	}
+
+	// The real callback is still answered, and ends the flow.
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer srv.Close()
+	t.Setenv("MOGUGI_AUTH_BASE_URL", srv.URL)
+	if code, body := get("?code=c&state=" + state); code != http.StatusOK || !strings.Contains(body, "沒有權限") {
+		t.Fatalf("real callback = %d %s", code, body)
+	}
+	select {
+	case <-done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("listener still open after the real callback")
+	}
+}
+
+func TestStartRejectsOtherOrigins(t *testing.T) {
+	for _, c := range []struct {
+		name, method, host, origin string
+		status                     int
+	}{
+		{"other site", http.MethodPost, "127.0.0.1:8030", "https://evil.example", http.StatusForbidden},
+		{"other local port", http.MethodPost, "127.0.0.1:8030", "http://127.0.0.1:9999", http.StatusForbidden},
+		{"opaque origin", http.MethodPost, "127.0.0.1:8030", "null", http.StatusForbidden},
+		{"no origin", http.MethodPost, "127.0.0.1:8030", "", http.StatusForbidden},
+		{"rebound host", http.MethodPost, "evil.example:8030", "http://evil.example:8030", http.StatusForbidden},
+		{"image tag", http.MethodGet, "127.0.0.1:8030", "", http.StatusMethodNotAllowed},
+	} {
+		ctx, cancel := context.WithCancel(context.Background())
+		currentOAuth.replace(cancel)
+		r := httptest.NewRequest(c.method, "/api/license/oauth/start", nil)
+		r.Host = c.host
+		if c.origin != "" {
+			r.Header.Set("Origin", c.origin)
+		}
+		w := httptest.NewRecorder()
+		httpHandlerLicenseOAuthStart(w, r)
+		if w.Code != c.status {
+			t.Errorf("%s: status %d, want %d", c.name, w.Code, c.status)
+		}
+		if ctx.Err() != nil {
+			t.Errorf("%s: cancelled the login in progress", c.name)
+		}
+		currentOAuth.replace(func() {})
+	}
+}
+
+func TestStartAcceptsOwnFrontends(t *testing.T) {
+	for name, r := range map[string]*http.Request{
+		"browser": startRequest(),
+		"desktop": MarkDesktopRequest(httptest.NewRequest(http.MethodPost, "/api/license/oauth/start", nil)),
+	} {
+		w := httptest.NewRecorder()
+		httpHandlerLicenseOAuthStart(w, r)
+		currentOAuth.replace(func() {})
+		if w.Code != http.StatusOK {
+			t.Errorf("%s: status %d, want 200", name, w.Code)
 		}
 	}
 }

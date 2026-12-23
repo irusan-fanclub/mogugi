@@ -57,6 +57,8 @@ type ClientConnection struct {
 	ServerPort   string
 	LocalPort    string
 	PID          uint32
+
+	localIP string
 }
 
 // nicCache memoizes interface mappings — they are queried by every
@@ -128,9 +130,50 @@ func isWideRune(r rune) bool {
 	return false
 }
 
-// PollClientConnections enumerates all currently ESTABLISHED Client.exe
-// TCP connections and resolves each to a pcap NIC. No filter is applied
-// and no packets are read — this is a fast, side-effect-free probe.
+// taiwanNet is the /24 every Taiwan game, chat and login server is on.
+const taiwanNet = "210.208.80.0/24"
+
+// taiwanPIDs remembers clients seen on taiwanNet, so a Taiwan client between
+// two connections (login, channel change) still counts as open.
+var (
+	taiwanMu   sync.Mutex
+	taiwanPIDs = map[uint32]bool{}
+)
+
+// preferTaiwan drops other regions' clients while a Taiwan client is open:
+// all captured streams feed one game state, so a second region's character
+// would replace the owner, map and party. With no Taiwan client all are kept.
+func preferTaiwan(conns []ClientConnection, seen map[uint32]bool, alive func(uint32) bool) []ClientConnection {
+	for _, c := range conns {
+		if util.ServerNet24(c.ServerIP) == taiwanNet {
+			seen[c.PID] = true
+		}
+	}
+	for pid := range seen {
+		if !alive(pid) {
+			delete(seen, pid)
+		}
+	}
+	if len(seen) == 0 {
+		return conns
+	}
+	var out []ClientConnection
+	for _, c := range conns {
+		if seen[c.PID] {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+func isClientProcess(pid uint32) bool {
+	name, err := processName(pid)
+	return err == nil && strings.EqualFold(name, "Client.exe")
+}
+
+// PollClientConnections enumerates the ESTABLISHED TCP connections of the
+// Client.exe processes to follow (see preferTaiwan) and resolves each to a
+// pcap NIC. No packets are read.
 func PollClientConnections() ([]ClientConnection, error) {
 	rows, err := getTCPRows()
 	if err != nil {
@@ -141,30 +184,25 @@ func PollClientConnections() ([]ClientConnection, error) {
 	// the game isn't running — return early without enumerating NICs
 	// (which logs the full list on first call). Watchdog calls this
 	// every 3s while idle, so the fast-exit matters.
-	type rawConn struct {
-		localIP    string
-		remoteIP   string
-		remotePort uint32
-		localPort  uint32
-		pid        uint32
-	}
-	var raw []rawConn
+	var raw []ClientConnection
 	for _, row := range rows {
 		if row.State != 5 {
 			continue
 		}
-		name, err := processName(row.OwningPID)
-		if err != nil || !strings.EqualFold(name, "Client.exe") {
+		if !isClientProcess(row.OwningPID) {
 			continue
 		}
-		raw = append(raw, rawConn{
+		raw = append(raw, ClientConnection{
 			localIP:    ipv4FromDWORD(row.LocalAddr).String(),
-			remoteIP:   ipv4FromDWORD(row.RemoteAddr).String(),
-			remotePort: row.RemotePort,
-			localPort:  row.LocalPort,
-			pid:        row.OwningPID,
+			ServerIP:   ipv4FromDWORD(row.RemoteAddr).String(),
+			ServerPort: fmt.Sprintf("%d", portFromDWORD(row.RemotePort)),
+			LocalPort:  fmt.Sprintf("%d", portFromDWORD(row.LocalPort)),
+			PID:        row.OwningPID,
 		})
 	}
+	taiwanMu.Lock()
+	raw = preferTaiwan(raw, taiwanPIDs, isClientProcess)
+	taiwanMu.Unlock()
 	if len(raw) == 0 {
 		return nil, nil
 	}
@@ -183,14 +221,8 @@ func PollClientConnections() ([]ClientConnection, error) {
 		if !ok {
 			continue
 		}
-		conns = append(conns, ClientConnection{
-			NicName:      nicName,
-			FriendlyName: friendlyName,
-			ServerIP:     r.remoteIP,
-			ServerPort:   fmt.Sprintf("%d", portFromDWORD(r.remotePort)),
-			LocalPort:    fmt.Sprintf("%d", portFromDWORD(r.localPort)),
-			PID:          r.pid,
-		})
+		r.NicName, r.FriendlyName = nicName, friendlyName
+		conns = append(conns, r)
 	}
 
 	return conns, nil

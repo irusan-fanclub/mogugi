@@ -512,7 +512,8 @@ func ParseEntityAppearPacket(msg Message) (*EntityInfo, error) {
 		msg = msg[1:]
 	}
 
-	// unknown field
+	// Riding related: the rider count, then one entity id per rider. The
+	// mount and every rider carry the list.
 	if len(msg) < 2 {
 		err := fmt.Errorf("entity appear data is too short %v", curPos())
 		logger.Println(err)
@@ -520,23 +521,21 @@ func ParseEntityAppearPacket(msg Message) (*EntityInfo, error) {
 	}
 
 	if msg[1].Type() != MessageElemTypeByte {
-		err := fmt.Errorf("unk3Flag has unexpected type %v", msg[1].Type())
+		err := fmt.Errorf("riderCount has unexpected type %v", msg[1].Type())
 		logger.Println(err)
 		return nil, err
 	}
 
-	unk3Flag := msg[1].Data().(uint8)
+	riderCount := int(msg[1].Data().(uint8))
 	msg = msg[2:]
 
-	if unk3Flag != 0 {
-		if len(msg) < 1 {
-			err := fmt.Errorf("entity appear data is too short %v", curPos())
-			logger.Println(err)
-			return nil, err
-		}
-
-		msg = msg[1:]
+	if len(msg) < riderCount {
+		err := fmt.Errorf("entity appear data is too short %v", curPos())
+		logger.Println(err)
+		return nil, err
 	}
+
+	msg = msg[riderCount:]
 
 	if len(msg) < 7 {
 		err := fmt.Errorf("entity appear data is too short %v", curPos())

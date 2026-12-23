@@ -179,6 +179,23 @@ func (t *eventPublisher) handleParty(p *packet.GamePacket) {
 	}
 }
 
+// forgetParty drops character id's roster at login: 0x8E98 follows if it is
+// still in a party, and nothing says so if the party ended while it was away.
+func (t *eventPublisher) forgetParty(id uint64, at time.Time) {
+	t.Lock()
+	r := t.parties[id]
+	delete(t.parties, id)
+	var e *event.EventParty
+	if r != nil && len(r.members) > 0 && id == t.ownerId {
+		e = t.partyEventLocked(id)
+		e.At = at.Unix()
+	}
+	t.Unlock()
+	if e != nil {
+		t.publish(e)
+	}
+}
+
 // seedSettle is how long an appear waits before it is judged: a map change's
 // appears arrive before its 0x6599, so the region they belong to is known
 // only once the location packet has come.
@@ -190,9 +207,10 @@ type seedCandidate struct {
 }
 
 // noteSeedLocked queues another player's appear for settlePartySeeds while
-// the owner's roster is unknown. Caller holds the lock.
+// the owner's roster is unknown. The owner may be unknown too: the location
+// packet after the appears names it. Caller holds the lock.
 func (t *eventPublisher) noteSeedLocked(e *packet.EntityInfo, at time.Time) {
-	if t.ownerId == 0 || e.Id == t.ownerId || !playerRaceSet[e.RaceId] {
+	if e.Id == t.ownerId || !playerRaceSet[e.RaceId] {
 		return
 	}
 	if r := t.parties[t.ownerId]; r != nil && r.known {
@@ -223,7 +241,7 @@ func (t *eventPublisher) settlePartySeeds(now time.Time) {
 	settled := t.seedPending[:n]
 	t.seedPending = slices.Clone(t.seedPending[n:])
 	var e *event.EventParty
-	if t.lastRegion >= 35000 && t.ownerId != 0 {
+	if t.isDungeonRegionLocked(t.lastRegion) && t.ownerId != 0 {
 		r := t.parties[t.ownerId]
 		if r == nil {
 			r = &partyRoster{}
@@ -233,8 +251,9 @@ func (t *eventPublisher) settlePartySeeds(now time.Time) {
 			t.parties[t.ownerId] = r
 		}
 		changed := false
+		owner := strconv.FormatUint(t.ownerId, 10)
 		for _, c := range settled {
-			if !r.known && r.add(c.m) {
+			if c.m.Id != owner && !r.known && r.add(c.m) {
 				changed = true
 				r.at = c.at.Unix()
 			}

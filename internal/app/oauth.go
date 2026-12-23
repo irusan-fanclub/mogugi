@@ -101,7 +101,16 @@ func newState() (string, error) {
 
 // httpHandlerLicenseOAuthStart binds a callback port, opens a one-shot
 // listener and returns the URL the frontend should open.
-func httpHandlerLicenseOAuthStart(w http.ResponseWriter, _ *http.Request) {
+func httpHandlerLicenseOAuthStart(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodPost {
+		http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+		return
+	}
+	// A start replaces the login in progress, so no other page may send one.
+	if !fromOwnFrontend(r) {
+		http.Error(w, "forbidden", http.StatusForbidden)
+		return
+	}
 	listener, port, err := listenCallback()
 	if err != nil {
 		writeLicenseJSON(w, http.StatusConflict, map[string]any{
@@ -147,8 +156,21 @@ func listenCallback() (net.Listener, int, error) {
 	return nil, 0, fmt.Errorf("all callback ports are in use")
 }
 
+// fromOwnFrontend reports whether r comes from the desktop window or a page
+// this server serves. A named Host other than localhost may be DNS rebinding.
+func fromOwnFrontend(r *http.Request) bool {
+	if fromDesktopWindow(r) {
+		return true
+	}
+	u, err := url.Parse(r.Header.Get("Origin"))
+	if err != nil || u.Scheme != "http" || u.Host == "" || !strings.EqualFold(u.Host, r.Host) {
+		return false
+	}
+	return loopbackHostHeader(u.Host) || net.ParseIP(u.Hostname()) != nil
+}
+
 // serveCallback runs the temporary listener. It closes on the first callback
-// or when the window expires, whichever comes first.
+// with the right state or when the window expires, whichever comes first.
 func serveCallback(ctx context.Context, cancel context.CancelFunc,
 	listener net.Listener, state, redirectURI string, generation uint64) {
 	defer cancel()
@@ -162,8 +184,15 @@ func serveCallback(ctx context.Context, cancel context.CancelFunc,
 			http.NotFound(w, r)
 			return
 		}
-		msg := handleCallback(r, state, redirectURI)
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		// Any page can hit this port, so a wrong state must not end the login.
+		if !stateMatches(r, state) {
+			logger.Println("oauth: state mismatch, still waiting")
+			w.WriteHeader(http.StatusBadRequest)
+			fmt.Fprintf(w, callbackPage, "驗證失敗，請從 mogugi 開啟的授權頁面登入。")
+			return
+		}
+		msg := handleCallback(r, redirectURI)
 		fmt.Fprintf(w, callbackPage, msg)
 		cancel()
 	})
@@ -179,18 +208,14 @@ func serveCallback(ctx context.Context, cancel context.CancelFunc,
 	_ = srv.Serve(listener)
 }
 
-// handleCallback verifies the state, exchanges the code and activates.
+// stateMatches reports whether the callback belongs to the login we started.
+func stateMatches(r *http.Request, want string) bool {
+	return subtle.ConstantTimeCompare([]byte(r.URL.Query().Get("state")), []byte(want)) == 1
+}
+
+// handleCallback exchanges the code and activates.
 // It returns the message to show in the browser tab.
-func handleCallback(r *http.Request, wantState, redirectURI string) string {
-	got := r.URL.Query().Get("state")
-	// Constant-time and length-checked: without a matching state we cannot
-	// tell this code came from the authorisation we started, and any local
-	// process can hit a loopback port.
-	if len(got) != len(wantState) ||
-		subtle.ConstantTimeCompare([]byte(got), []byte(wantState)) != 1 {
-		logger.Println("oauth: state mismatch, discarding callback")
-		return "驗證失敗，請回到 mogugi 重新按一次。"
-	}
+func handleCallback(r *http.Request, redirectURI string) string {
 	code := r.URL.Query().Get("code")
 	if code == "" {
 		if e := r.URL.Query().Get("error"); e != "" {
