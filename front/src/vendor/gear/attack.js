@@ -41,6 +41,16 @@ export function masteryAttack(kind, weaponAttack) {
   return { attackMin: add(0), attackMax: add(1) };
 }
 
+// What the numbers of a kind come from: { skill, vars, codes }, each [min, max]. The larger of the reforges and the echo stone counts, and runes and the
+// talents add. This gives the number of the server exactly, with nothing left over, for a gunslinger, a puppeteer with an echo stone (23002, 17: 26 + 17 = 43),
+// an archer and a class with a melee weapon. No character with an echo stone for the dual gun (194, 195) was seen: that it works like the others is assumed. If it does not, the rest is not 0.
+const WEAPON_SOURCES = {
+  melee: { skill: 23002, vars: ['var1', 'var2'], codes: ['SkillVar1:23002', 'SkillVar2:23002'] },
+  range: { skill: 21001, vars: ['var1', 'var2'], codes: ['SkillVar1:21001', 'SkillVar2:21001'] },
+  dualGun: { skill: 54302, vars: ['var4', 'var5'], codes: ['dualgun_attack_min', 'dualgun_attack_max'] },
+};
+export const weaponSources = (kind) => WEAPON_SOURCES[(MASTERY[kind] ?? ['melee'])[0]] ?? null;
+
 /** What the arcana sync adds to the window. sync: of the arcana definition; row: arcana_level of the current class. → { attack, alchemy, missing } */
 export function syncBonus(sync, kind, row) {
   const found = row?.[sync?.column];

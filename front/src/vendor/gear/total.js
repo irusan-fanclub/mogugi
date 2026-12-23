@@ -8,8 +8,8 @@ import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
-import { rateNames, reforgeTotals } from './rates.js';
-import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
+import { oghamTotals, rateNames, rateSources, reforgeTotals } from './rates.js';
+import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus, weaponSources } from './attack.js';
 import { specialUpgrade } from './special.js';
 import { weaponKind } from './weapon-kind.js';
 
@@ -87,6 +87,27 @@ function farmLabel({ covered, pet }) {
   return pet ? '寵物小屋' : '農場';
 }
 
+/**
+ * The sources of the weapon damage the server sends, which add up to it: [{ label, name, stats }]. Empty when they are not known for the weapon.
+ * They are not counted again: the row has the number of the server.
+ */
+function masteryParts(kind, mastery, gear, data, weaponSet, reforges) {
+  const known = weaponSources(kind);
+  if (!known || !(mastery.attackMin || mastery.attackMax)) return [];
+  const pair = (values) => round(Object.fromEntries(['attackMin', 'attackMax'].map((stat, i) => [stat, values[i]]).filter(([, v]) => Number.isFinite(v) && v)));
+  const row = data.rank(known.skill, gear.skillRanks?.[known.skill], raceOf(gear));
+  const lines = [...wornItems(gear, weaponSet).flatMap(({ item }) => metalwareList(item, data)), ...echoList(gear, data).flatMap((e) => e.awakening)];
+  const nameOf = (code) => lines.find((l) => l.code === code)?.name ?? data.step(code)?.description?.replace(/\s*\([^()]*\)\s*$/, '') ?? code;
+  const each = (label, values) => known.codes.map((code, i) => ({ label: label(code), name: nameOf(code), stats: pair(i ? [0, values[code]] : [values[code], 0]) }));
+  const talents = talentList(gear, data).map((t) => ({ label: '才能等級', name: t.name,
+    stats: pair(known.codes.map((code) => t.unmapped.reduce((n, raw) => n + (raw.startsWith(`${code} `) ? Number(/([-+][\d.]+)$/.exec(raw)?.[1]) || 0 : 0), 0))) }));
+  const parts = [{ label: '技能', name: data.skills[known.skill]?.local_name ?? `#${known.skill}`, stats: pair(known.vars.map((v) => row?.[v])) }, ...talents,
+    ...each((code) => (reforges[code]?.echo ? '回音石' : '細工'), Object.fromEntries(known.codes.map((code) => [code, reforges[code]?.value]))),
+    ...each(() => '歐甘符文', oghamTotals(gear, data))].filter((p) => Object.keys(p.stats).length);
+  const rest = pair(['attackMin', 'attackMax'].map((stat) => mastery[stat] - parts.reduce((n, p) => n + (p.stats[stat] ?? 0), 0)));
+  return Object.keys(rest).length ? [...parts, { label: '', name: '未知差值', stats: rest }] : parts;
+}
+
 /** The rows with the stats of the sync level added to its row, or in a row of their own when there is none. */
 function withSync(rows, sync) {
   if (!sync) return rows;
@@ -153,7 +174,10 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const labelOf = (key) => STATS.find((s) => s.key === key).label;
   // Of the reforges and the echo stones the larger counts for each skill, so the other is marked.
   const names = rateNames(classId);
-  const best = Object.fromEntries(Object.entries(reforgeTotals(gear, data, weaponSet)).filter(([code]) => names[code]).map(([code, b]) => [names[code], b]));
+  const reforges = reforgeTotals(gear, data, weaponSet);
+  const sourceRates = rateSources(classId);
+  const weaponParts = masteryParts(kind, mastery, gear, data, weaponSet, reforges);
+  const best = Object.fromEntries(Object.entries(reforges).filter(([code]) => names[code]).map(([code, b]) => [names[code], b]));
   const stoneRates = (e) => e.awakening.flatMap((a) => (names[a.code] && a.value > 0 ? [{ name: names[a.code], value: a.value }] : []));
   const marked = (rates, echo) => rates.map((r) => (!best[r.name] || (best[r.name].echo === echo && (!echo || best[r.name].value === r.value)) ? r : { ...r, unused: true }));
 
@@ -166,11 +190,12 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       ...sets.map((s) => ({ label: '套裝', name: s.name, stats: statsOf(s.effects) })),
       ...(rarity.length ? [{ label: '裝備等級', name: rarity.map((e) => `${labelOf(e.stat)} ${e.percent}%`).join('、'), stats: statsOf(rarity) }] : [])] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
-    { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), relicRow) },
-    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]), rates: marked(stoneRates(e), true) })) },
+    { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), (r) => ({ ...relicRow(r), rates: sourceRates.relic(r) })) },
+    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]), rates: marked(stoneRates(e), true),
+      awakening: e.awakening.map(({ name, code, level, value, unit = '' }) => ({ name: name ?? code, level, value, unit })) })) },
     { id: 'ogham', name: '歐甘符文', rows: [1, 2, 3, 4, 5].map((slot) => {
       const o = oghams.find((x) => x.slot === slot);
-      return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
+      return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、'), rates: sourceRates.ogham(o) } : empty(`符文 ${slot}`, { slot });
     }) },
     { id: 'aura', name: '威光・星塵', rows: [{ ...itemRow('威光', at(51), gear, data, unmet), ...(at(51)?.item.id === DAGDA.id ? { name: DAGDA.name, finalDamage: DAGDA.percent } : {}) }, itemRow('星塵', at(54), gear, data, unmet)] },
     { id: 'farm', name: '農場物品', rows: farmList(gear, data, manualFarm).map((r) => ({ label: farmLabel(r), covered: r.covered ?? false, key: r.key, itemId: r.itemId, ...plain(r) })) },
@@ -184,11 +209,11 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       ...talentList(gear, data).map((t) => ({ label: `Lv.${t.level}`, ...plain(t) })),
       ...(master ? [{ label: '一代宗師', ...plain(master) }] : [])] },
     { id: 'arcana', name: '秘法同步・覺醒', rows: arcanaRows(gear, data, sync) },
-    { id: 'mastery', name: '武器傷害加成', rows: [{ label: '', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))) }] },
+    { id: 'mastery', name: '武器傷害加成', rows: [{ label: '', name: '手上武器種類的傷害', stats: round(Object.fromEntries(Object.entries(mastery).filter(([, v]) => v))), ...(weaponParts.length && { id: 'weapon', children: weaponParts }) }] },
     // Life, mana and stamina of eweca are worked out from its strength: an assumption.
     { id: 'eweca', name: '艾維卡', rows: [{ label: '', name: '艾維卡的月光', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
-  for (const row of groups.filter((g) => g.id !== 'echo').flatMap((g) => g.rows)) if (row.rates) row.rates = marked(row.rates, false);
+  for (const row of groups.filter((g) => !['echo', 'ogham', 'relic'].includes(g.id)).flatMap((g) => g.rows)) if (row.rates) row.rates = marked(row.rates, false);
   const total = (rows) => round(rows.reduce((sum, r) => {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;
     return sum;

@@ -87,6 +87,7 @@ function toggleAll() {
                     </template>
                     <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
+                    <div v-for="(a, i) in r.awakening" :key="i" class="extra awakening" data-row-awakening>{{ a.name }} {{ a.value }}</div>
                     <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
                   </div>
                 </th>
@@ -144,6 +145,7 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
 .group th, .group td { background: var(--c-surface-2); }
 .unsorted th, .unsorted td, .dim th, .dim td { color: var(--c-text-dim); }
 .extra { margin-left: var(--space-2); font-size: var(--fs-xs); color: var(--c-text-dim); }
+.awakening { margin-left: 0; }
 .warn { margin-bottom: var(--space-3); font-size: var(--fs-sm); color: var(--c-warn); overflow-wrap: anywhere; }
 .toggle {
     display: inline-flex;

@@ -813,6 +813,24 @@ describe('EquipmentTab', () => {
             expect(head('第 2 格')).toContain('沒有寵物');
             expect(head('第 2 格')).not.toContain('寵物小屋（');
         });
+        it('tells the awakenings under the name of an echo stone, and what the weapon damage comes from', async () => {
+            useDb({
+                metalware_realview: [{ ability_code: 'SkillVar2:23002', initial_value: 1, value_per_level: 1, standard: 1, description: '示範最大傷害值 (每1等級增加1)', local_name: '增加' }],
+                skill_rank: [{ skill_id: 23002, race: 'base', skill_level: 18, var1: 13, var2: 26 }],
+                skill: [{ skill_id: 23002, local_name: '示範格鬥' }],
+            });
+            ownerEquipment.value = [worn(62, 1, { metadata: 'MIESBG:4:30;', awakening: [{ code: 155, level: 17, skill: 23002, var: 2 }] }), worn(63, 2)];
+            ownerProfile.value = profile({ skillRanks: { 23002: 18 } });
+            ownerStats.value = panel({ parts: { weaponAttack: { melee: [13, 43] } } });
+            await mountTab();
+            await expandAll();
+            expect(qa('[data-row-awakening]').map(e => e.textContent)).toEqual(['示範最大傷害值 +17']);
+            const toggle = qa('[data-children-toggle]').find(b => b.textContent!.includes('手上武器種類的傷害'))!;
+            toggle.click(); await nextTick();
+            const heads = qa('[data-table] thead th').map(c => c.textContent);
+            expect(qa('[data-child-row]').map(r => [r.children[0].textContent!.trim(), r.children[heads.indexOf('最大傷害')].textContent!.trim()]))
+                .toEqual([['技能示範格鬥', '26'], ['回音石示範最大傷害值', '17']]);
+        });
         it('does not mention the lines that have no column', async () => {
             useDb({ title: [{ title_id: 1, local_name: '示範稱號', effect: ': : SetParamOnEquip(Hurry, +2);' }] });
             ownerProfile.value = profile({ titles: { titleId: 1 } });

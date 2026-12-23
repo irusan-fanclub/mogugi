@@ -54,6 +54,20 @@ export function rateNames(classId) {
 }
 
 /**
+ * { ogham, relic }: a rune or a relic of the lists in bonuses.js => [{ name, value }], the rates of the arcana it raises, by the rules of rateRows()
+ * and with the names of rateNames().
+ */
+export function rateSources(classId) {
+  const defs = arcanaOf(classId).rates ?? [];
+  const names = rateNames(classId);
+  const raised = (fits, value) => [...new Set(defs.filter(fits).map((d) => names[d.code] ?? d.name))].map((name) => ({ name, value: round(value) }));
+  return {
+    ogham: (o) => o.abilities.filter((a) => a.ability_code && Number.isFinite(a.value)).flatMap((a) => raised((d) => (d.oghamCode ?? d.code) === a.ability_code, a.value * oghamFactor(a))),
+    relic: (r) => (Number.isFinite(r.value) ? raised((d) => ofRelic(d, r), r.value) : []),
+  };
+}
+
+/**
  * bullet_storm_damage, xml_shooting_rush_damage and xml_angry_rush_damage (act 2) of itemDB_Weapon.xml (all items of tw v175 looked through, not in gamedata: copy again for a new version). The client multiplies the
  * finished damage by 1 + value / 100, for the bullet storm after its rate cap (v175 0x142AA4A01, 0x142CAA71D; act 2 is checked with packets, iruneko puppet-damage.md). Only these weapons have them.
  */
@@ -134,12 +148,15 @@ export function reforgeTotals(gear, data, weaponSet) {
   return out;
 }
 
-function oghamTotals(gear, data) {
+/** "[*100]" in the text of a rune is the factor from the stored value to the shown one. */
+const oghamFactor = (a) => Number(/\[\*([\d.]+)\]/.exec(a.description)?.[1] ?? 1);
+const ofRelic = (d, r) => r.skillId === d.skill && (!d.relicVar || r.variable === d.relicVar);
+
+export function oghamTotals(gear, data) {
   const out = {};
   for (const a of oghamList(gear, data).flatMap((o) => o.abilities)) {
     if (!a.ability_code) continue;
-    const factor = Number(/\[\*([\d.]+)\]/.exec(a.description)?.[1] ?? 1);
-    out[a.ability_code] = (out[a.ability_code] ?? 0) + a.value * factor;
+    out[a.ability_code] = (out[a.ability_code] ?? 0) + a.value * oghamFactor(a);
   }
   return out;
 }
@@ -169,7 +186,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const ogham = round(oghams[d.oghamCode ?? d.code] ?? 0);
     const circle = Number(manual[d.circle] ?? circles?.values[d.circle]) || 0;
     const circleUnread = d.circle && circles && manual[d.circle] === undefined && circles.values[d.circle] === undefined ? circles.missing : [];
-    const relic = relics.filter((r) => r.skillId === d.skill && (!d.relicVar || r.variable === d.relicVar)).reduce((n, r) => n + (r.value ?? 0), 0);
+    const relic = relics.filter((r) => ofRelic(d, r)).reduce((n, r) => n + (r.value ?? 0), 0);
     const ergs = [...(d.darkErg ? [d.darkErg].flat().map((set) => ergValue(main, data, { set, dark: true })) : []), ...(d.erg ? [ergValue(main, data, d.erg)] : [])];
     const erg = ergs.reduce((n, e) => n + e.value, 0);
     const weapon = weaponOwn(main?.id)[d.weapon] ?? 0;
