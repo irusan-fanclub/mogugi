@@ -8,8 +8,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/license"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/license"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // ReplayFile selects file replay instead of live capture.

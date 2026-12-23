@@ -14,7 +14,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 // interfaceAddrs is the local address source; a variable for tests.

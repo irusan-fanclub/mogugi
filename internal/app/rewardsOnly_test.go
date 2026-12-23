@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // dungeonInfoPacket builds a 0x9470 shaped like the v174 capture.

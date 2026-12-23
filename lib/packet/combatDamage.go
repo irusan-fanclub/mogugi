@@ -23,8 +23,8 @@ const combatHitBlockSize = 32
 // CombatHitKeyHex and CombatHitIVHex are the AES-256 key (raw bytes, hex) and
 // CBC IV (hex) of encrypted hit damage, injected at build time:
 //
-//	-ldflags "-X github.com/irusan-fanclub/mogugi/lib/packet.CombatHitKeyHex=<hex>
-//	          -X github.com/irusan-fanclub/mogugi/lib/packet.CombatHitIVHex=<hex>"
+//	-ldflags "-X github.com/mickey9910326/mogugi/lib/packet.CombatHitKeyHex=<hex>
+//	          -X github.com/mickey9910326/mogugi/lib/packet.CombatHitIVHex=<hex>"
 //
 // build.ps1 / release.ps1 / dev-run.ps1 read them from the environment or
 // protocol-keys.txt (see keys-lib.ps1). Recheck both on every client update.

@@ -14,8 +14,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 // dungeonLogDirPath is the output dir for dungeon-event ndjson. A variable

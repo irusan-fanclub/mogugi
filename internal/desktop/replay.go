@@ -1,7 +1,7 @@
 package desktop
 
 import (
-	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/app"
 	"github.com/wailsapp/wails/v3/pkg/application"
 )
 

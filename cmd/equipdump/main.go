@@ -9,7 +9,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 const opItemRecordSingle packet.OpCode = 0x5BD4

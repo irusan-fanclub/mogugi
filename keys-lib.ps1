@@ -16,7 +16,7 @@ function Get-LicenseLDFlag {
         throw "$Path must define PublicKeyHex=<hex> and MacKeyHex=<hex>"
     }
 
-    $pkg = "github.com/irusan-fanclub/mogugi/lib/license"
+    $pkg = "github.com/mickey9910326/mogugi/lib/license"
     [pscustomobject]@{
         LDFlag = "-X $pkg.PublicKeyHex=$($vals.PublicKeyHex) -X $pkg.MacKeyHex=$($vals.MacKeyHex)"
     }
@@ -38,7 +38,7 @@ function Get-ProtocolLDFlag {
         throw "combat hit keys missing: set MOGUGI_COMBAT_KEY_HEX/MOGUGI_COMBAT_IV_HEX or put CombatHitKeyHex=<64 hex> and CombatHitIVHex=<32 hex> in $Path"
     }
 
-    $pkg = "github.com/irusan-fanclub/mogugi/lib/packet"
+    $pkg = "github.com/mickey9910326/mogugi/lib/packet"
     [pscustomobject]@{
         LDFlag = "-X $pkg.CombatHitKeyHex=$($vals.CombatHitKeyHex) -X $pkg.CombatHitIVHex=$($vals.CombatHitIVHex)"
     }

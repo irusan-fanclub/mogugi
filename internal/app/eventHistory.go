@@ -1,6 +1,6 @@
 package app
 
-import "github.com/irusan-fanclub/mogugi/lib/event"
+import "github.com/mickey9910326/mogugi/lib/event"
 
 const (
 	historyChunkEvents = 2000

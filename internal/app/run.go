@@ -12,11 +12,11 @@ import (
 	"time"
 
 	"github.com/gopacket/gopacket/pcap"
-	"github.com/irusan-fanclub/mogugi/lib/clientver"
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
-	"github.com/irusan-fanclub/mogugi/lib/pcaputil"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/clientver"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/pcaputil"
+	"github.com/mickey9910326/mogugi/lib/util"
 	"golang.org/x/net/websocket"
 )
 
@@ -30,7 +30,7 @@ var staticFiles embed.FS
 
 // Version is the build version. Override at link time via:
 //
-//	go build -ldflags "-X github.com/irusan-fanclub/mogugi/internal/app.Version=x.y.z"
+//	go build -ldflags "-X github.com/mickey9910326/mogugi/internal/app.Version=x.y.z"
 var Version = "0.7.3"
 
 var logger = util.NewLogger("mogugi")

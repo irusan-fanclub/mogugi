@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/app"
 )
 
 type fakeOverlay struct {

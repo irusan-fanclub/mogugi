@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 func TestBagPocketRoundTripsThroughStore(t *testing.T) {

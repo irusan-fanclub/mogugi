@@ -6,8 +6,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
-	"github.com/irusan-fanclub/mogugi/lib/license"
+	"github.com/mickey9910326/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/lib/license"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/w32"

@@ -4,8 +4,8 @@ import (
 	"reflect"
 	"strconv"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // ownerProfileEventLocked wraps the cached profile. Caller holds t.Lock and

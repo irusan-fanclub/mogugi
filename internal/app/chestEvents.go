@@ -9,8 +9,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // A chest's items arrive within 0-3 ms of its open; 10 ms keeps a margin.

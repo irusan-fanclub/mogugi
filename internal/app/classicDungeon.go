@@ -3,7 +3,7 @@ package app
 import (
 	"strings"
 
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // classicDungeon is the own character's classic-dungeon instance from 0x9470:

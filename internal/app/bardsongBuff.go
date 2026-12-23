@@ -5,8 +5,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // bardsongCCId is the synthetic condition id for 戰吼; the game sends no real

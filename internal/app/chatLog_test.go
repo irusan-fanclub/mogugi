@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/event"
 )
 
 func chatTestDir(t *testing.T) {

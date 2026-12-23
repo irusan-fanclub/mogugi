@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // itemEntry builds one [Long eid][Byte 2][Bin 80] record with the given

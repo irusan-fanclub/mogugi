@@ -15,7 +15,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/license"
+	"github.com/mickey9910326/mogugi/lib/license"
 )
 
 // Discord OAuth2 activation.

@@ -15,8 +15,8 @@ import (
 	"unsafe"
 
 	"github.com/gopacket/gopacket/pcap"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/util"
 	"golang.org/x/sys/windows"
 )
 

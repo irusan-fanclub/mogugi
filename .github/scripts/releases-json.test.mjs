@@ -8,7 +8,7 @@ function gh(tag, published_at, extra = {}) {
   const v = tag.slice(1);
   return {
     tag_name: tag, published_at, draft: false, prerelease: false, body: `notes ${tag}`,
-    html_url: `https://github.com/irusan-fanclub/mogugi/releases/tag/${tag}`,
+    html_url: `https://github.com/mickey9910326/mogugi/releases/tag/${tag}`,
     assets: [{ name: `mogugi_${v}.exe` }, { name: `mogugi_${v}.zip` }, { name: 'checksums.txt' }],
     ...extra,
   };
@@ -56,7 +56,7 @@ test('keeps body and github url, stamps schema and time', () => {
   assert.equal(out.generatedAt, '2026-11-07T00:00:00.000Z');
   assert.equal(out.releases[0].body, '### x\n- <b>');
   assert.equal(out.releases[0].publishedAt, '2026-11-05T16:57:54Z');
-  assert.equal(out.releases[0].url, 'https://github.com/irusan-fanclub/mogugi/releases/tag/v0.6.1');
+  assert.equal(out.releases[0].url, 'https://github.com/mickey9910326/mogugi/releases/tag/v0.6.1');
 });
 
 test('null body becomes empty string', () => {

@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
-	"github.com/irusan-fanclub/mogugi/internal/desktop"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/desktop"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 func main() {

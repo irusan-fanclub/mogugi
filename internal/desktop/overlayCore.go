@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/app"
 )
 
 // OverlayStateMsg is the overlay:state payload; it matches the TS OverlayState.

@@ -4,7 +4,7 @@ import (
 	"math"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 func TestServerClockObserve(t *testing.T) {

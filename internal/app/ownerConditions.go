@@ -8,9 +8,9 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 // Changes arrive up to 199 times a second, mostly re-adding what is there.

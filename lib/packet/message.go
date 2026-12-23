@@ -7,7 +7,7 @@ import (
 	"io"
 	"math"
 
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 var be = binary.BigEndian

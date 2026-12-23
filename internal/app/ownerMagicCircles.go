@@ -1,8 +1,8 @@
 package app
 
 import (
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // magicCircleSets is the last 0x5BEB; another character's login leaves it unused.

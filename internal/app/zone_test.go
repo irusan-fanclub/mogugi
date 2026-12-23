@@ -4,8 +4,8 @@ import (
 	"context"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 // zonesOf returns the InDungeon values of every zone event the client received.

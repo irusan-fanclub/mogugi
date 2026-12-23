@@ -13,7 +13,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/app"
 )
 
 const usage = `mogugireplay — mogugi 封包重播開發工具

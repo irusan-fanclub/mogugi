@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/event"
 )
 
 // openDungeonFileName is the basename of the run file currently being

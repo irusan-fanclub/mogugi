@@ -12,7 +12,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 func writeSized(t *testing.T, path string, n int) {

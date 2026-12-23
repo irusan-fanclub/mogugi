@@ -18,7 +18,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/update"
+	"github.com/mickey9910326/mogugi/lib/update"
 )
 
 // ReleaseBuild is set to "1" by release.ps1 via ldflags; other builds only

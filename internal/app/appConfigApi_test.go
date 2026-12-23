@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/event"
 )
 
 // withAppConfigDir points the config file at a temp dir and resets the

@@ -11,7 +11,7 @@ import (
 	"os"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/event"
 )
 
 // backlogGiveUp bounds how long replay waits on a client that never drains.

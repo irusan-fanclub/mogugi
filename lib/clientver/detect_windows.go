@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/irusan-fanclub/mogugi/lib/pcaputil"
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/pcaputil"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 var logger = util.NewLogger("clientver")

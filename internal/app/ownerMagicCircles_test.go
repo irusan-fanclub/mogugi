@@ -11,7 +11,7 @@ import (
 	"time"
 	"unicode/utf16"
 
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 func magicSetsPacket(owner uint64, at int64, id0 string) *packet.GamePacket {

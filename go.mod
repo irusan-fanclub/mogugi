@@ -1,4 +1,4 @@
-module github.com/irusan-fanclub/mogugi
+module github.com/mickey9910326/mogugi
 
 go 1.25.0
 

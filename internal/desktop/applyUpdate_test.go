@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/update"
+	"github.com/mickey9910326/mogugi/lib/update"
 	"golang.org/x/sys/windows"
 )
 

@@ -3,7 +3,7 @@ package packet
 import (
 	"fmt"
 
-	"github.com/irusan-fanclub/mogugi/lib/util"
+	"github.com/mickey9910326/mogugi/lib/util"
 )
 
 type CharacterConditionPacket struct {

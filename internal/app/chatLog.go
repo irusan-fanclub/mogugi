@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/event"
 )
 
 const chatSearchMax = 500

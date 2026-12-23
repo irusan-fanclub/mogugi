@@ -5,8 +5,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/lib/event"
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/event"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 func bardsongPulseAt(at time.Time, performer uint64, sub uint8, targets ...uint64) *packet.GamePacket {

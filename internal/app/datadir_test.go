@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/irusan-fanclub/mogugi/lib/license"
+	"github.com/mickey9910326/mogugi/lib/license"
 )
 
 func TestDataDirEnv(t *testing.T) {

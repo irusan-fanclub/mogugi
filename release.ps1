@@ -269,7 +269,7 @@ try {
 $binDir = "bin"
 if (-not (Test-Path $binDir)) { New-Item -ItemType Directory -Path $binDir | Out-Null }
 
-$ldflags = "-s -w -H windowsgui -X github.com/irusan-fanclub/mogugi/internal/app.Version=$Version -X github.com/irusan-fanclub/mogugi/internal/app.ReleaseBuild=1 $($lic.LDFlag) $($proto.LDFlag)"
+$ldflags = "-s -w -H windowsgui -X github.com/mickey9910326/mogugi/internal/app.Version=$Version -X github.com/mickey9910326/mogugi/internal/app.ReleaseBuild=1 $($lic.LDFlag) $($proto.LDFlag)"
 $apiBin  = "$binDir/mogugi.exe"
 
 go build -ldflags $ldflags -trimpath -o $apiBin ./cmd/mogugi

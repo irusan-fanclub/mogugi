@@ -3,7 +3,7 @@ package app
 import (
 	"sync/atomic"
 
-	"github.com/irusan-fanclub/mogugi/lib/pcaputil"
+	"github.com/mickey9910326/mogugi/lib/pcaputil"
 )
 
 // Taiwan channel-server IPs (port 11022), per iruneko

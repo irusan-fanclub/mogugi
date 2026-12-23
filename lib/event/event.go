@@ -3,7 +3,7 @@ package event
 import (
 	"encoding/json"
 
-	"github.com/irusan-fanclub/mogugi/lib/packet"
+	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
 type EventId int16

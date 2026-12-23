@@ -5,7 +5,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/internal/desktop"
+	"github.com/mickey9910326/mogugi/internal/desktop"
 )
 
 const (

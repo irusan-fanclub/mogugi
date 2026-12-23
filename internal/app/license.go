@@ -4,7 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 
-	"github.com/irusan-fanclub/mogugi/lib/license"
+	"github.com/mickey9910326/mogugi/lib/license"
 )
 
 // requireLicense wraps data endpoints: returns 403 if the license is not activated.

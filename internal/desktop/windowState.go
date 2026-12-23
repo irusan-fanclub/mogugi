@@ -4,7 +4,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/irusan-fanclub/mogugi/internal/app"
+	"github.com/mickey9910326/mogugi/internal/app"
 )
 
 type windowState = app.WindowState
