@@ -133,7 +133,7 @@ function echoDetail(stone) {
   return {
     label: '回音石', name: `回音石（${STONE[stone.colour] ?? '—'}）`, sub: stone.level ? `${stone.level} 級` : '',
     sections: [section('固有能力', stone.effects.length ? statRows(sumEffects(stone.effects)) : [{ text: '代碼讀不到固有能力，沒有計入。' }]),
-      section('覺醒能力', stone.awakening.map(lineRow))],
+      section('覺醒能力', stone.awakening.map((a) => ({ ...lineRow(a), ...(a.value !== null && { value: `${signed(a.value)}${a.unit ?? ''}` }) })))],
   };
 }
 
