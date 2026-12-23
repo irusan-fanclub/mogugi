@@ -3,6 +3,7 @@ package packet
 import (
 	"encoding/json"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -298,13 +299,15 @@ func TestParseOwnerProfile_NoAwakeningExpBeforeV175(t *testing.T) {
 	}
 }
 
-// Ego-weapon tags seen on live v175 snapshots: 0x08 carries a Float, 0x0B a Byte.
+// Ego-weapon tags seen on live snapshots, each with the values it carries.
 func TestParseOwnerProfile_EgoTags(t *testing.T) {
+	t.Run("0x00", func(t *testing.T) { testEgoTag(t, 0x00, NewMessageElemInt(50), NewMessageElemInt(10)) })
+	t.Run("0x0D", func(t *testing.T) { testEgoTag(t, 0x0D) })
 	t.Run("0x08", func(t *testing.T) { testEgoTag(t, 0x08, NewMessageElemFloat(1.5)) })
 	t.Run("0x0B", func(t *testing.T) { testEgoTag(t, 0x0B, NewMessageElemByte(1)) })
 }
 
-func testEgoTag(t *testing.T, value uint16, payload IMessageElem) {
+func testEgoTag(t *testing.T, value uint16, payload ...IMessageElem) {
 	t.Helper()
 	old, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
 	tag := -1
@@ -318,7 +321,8 @@ func testEgoTag(t *testing.T, value uint16, payload IMessageElem) {
 		t.Fatal("ego tag not found in fixture")
 	}
 	msg := append(Message(nil), old[:tag]...)
-	msg = append(msg, NewMessageElemShort(value), payload)
+	msg = append(msg, NewMessageElemShort(value))
+	msg = append(msg, payload...)
 	msg = append(msg, old[tag+1:]...)
 	p, err := ParseOwnerProfile(asV175(t, msg, nil))
 	if err != nil {
@@ -326,6 +330,45 @@ func testEgoTag(t *testing.T, value uint16, payload IMessageElem) {
 	}
 	if p.MultiClass == nil || p.MultiClass.CurrentClassId != 10 {
 		t.Errorf("multiClass = %+v, want current 10", p.MultiClass)
+	}
+}
+
+// A record that starts with 0 carries nothing else, so the list is unread.
+func TestParseOwnerProfile_EmptyEgoRecords(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	at, n := egoList(t, msg)
+	msg = slices.Concat(msg[:at+1], zeroInts(n), msg[at+1+17*n:])
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if p.EgoWeapons != nil {
+		t.Errorf("ego weapons = %+v, want nil", p.EgoWeapons)
+	}
+}
+
+// The count between CShapeShiftComponent and the next list has 7-cell records.
+func TestParseOwnerProfile_Feature395Records(t *testing.T) {
+	msg, _ := loadFixture(t, "testdata/0x5209_profile_tw166_giant.json")
+	whole, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	// Two empty lists, then "iqqSbi", then the 20 entries of CRegisterComponent.
+	ego, _ := egoList(t, msg)
+	at := ego - 5 - 1 - 2*20 - 6 - 2
+	if v, ok := msg[at].Data().(uint32); !ok || v != 0 {
+		t.Fatalf("element %d = %v, want an empty list", at, msg[at])
+	}
+	record := Message{NewMessageElemInt(175), NewMessageElemByte(1), NewMessageElemInt(3100), NewMessageElemInt(1),
+		NewMessageElemInt(2), NewMessageElemInt(15000), NewMessageElemInt(410005)}
+	msg = slices.Concat(msg[:at], Message{NewMessageElemInt(2)}, record, record, msg[at+1:])
+	p, err := ParseOwnerProfile(msg)
+	if err != nil {
+		t.Fatalf("ParseOwnerProfile: %v", err)
+	}
+	if !reflect.DeepEqual(p, whole) {
+		t.Error("the records changed the rest of the profile")
 	}
 }
 
