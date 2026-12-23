@@ -327,8 +327,8 @@ describe('EquipmentTab', () => {
             expect(source('circles').textContent).toContain('第 2 組，3 個效果');
             expect(qa('[data-circle-set]').map(e => [e.querySelector('h4')!.textContent, ...[...e.querySelectorAll('[data-circle]')].map(c => c.textContent)]))
                 .toEqual([
-                    ['第 2 組', '第一幕增加 40%10 級', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
-                    ['第 1 組', '毒雲增加 40%10 級'],
+                    ['第 2 組', '第一幕增加40%等級10', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
+                    ['第 1 組', '毒雲增加40%等級10'],
                 ]);
             expect(detail()).toContain('組合取自登入時（2026-01-02 03:04），改過的話要重新登入');
             expect(totals()).toEqual(before);
@@ -369,7 +369,7 @@ describe('EquipmentTab', () => {
             ownerProfile.value = profile();
             ownerFarm.value = { recorded: true, count: 1, at: 0, items: [{ facilityId: 1217, metadata: 'EST:1:5;' }] };
             await nextTick();
-            for (const text of ['已記錄 1 件', '魯艾利模型', '力量 7', '意志 6']) expect(detail()).toContain(text);
+            for (const text of ['已記錄 1 件', '魯艾利模型', '力量7', '意志6']) expect(detail()).toContain(text);
             for (const text of ['農場物品', '已記錄 1 件', '力量 7、意志 6']) expect(source('farm').textContent).toContain(text);
             expect(detail()).not.toContain('1217');
         });
@@ -386,8 +386,8 @@ describe('EquipmentTab', () => {
             expect(slots()[0]).toContain('無');
             await select('ogham:2');
             expect(title()).toBe('貝斯');
-            expect(detail()).toContain('等級 3');
-            expect(detail()).toContain('2 個選項');
+            expect(detail()).toContain('等級3');
+            expect(detail()).toContain('選項2 個');
         });
         it('skills: what each gives, and the ranks of the current arcana', async () => {
             openLists('skill');
@@ -403,7 +403,7 @@ describe('EquipmentTab', () => {
             const rows = qa('[data-detail] [data-skill]').map(e => Array.from(e.children, c => c.textContent));
             expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
             expect(source('skill').textContent).toContain('力量 3');
-            expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringMatching(/3 段.*力量 3/)]);
+            expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringMatching(/3 段.*力量3/)]);
         });
         it('title detail lists each title with its stats, leaving out what formats as 0', async () => {
             useDb({ title: [
@@ -417,10 +417,10 @@ describe('EquipmentTab', () => {
             const rows = qa('[data-detail] [data-source-row]').map(e => e.textContent!);
             expect(rows).toHaveLength(2);
             expect(rows[0]).toContain('示範稱號');
-            expect(rows[0]).toContain('力量 34');
+            expect(rows[0]).toContain('力量34');
             expect(rows[0]).not.toContain('敏捷');
             expect(rows[1]).toContain('示範第二');
-            expect(rows[1]).toContain('最大傷害 72');
+            expect(rows[1]).toContain('最大傷害72');
             expect(source('title').textContent).toContain('最大傷害 72、力量 34');
         });
         it('talent and arcana details list their rows', async () => {
@@ -437,12 +437,12 @@ describe('EquipmentTab', () => {
             await mountTab();
             await select('talent');
             expect(detail()).toContain('近距離戰鬥');
-            expect(detail()).toContain('力量 130');
+            expect(detail()).toContain('力量130');
             expect(source('talent').textContent).toContain('…');
             await select('arcana');
             expect(detail()).toContain('元素騎士');
             expect(detail()).toContain('Lv.10');
-            expect(detail()).toContain('力量 11');
+            expect(detail()).toContain('力量11');
             expect(source('arcana').textContent).toContain('力量 11');
         });
         it('lists the other bonuses under the names of the module', async () => {
@@ -467,7 +467,7 @@ describe('EquipmentTab', () => {
             await select('condition');
             expect(title()).toBe('活動增益');
             expect(detail()).toContain('示範活動');
-            expect(detail()).toContain('力量 36');
+            expect(detail()).toContain('力量36');
             ownerConditions.value = []; await nextTick();
             expect(title()).toBe('長劍');
             await select('blessing');
@@ -507,7 +507,7 @@ describe('EquipmentTab', () => {
             expect(source('eweca').textContent).toContain('力量 447、敏捷 3、意志 4…');
             expect(document.querySelector('[data-detail-note]')).toBeNull();
             expect(q('[data-source-row]').textContent!.startsWith('艾維卡的月光')).toBe(true);
-            for (const text of ['力量 447', '敏捷 3', '意志 4', '幸運 5']) expect(detail()).toContain(text);
+            for (const text of ['力量447', '敏捷3', '意志4', '幸運5']) expect(detail()).toContain(text);
             expect(detail()).not.toContain('智力');
         });
         it('shows the off hand of set I from pocket 12 when 14 is empty', async () => {
@@ -535,7 +535,7 @@ describe('EquipmentTab', () => {
             expect(source('totem').getAttribute('aria-pressed')).toBe('true');
             expect(title()).toBe('圖騰');
             const rows = () => qa('[data-detail] [data-source-row]');
-            expect(rows().map(r => r.textContent)).toEqual(['圖騰甲力量 4']);
+            expect(rows().map(r => r.textContent)).toEqual(['圖騰甲力量4']);
             const open = rows()[0].querySelector('button')!;
             expect(document.querySelector('[data-detail] .item-tip')).toBeNull();
             open.click(); await nextTick();
@@ -557,12 +557,12 @@ describe('EquipmentTab', () => {
             await select('totem');
             expect(fold('totem').textContent!.trim()).toBe('各項（2）');
             expect(fold('totem').getAttribute('aria-expanded')).toBe('false');
-            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計秘法額外傷害 1.8%、力量 4');
+            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計秘法額外傷害1.8%力量4');
             expect(qa('[data-detail] [data-source-row]')).toEqual([]);
             fold('totem').click(); await nextTick();
-            expect(qa('[data-detail] [data-source-row]')[1].textContent).toContain('秘法額外傷害 1.8%');
+            expect(qa('[data-detail] [data-source-row]')[1].textContent).toContain('秘法額外傷害1.8%');
             await select('skill');
-            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計力量 3');
+            expect(q('[data-detail] [data-list-sum]').textContent).toBe('合計力量3');
             expect(qa('[data-detail] [data-source-row]')).toEqual([]);
             fold('skill').click(); await nextTick();
             expect(qa('[data-detail] [data-source-row]')).toHaveLength(1);
@@ -768,7 +768,7 @@ describe('EquipmentTab', () => {
             // It is no stat, so the stat panel does not have it; the detail of its source does.
             expect(document.querySelector('[data-stat="critCap"]')).toBeNull();
             q('[data-source="arcana"]').click(); await nextTick();
-            expect(q('[data-detail]').textContent).toContain('合計暴擊率上限 14%');
+            expect(q('[data-detail]').textContent).toContain('合計暴擊率上限14%');
             q('[data-source="farm"]').click(); await nextTick();
             expect(q('[data-detail]').textContent).not.toContain('暴擊率上限');
             q('[data-source="arcana"]').click(); await nextTick();

@@ -8,11 +8,12 @@ import type { ownerProfile } from '@/protocols';
 import { farmText, skillRankLabel, type FarmRecord } from '@/lib/characterInfo';
 import { slotLabel } from '@/lib/equipBoard';
 import { isDimmed, type GearGroup, type GearRow } from '@/lib/gearModel';
-import { statLines } from '@/lib/gearStats';
+import { statRows } from '@/lib/gearStats';
 import { FOLDED_LISTS } from '@/vendor/gear/folds.js';
 import type { Tip } from '@/lib/itemTooltip';
 import ItemTip from '../../ui/ItemTip.vue';
 import FoldedList from './FoldedList.vue';
+import StatLines from './StatLines.vue';
 
 // The full content of the selected source: a row (worn slot, rune, totem) or a whole group.
 const props = defineProps<{
@@ -47,17 +48,23 @@ function lineName(r: GearRow): string {
     if (kind.value === 'totem') return r.name ?? r.label;
     return [r.label, r.name].filter(Boolean).join('　');
 }
-/** A farm row that is out says why; a house slot needs no stats beside its name. */
-function effect(r: GearRow): string {
-    if (kind.value === 'farm' && (r.state || r.pet)) return [...(r.state ? [r.state] : []), ...statLines({}, r.critCap)].join('、');
-    return [...statLines(r.stats, r.critCap), ...(r.extra ? [r.extra] : [])].join('、') || '—';
-}
+/** The name of a house slot ends in its effect, like `第 1 格：力量 +5`. */
+const SLOT_EFFECT = /^(.+)：(.+?)\s*([+-][\d.]+%?)$/;
 function line(r: GearRow) {
+    const slot = r.pet ? SLOT_EFFECT.exec(lineName(r)) : null;
+    // A farm row that is out says why instead of its stats.
+    const stats = r.pet || (kind.value === 'farm' && r.state) ? {} : r.stats;
+    const [, extra, times] = /^(.+) (\S+)$/.exec(r.extra ?? '') ?? [];
+    const lines = [
+        ...(slot ? [{ label: slot[2]!, value: slot[3]! }] : []),
+        ...statRows(stats, r.critCap),
+        ...(extra ? [{ label: extra, value: times! }] : []),
+    ];
     return {
         key: r.key,
-        name: lineName(r),
-        effect: effect(r),
-        state: !!r.state,
+        name: slot?.[1] ?? lineName(r),
+        lines,
+        state: r.state ?? (lines.length || r.pet ? '' : '—'),
         dim: isDimmed(props.group!.id, r),
         tip: kind.value === 'totem' ? props.totemTips?.[r.key] : undefined,
     };
@@ -87,14 +94,14 @@ const folded = computed(() => {
     <div class="title" data-detail-title>{{ title }}</div>
 
     <template v-if="kind === 'p'">
-      <div v-if="row?.note" data-note>{{ row.note }}</div>
+      <div v-if="row?.note" class="line" data-note><span>{{ row.note.label }}</span><span class="num">{{ row.note.value }}</span></div>
       <ItemTip v-if="tip" :tip="tip" />
       <div v-else-if="row!.name === null" class="dim">{{ worn ? '無' : '—' }}</div>
       <template v-if="row?.awakening">
         <h4>覺醒能力</h4>
-        <div v-for="(a, i) in row.awakening" :key="`awake:${i}`" class="line" data-awakening>
-          <span>{{ a.name }}<span class="dim">　等級 {{ a.level }}</span></span>
-          <span>{{ a.value }}</span>
+        <div v-for="(a, i) in row.awakening" :key="`awake:${i}`" class="item" data-awakening>
+          <div class="line"><span>{{ a.name }}</span><span class="num">{{ a.value }}</span></div>
+          <StatLines :lines="[{ label: '等級', value: `${a.level}` }]" />
         </div>
       </template>
       <div v-for="(t, i) in row?.inactive" :key="`off:${i}`" class="dim" data-condition>條件不符合，沒有生效{{ t && `：${t}` }}</div>
@@ -103,9 +110,11 @@ const folded = computed(() => {
     <template v-else-if="kind === 'ogham'">
       <div v-if="!runes" class="dim">—</div>
       <template v-else-if="rune">
-        <div>等級 {{ rune.level }}</div>
-        <div class="dim">{{ rune.options.filter(o => o).length }} 個選項</div>
-        <div v-for="line in statLines(row!.stats)" :key="line">{{ line }}</div>
+        <StatLines :lines="[
+          { label: '等級', value: `${rune.level}` },
+          { label: '選項', value: `${rune.options.filter(o => o).length} 個` },
+          ...statRows(row!.stats),
+        ]" />
       </template>
       <div v-else class="dim">無</div>
     </template>
@@ -119,12 +128,15 @@ const folded = computed(() => {
         <template v-for="s in sections" :key="s.heading">
           <h4 v-if="s.heading">{{ s.heading }}</h4>
           <template v-for="r in s.rows" :key="r.key">
-            <div class="line" :class="{ dim: r.dim }" data-source-row>
-              <button v-if="r.tip" type="button" class="open" :aria-expanded="openTips.has(r.key)" @click="toggleTip(r.key)">
-                <i class="mdi" :class="openTips.has(r.key) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ r.name }}
-              </button>
-              <span v-else>{{ r.name }}</span>
-              <span :class="{ dim: r.state }">{{ r.effect }}</span>
+            <div class="item" :class="{ dim: r.dim }" data-source-row>
+              <div class="line">
+                <button v-if="r.tip" type="button" class="open" :aria-expanded="openTips.has(r.key)" @click="toggleTip(r.key)">
+                  <i class="mdi" :class="openTips.has(r.key) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />{{ r.name }}
+                </button>
+                <span v-else>{{ r.name }}</span>
+                <span v-if="r.state" class="dim">{{ r.state }}</span>
+              </div>
+              <StatLines :lines="r.lines" />
             </div>
             <ItemTip v-if="r.tip && openTips.has(r.key)" :tip="r.tip" />
           </template>
@@ -149,6 +161,8 @@ const folded = computed(() => {
     padding: var(--space-1) 0; overflow-wrap: anywhere;
 }
 h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weight: normal; color: var(--c-text-dim); }
+.item { padding-bottom: var(--space-2); }
+.num { font-family: var(--font-num); }
 .dim { color: var(--c-text-dim); }
 .open { display: inline-flex; align-items: center; gap: var(--space-2); padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .open:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }

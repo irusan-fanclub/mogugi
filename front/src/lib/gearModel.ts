@@ -46,7 +46,7 @@ export interface GearRow {
     /** What it gives besides stats, like a multiplier of the finished damage. */
     extra?: string;
     /** On a worn item: its multiplier of the finished damage or that its time is over, or the level of a relic. */
-    note?: string;
+    note?: { label: string; value: string };
     /** Awakenings of an echo stone, those without a stat column too; absent when it has none. */
     awakening?: { name: string; value: string; level: number }[];
     /** Why a farm row gives nothing, in short. */
@@ -226,11 +226,12 @@ function finalLines(list: FinalDamage[]): GearModel['finalDamage'] {
 /** main: the pocket of the main hand, the only one whose artisan bonus counts. */
 function addFinalNote(row: GearRow, gear: Gear, main: number) {
     const item = gear.items?.find(e => e.pocket === row.pocket)?.item;
-    if (item?.id === DAGDA.id) row.note = `所有攻擊　最終傷害 ${times(DAGDA.percent)}`;
+    if (item?.id === DAGDA.id) row.note = { label: '所有攻擊　最終傷害', value: times(DAGDA.percent) };
     const artisan = row.pocket === main ? artisanDamage(item, gear.capturedAt) : null;
     if (!artisan) return;
-    row.note = `${ARTISAN}　` + (artisan.active
-        ? `最終傷害 ${times(artisan.percent)}（到 ${artisan.until}）` : `已過期（${artisan.until.slice(0, 10)}）`);
+    row.note = artisan.active
+        ? { label: `${ARTISAN}　最終傷害（到 ${artisan.until}）`, value: times(artisan.percent) }
+        : { label: ARTISAN, value: `已過期（${artisan.until.slice(0, 10)}）` };
 }
 
 /** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
@@ -279,7 +280,7 @@ export function gearModel(input: GearInput, tables: Pick<GearTables, 'data'>, se
     });
     for (const { pocket, value, level } of relicList(gear, tables.data)) {
         const row = groups.find(g => g.id === 'relic')?.rows.find(r => r.key === `p:${pocket}`);
-        if (row && value !== null) row.note = level === null ? '等級不明' : `等級 ${level}`;
+        if (row && value !== null) row.note = { label: '等級', value: level === null ? '不明' : `${level}` };
     }
     for (const { pocket, awakening } of echoList(gear, tables.data)) {
         const row = groups.find(g => g.id === 'echo')?.rows.find(r => r.key === `p:${pocket}`);

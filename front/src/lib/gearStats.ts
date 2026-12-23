@@ -45,11 +45,14 @@ export function fmtStat(key: GearStatKey, v: number | null | undefined): string 
     return GEAR_COLUMNS.find(c => c.key === key)!.percent ? `${Math.round(shown * 10) / 10}%` : `${shown}`;
 }
 
-/** "label value" per stat, in column order, then the cap of the critical rate; what formats as 0 is left out. */
-export function statLines(stats: Partial<Record<GearStatKey, number>>, critCap?: number | null): string[] {
-    const lines = GEAR_COLUMNS.flatMap(({ key, label }) => {
+/** The stats in column order, then the cap of the critical rate; what formats as 0 is left out. */
+export function statRows(stats: Partial<Record<GearStatKey, number>>, critCap?: number | null): { label: string; value: string }[] {
+    const rows = GEAR_COLUMNS.flatMap(({ key, label }) => {
         const text = fmtStat(key, stats[key]);
-        return text === '—' || text === '0' || text === '0%' ? [] : [`${label} ${text}`];
+        return text === '—' || text === '0' || text === '0%' ? [] : [{ label, value: text }];
     });
-    return critCap ? [...lines, `暴擊率上限 ${critCap}%`] : lines;
+    return critCap ? [...rows, { label: '暴擊率上限', value: `${critCap}%` }] : rows;
 }
+
+/** The same as "label value" texts, for a summary on one line. */
+export const statLines = (stats: Partial<Record<GearStatKey, number>>) => statRows(stats).map(r => `${r.label} ${r.value}`);
