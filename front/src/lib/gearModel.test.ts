@@ -249,7 +249,7 @@ describe('gearModel', () => {
         const relic = (pocket: number, value: number) =>
             ({ pocket, eid: `e${pocket}`, item: { id: 9, metadata: 'IMROM:4:73027;', relicEffects: [{ code: 1, value }] } }) as unknown as ownerEquipmentItem;
         const rows = group(gearModel(input({ equipment: [relic(32, 1350), relic(33, 1351)] }), { data }, 0), 'relic').rows;
-        expect(rows.map(r => r.note)).toEqual(['等級 9', '等級不明', undefined, undefined]);
+        expect(rows.map(r => r.note)).toEqual([{ label: '等級', value: '9' }, { label: '等級', value: '不明' }, undefined, undefined]);
     });
 
     it('adds the blessing stage and the event condition of the gear code', () => {
@@ -299,14 +299,14 @@ describe('gearModel', () => {
                 { label: '優質戰鬥服務', value: '×1.01' }, { label: '最終傷害合計', value: '×1.0923' },
             ]);
             expect(model.totals.extraDamage.value ?? 0).toBe(0);
-            expect(note(model, 10)).toBe('工匠額外傷害　最終傷害 ×1.03（到 2026-12-24 07:00）');
+            expect(note(model, 10)).toEqual({ label: '工匠額外傷害　最終傷害（到 2026-12-24 07:00）', value: '×1.03' });
             expect(note(model, 12)).toBeUndefined();
-            expect(note(model, 51)).toBe('所有攻擊　最終傷害 ×1.05');
+            expect(note(model, 51)).toEqual({ label: '所有攻擊　最終傷害', value: '×1.05' });
         });
         it('does not count the artisan bonus once its time is over, and says so', () => {
             const model = at('2026-12-24T07:00:00+08:00');
             expect(model.finalDamage.map(f => f.label)).toEqual(['達可達的強力威光', '優質戰鬥服務', '最終傷害合計']);
-            expect(note(model, 10)).toBe('工匠額外傷害　已過期（2026-12-24）');
+            expect(note(model, 10)).toEqual({ label: '工匠額外傷害', value: '已過期（2026-12-24）' });
         });
         it('takes the artisan bonus from the main hand of the chosen set only', () => {
             expect(at('2026-12-22T12:00:00+08:00', 1).finalDamage.map(f => f.label)).not.toContain('工匠額外傷害');

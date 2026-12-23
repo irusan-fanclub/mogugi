@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { statLines, type GearStatKey } from '@/lib/gearStats';
+import { statRows, type GearStatKey } from '@/lib/gearStats';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
+import StatLines from './StatLines.vue';
 
 // The single items of a source behind a button, with the sum always in sight. The choice is remembered per source.
 const props = defineProps<{ id: string; count: number; sum: Partial<Record<GearStatKey, number>>; critCap?: number | null }>();
@@ -15,12 +16,15 @@ function toggle() {
     // Read again: another list may have been switched since.
     saveSetting(KEY, [...stored().filter(id => id !== props.id), ...(open.value ? [props.id] : [])]);
 }
-const sumText = computed(() => statLines(props.sum, props.critCap).join('、') || '—');
+const sumRows = computed(() => statRows(props.sum, props.critCap));
 </script>
 
 <template>
   <div>
-    <div class="sum" data-list-sum><span>合計</span><span>{{ sumText }}</span></div>
+    <div data-list-sum>
+      <div class="sum"><span>合計</span><span v-if="!sumRows.length">—</span></div>
+      <StatLines :lines="sumRows" />
+    </div>
     <button type="button" class="toggle" :data-list-fold="id" :aria-expanded="open" @click="toggle">
       <i class="mdi" :class="open ? 'mdi-chevron-down' : 'mdi-chevron-right'" />各項（{{ count }}）
     </button>
@@ -29,9 +33,7 @@ const sumText = computed(() => statLines(props.sum, props.critCap).join('、') |
 </template>
 
 <style scoped>
-.sum { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; overflow-wrap: anywhere; }
-.sum > :first-child { flex: none; }
-.sum > :last-child { text-align: right; }
+.sum { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-1) 0; }
 .toggle {
     display: flex; align-items: center; gap: var(--space-2); width: 100%;
     padding: var(--space-2) 0; border: 0; background: transparent;
