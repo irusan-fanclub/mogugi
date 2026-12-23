@@ -36,7 +36,8 @@ function toggle(id: string) {
     if (!open.value.delete(id)) open.value.add(id);
 }
 function toggleAll() {
-    open.value = new Set(allOpen.value ? [] : props.groups.map(g => g.id));
+    // The rows of the base open one by one only.
+    open.value = new Set(allOpen.value ? [] : [...open.value, ...props.groups.map(g => g.id)]);
 }
 </script>
 
@@ -71,12 +72,19 @@ function toggleAll() {
               <td v-for="c in columns" :key="c.key">{{ cell(c.key, { stats: g.sum, critCap: g.critCap }) }}</td>
             </tr>
             <template v-if="open.has(g.id)">
-              <tr v-for="r in g.rows" :key="r.key" :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
+              <template v-for="r in g.rows" :key="r.key">
+              <tr :class="{ dim: isDimmed(g.id, r) }" data-item-row @contextmenu="$emit('rowMenu', $event, r)">
                 <th>
                   <div class="source child">
+                    <button v-if="r.children" type="button" class="toggle" data-children-toggle :aria-expanded="open.has(r.key)" @click="toggle(r.key)">
+                      <i class="mdi" :class="open.has(r.key) ? 'mdi-chevron-down' : 'mdi-chevron-right'" />
+                      <span v-if="r.label" class="slot">{{ r.label }}</span><span>{{ r.name }}</span>
+                    </button>
+                    <template v-else>
                     <!-- The label of a farm row is long and repeats what its name and state say. -->
                     <span v-if="g.id === 'farm' ? r.name === null : r.label" class="slot">{{ g.id === 'farm' ? '農場' : r.label }}</span>
                     <span v-if="r.name !== null" class="name">{{ r.name }}</span>
+                    </template>
                     <span v-if="r.extra" class="extra">{{ r.extra }}</span>
                     <span v-if="r.state" class="extra">{{ r.state }}</span>
                     <span v-if="r.noFigure" class="extra">缺數值，沒有計入</span>
@@ -84,6 +92,18 @@ function toggleAll() {
                 </th>
                 <td v-for="c in columns" :key="c.key">{{ cell(c.key, r) }}</td>
               </tr>
+              <template v-if="r.children && open.has(r.key)">
+                <tr v-for="(child, i) in r.children" :key="`${r.key}:${i}`" data-child-row>
+                  <th>
+                    <div class="source grandchild">
+                      <span v-if="child.label" class="slot">{{ child.label }}</span>
+                      <span v-if="child.name !== null" class="name">{{ child.name }}</span>
+                    </div>
+                  </th>
+                  <td v-for="c in columns" :key="c.key">{{ cell(c.key, child) }}</td>
+                </tr>
+              </template>
+              </template>
             </template>
           </template>
           <!-- Not a source: it is in no total. -->
@@ -134,11 +154,13 @@ thead th:first-child, tfoot th:first-child { z-index: 3; }
     background: transparent;
     color: var(--c-text);
     font: inherit;
+    text-align: left;
     cursor: pointer;
 }
 .toggle:focus-visible { outline: 1px solid var(--c-accent); outline-offset: 1px; }
 /* A fixed width, so that opening rows does not widen the sticky first column. */
 .source { width: 200px; white-space: normal; overflow-wrap: anywhere; }
 .child { box-sizing: border-box; padding-left: var(--space-5); }
+.grandchild { box-sizing: border-box; padding-left: calc(var(--space-5) * 2); }
 .slot { margin-right: var(--space-3); color: var(--c-text-dim); }
 </style>

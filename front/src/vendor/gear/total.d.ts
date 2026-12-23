@@ -38,8 +38,14 @@ export interface SourceRow {
     finalDamage?: number;
     /** Item rows only: enchant conditions that cannot be told and are counted as met. */
     assumed?: number;
-    /** Arcana skill rates of the reforges. */
-    rates?: { name: string; value: number | null }[];
+    /** Arcana skill rates of the reforges and echo stones. unused: the other of the two gives more, so this counts for nothing. */
+    rates?: { name: string; value: number | null; unused?: boolean }[];
+    /** Rows of the base with children only: level, explo, skill, arcana or sync. */
+    id?: string;
+    /** What a row of the base adds up; counted in the row already. */
+    children?: { label: string; name: string | null; stats: Stats }[];
+    /** Single skills only. */
+    rank?: number;
 }
 
 export interface SourceGroup {

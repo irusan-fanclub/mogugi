@@ -382,7 +382,7 @@ describe('EquipmentTab', () => {
             const rows = qa('[data-detail] [data-skill]').map(e => Array.from(e.children, c => c.textContent));
             expect(rows).toEqual([['示範射擊', '3 段'], ['#59121', '練習']]);
             expect(source('skill').textContent).toContain('力量 3');
-            expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringContaining('力量 3')]);
+            expect(qa('[data-detail] [data-source-row]').map(e => e.textContent!)).toEqual([expect.stringMatching(/3 段.*力量 3/)]);
         });
         it('title detail lists each title with its stats, leaving out what formats as 0', async () => {
             useDb({ title: [
@@ -769,6 +769,29 @@ describe('EquipmentTab', () => {
             }
             expect(names().join('|')).not.toContain('Lv.10');
             expect(document.body.textContent).not.toContain('已含在基礎素質');
+
+            // The rows that are a sum open once more, one by one; opening all groups leaves them closed.
+            const kids = () => qa('[data-child-row]');
+            const toggle = (label: string) => qa('[data-children-toggle]').find(b => b.textContent!.includes(label))!;
+            const str = (row: Element) => {
+                const n = qa('[data-table] thead th').findIndex(c => c.textContent === '力量');
+                return row.children[n].textContent!.trim();
+            };
+            expect(kids()).toEqual([]);
+            expect(qa('[data-children-toggle]').map(b => b.textContent!.trim()).some(t => t.includes('初始值'))).toBe(false);
+            expect(toggle('技能加成').getAttribute('aria-expanded')).toBe('false');
+            const total = str(q('[data-table] tfoot tr'));
+            toggle('技能加成').click(); await nextTick();
+            expect(toggle('技能加成').getAttribute('aria-expanded')).toBe('true');
+            expect(kids()).toHaveLength(1);
+            expect(kids()[0].querySelector('th')!.textContent).toContain('段位 F');
+            expect(str(kids()[0])).toBe('3');
+            expect(str(toggle('技能加成').closest('tr')!)).toBe('3');
+            expect(str(q('[data-table] tfoot tr'))).toBe(total);
+            toggle('等級 100').click(); await nextTick();
+            expect(kids().map(r => r.querySelector('th')!.textContent!.trim()).join('|')).toContain('每級成長');
+            await expandAll();
+            expect(kids()).toEqual([]);
         });
         it('dims a farm row that gives nothing', async () => {
             useDb({ farm_facility: [{ facility_id: 602, local_name: '示範寵物小屋', description: '休息中效果 - 力量 +5, 敏捷 +3' }] });

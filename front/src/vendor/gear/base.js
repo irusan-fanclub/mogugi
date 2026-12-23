@@ -5,11 +5,19 @@ import { raceOf } from './info.js';
 const STATS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck']; // the order of stat_bonus
 const clean = (stats) => Object.fromEntries(Object.entries(stats).map(([k, v]) => [k, Math.round(v * 100) / 100]).filter(([, v]) => v));
 
+/** Names of skill rank 1 and up, as the game writes them. */
+export const RANK_NAMES = ['F', 'E', 'D', 'C', 'B', 'A', '9', '8', '7', '6', '5', '4', '3', '2', '1', '1 段', '2 段', '3 段'];
+/** 段位 A, or 2 段. */
+export const rankText = (rank) => { const name = RANK_NAMES[rank - 1] ?? `#${rank}`; return name.endsWith('段') ? name : `段位 ${name}`; };
+
+const GROWTH_IDS = { 等級: 'level', 探險等級: 'explo' };
+
 export function growthRows(gear, data) {
   if (!gear.panel) return [];
   const { start, rows, missing } = ownBase(gear);
   const talent = data.talents[gear.profile?.trainingTalent]?.local_name ?? '';
-  return [{ label: '', name: '初始值', stats: start }, ...rows.map((r) => ({ label: talent, name: `${r.label} ${r.level}`, stats: clean(r.stats) })),
+  return [{ label: '', name: '初始值', stats: start }, ...rows.map((r) => ({ label: talent, name: `${r.label} ${r.level}`, stats: clean(r.stats), ...(r.level > 1 && {
+    id: GROWTH_IDS[r.label], children: [{ label: '', name: '每級成長', stats: clean(r.common) }, { label: '修練才能', name: talent || null, stats: clean(r.own) }] }) })),
     ...(missing.length ? [{ label: '', name: `沒讀到${missing.join('、')}，無法計算等級成長`, stats: {} }] : [])];
 }
 
@@ -22,7 +30,7 @@ export function skillRows(gear, data) {
       const r = data.rank(id, level, race);
       if (r) for (const stat of STATS) if (r[`bonus_${stat}`]) sum[stat] = (sum[stat] ?? 0) + r[`bonus_${stat}`];
     }
-    if (Object.keys(sum).length) rows.push({ label: '技能', name: data.skills[id]?.local_name ?? `#${id}`, stats: clean(sum) });
+    if (Object.keys(sum).length) rows.push({ label: '技能', rank, name: data.skills[id]?.local_name ?? `#${id}`, stats: clean(sum) });
   }
   return rows;
 }
@@ -35,6 +43,14 @@ export function arcanaLevelRows(gear, data) {
     return { classId: c.classId, label: level === null ? '等級未知' : `Lv.${level}`, name: data.arcana[c.classId]?.local_name ?? `#${c.classId}`,
       stats: clean(Object.fromEntries(STATS.map((stat, i) => [stat, values[i] || 0]))) };
   });
+}
+
+/** { classId, label, name, stats } of the sync level of the current arcana, or null when it gives none of the stats of the base. */
+export function syncRow(gear, data) {
+  const stats = syncStats(gear, data);
+  const { classes, currentClassId } = gear.profile?.multiClass ?? {};
+  if (!Object.keys(stats).length) return null;
+  return { classId: currentClassId, label: `同步 Lv.${classes.find((c) => c.classId === currentClassId).arcanaLevel}`, name: data.arcana[currentClassId]?.local_name ?? `#${currentClassId}`, stats };
 }
 
 /**
@@ -68,18 +84,22 @@ export function characterBase(gear, data, mode = BASE_MODE) {
   return add([...growthRows(gear, data), ...skillRows(gear, data), ...arcanaLevelRows(gear, data), { stats: syncStats(gear, data) }]);
 }
 
-/** The rows of the base, which add up to characterBase(): with the base of the server the last one is what we cannot explain. */
+/**
+ * The rows of the base, which add up to characterBase(): with the base of the server the last one is what we cannot explain.
+ * A row that is a sum has children, [{ label, name, stats }], which add up to it, and an id: level, explo, skill, arcana or sync.
+ */
 export function baseRows(gear, data, mode = BASE_MODE) {
   if (!gear.panel) return [];
-  const rows = [...growthRows(gear, data), { label: '', name: '技能加成', stats: clean(add(skillRows(gear, data))) }, { label: '', name: '秘法等級加成', stats: clean(add(arcanaLevelRows(gear, data))) }];
-  const sync = syncStats(gear, data);
-  if (Object.keys(sync).length) rows.push({ label: '', name: '秘法同步加成', stats: sync });
+  const summed = (id, name, children) => ({ label: '', name, stats: clean(add(children)), ...(children.length && { id, children }) });
+  const rows = [...growthRows(gear, data), summed('skill', '技能加成', skillRows(gear, data).map(({ rank, name, stats }) => ({ label: rankText(rank), name, stats }))), summed('arcana', '秘法等級加成', arcanaLevelRows(gear, data))];
+  const sync = syncRow(gear, data);
+  if (sync) rows.push(summed('sync', '秘法同步加成', [sync]));
   if (!gear.skillRanks) rows.push({ label: '', name: '沒讀到技能段位，無法計算技能加成', stats: {} });
   if (mode !== 'packet') return rows;
   const known = add(rows);
   // Without the block of the server nothing of the character is known.
   const packet = packetBase(gear);
-  for (const row of rows) row.stats = Object.fromEntries(Object.entries(row.stats).filter(([k]) => k in packet));
+  for (const row of rows.flatMap((r) => [r, ...(r.children ?? [])])) row.stats = Object.fromEntries(Object.entries(row.stats).filter(([k]) => k in packet));
   return [...rows, { label: '', name: '未知差值', stats: clean(Object.fromEntries(Object.entries(packet).map(([k, v]) => [k, v - (known[k] ?? 0)]))) }];
 }
 

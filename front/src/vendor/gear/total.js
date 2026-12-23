@@ -2,13 +2,13 @@
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { ALCHEMY, itemEffects, lacksArcanaDamage, sumEffects, totemList, weaponPockets, wornItems } from './sources.js';
-import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows } from './base.js';
+import { BASE_MODE, arcanaLevelRows, baseRows, characterBase, missingBase, skillRows, syncRow } from './base.js';
 import { farmList } from './farm.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoList, ergEffects, grandmaster, metalwareList, oghamList, passiveList, rarityEffects, relicList, setList, talentList, titleEffects, upgradeEffects } from './bonuses.js';
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
-import { rateNames } from './rates.js';
+import { rateNames, reforgeTotals } from './rates.js';
 import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus } from './attack.js';
 import { specialUpgrade } from './special.js';
 import { weaponKind } from './weapon-kind.js';
@@ -87,6 +87,13 @@ function farmLabel({ covered, pet }) {
   return pet ? '寵物小屋' : '農場';
 }
 
+/** The rows with the stats of the sync level added to its row, or in a row of their own when there is none. */
+function withSync(rows, sync) {
+  if (!sync) return rows;
+  if (!rows.some((r) => r.label === sync.label)) return [sync, ...rows];
+  return rows.map((r) => (r.label === sync.label ? { ...r, stats: round(sumEffects([r, sync].flatMap((x) => Object.entries(x.stats).map(([stat, value]) => ({ stat, value }))))) } : r));
+}
+
 /**
  * { groups: [{ name, note, rows, sum }], lists: groups with the single items of a row of the base, totals, unclassified, finalDamage: [{ name, percent }], bullets: stats of the loaded bullets }.
  */
@@ -144,6 +151,12 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const stageFrom = gear.blessing === undefined ? '自己填' : '';
 
   const labelOf = (key) => STATS.find((s) => s.key === key).label;
+  // Of the reforges and the echo stones the larger counts for each skill, so the other is marked.
+  const names = rateNames(classId);
+  const best = Object.fromEntries(Object.entries(reforgeTotals(gear, data, weaponSet)).filter(([code]) => names[code]).map(([code, b]) => [names[code], b]));
+  const stoneRates = (e) => e.awakening.flatMap((a) => (names[a.code] && a.value > 0 ? [{ name: names[a.code], value: a.value }] : []));
+  const marked = (rates, echo) => rates.map((r) => (!best[r.name] || (best[r.name].echo === echo && (!echo || best[r.name].value === r.value)) ? r : { ...r, unused: true }));
+
   const groups = [
     { id: 'base', name: '基礎值', rows: baseRows(gear, data, baseMode) },
     { id: 'weapon', name: '武器', rows: weapon },
@@ -154,7 +167,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
       ...(rarity.length ? [{ label: '裝備等級', name: rarity.map((e) => `${labelOf(e.stat)} ${e.percent}%`).join('、'), stats: statsOf(rarity) }] : [])] },
     { id: 'title', name: '稱號', rows: [title('稱號', titleId), title('第二稱號', optionTitleId)] },
     { id: 'relic', name: '遺物', rows: slots('遺物', [32, 33, 34, 35], relicList(gear, data), relicRow) },
-    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]) })) },
+    { id: 'echo', name: '回音石', rows: slots('回音石', [62, 63, 64], echoes, (e) => ({ pocket: e.pocket, itemId: e.itemId, name: e.level ? `Lv.${e.level}` : null, stats: statsOf([...e.effects, ...e.awakening.flatMap((a) => a.effects)]), rates: marked(stoneRates(e), true) })) },
     { id: 'ogham', name: '歐甘符文', rows: [1, 2, 3, 4, 5].map((slot) => {
       const o = oghams.find((x) => x.slot === slot);
       return o ? { label: `符文 ${slot}`, slot, kind: o.kind, name: o.name, stats: statsOf(o.effects), text: o.lines.join('、') } : empty(`符文 ${slot}`, { slot });
@@ -175,6 +188,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     // Life, mana and stamina of eweca are worked out from its strength: an assumption.
     { id: 'eweca', name: '艾維卡', rows: [{ label: '', name: '艾維卡的月光', stats: statsOf(Object.entries(ewecaPart(gear)).map(([stat, value]) => ({ stat, value: value ?? 0 }))) }] },
   ];
+  for (const row of groups.filter((g) => g.id !== 'echo').flatMap((g) => g.rows)) if (row.rates) row.rates = marked(row.rates, false);
   const total = (rows) => round(rows.reduce((sum, r) => {
     for (const [k, v] of Object.entries(r.stats)) sum[k] = (sum[k] ?? 0) + v;
     return sum;
@@ -185,7 +199,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   };
   groups.forEach(summed);
   const lists = [{ id: 'skill', name: '技能加成', rows: skillRows(gear, data) },
-    { id: 'arcana', name: '秘法等級加成', rows: [...arcanaLevelRows(gear, data), ...groups.find((g) => g.id === 'arcana').rows] }].map(summed);
+    { id: 'arcana', name: '秘法等級加成', rows: [...arcanaLevelRows(gear, data), ...withSync(groups.find((g) => g.id === 'arcana').rows, syncRow(gear, data))] }].map(summed);
   // Echo stone innate values and eweca meet the caps differently, so they go in apart from the other sources.
   const sources = total([
     ...groups.filter((g) => g.id !== 'echo' && g.id !== 'eweca').flatMap((g) => g.rows),

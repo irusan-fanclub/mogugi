@@ -1,6 +1,7 @@
 // What the detail panel shows for one selected source: { label, name, sub, sections: [{ title, rows, list }] }.
 // list: the id of the source whose single items the section has.
 // A row is { label, value, note } or { text }.
+import { rankText } from './base.js';
 import { ARTISAN, DAGDA, artisanDamage } from './final-damage.js';
 import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
@@ -138,7 +139,7 @@ function echoDetail(stone) {
 
 function groupDetail(group) {
   return { label: '素質來源', name: group.name, sub: '', sections: [section('合計', statRows(group.sum)),
-    { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
+    { list: group.id, ...section('各項', group.rows.map((r) => ({ label: `${r.name ?? ''} ${r.rank ? rankText(r.rank) : r.label === '技能' ? '' : r.label}`.trim(), value: statRows(r.stats).map((s) => `${s.label} ${s.value}`).join('、') || (r.finalDamage ? finalDamageText(r.finalDamage) : '—') }))) }] };
 }
 
 const NOTHING = (label) => ({ label, name: '沒有裝備', sub: '', sections: [] });

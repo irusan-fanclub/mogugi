@@ -113,17 +113,23 @@ function unreadExtras(d, { gear, data, relics, sets, worn }) {
   return [...out, ...sets.filter((s) => d.sets[s.id] && (s.points === null || !Number.isFinite(s.need))).map((s) => `套裝「${s.name ?? `#${s.id}`}」的點數`)];
 }
 
-/** { [ability code]: { level, value, echo } }: the worn reforges added up, or the echo stone when it is larger. */
+/**
+ * { [ability code]: { level, value, echo, unused } }: the worn reforges added up, or the echo stone when it is larger, as the game does (confirmed
+ * by the player for all skills). unused: { level, value, echo } of the smaller one, which does not count, or null.
+ */
 export function reforgeTotals(gear, data, weaponSet) {
   const out = {};
   for (const r of wornItems(gear, weaponSet).flatMap(({ item }) => metalwareList(item, data))) {
     if (r.value === null) continue;
-    out[r.code] ??= { level: 0, value: 0, echo: false };
+    out[r.code] ??= { level: 0, value: 0, echo: false, unused: null };
     out[r.code].level += r.level;
     out[r.code].value += r.value;
   }
   for (const a of echoList(gear, data).flatMap((e) => e.awakening)) {
-    if (a.value > (out[a.code]?.value ?? 0)) out[a.code] = { level: a.level, value: a.value, echo: true };
+    const { unused, ...other } = out[a.code] ?? { value: 0 };
+    const stone = { level: a.level, value: a.value, echo: true };
+    if (a.value > other.value) out[a.code] = { ...stone, unused: other.value > 0 ? other : null };
+    else if (a.value > 0) out[a.code] = { ...other, unused: stone };
   }
   return out;
 }
@@ -173,7 +179,7 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
     const missing = [...(base === null && d.sync ? ['秘法同步等級的數值'] : []), ...(base === null && BASE[d.skill] && known !== 0 ? [`技能 #${d.skill} 的數值`] : []), ...new Set([d.code, d.oghamCode].filter(Boolean).flatMap(unread)), ...circleUnread, ...ergs.flatMap((e) => e.missing), ...unreadExtras(d, { gear, data, relics, sets: allSets, worn })];
     return {
       missing, key: d.key, name: d.name, short: d.short ?? null, skill: d.skill, circleField: d.circle ?? null, leftOut: [...(d.leftOut ?? []), ...(combo?.skill_id === d.skill ? [`歐甘組合「${combo.local_name}」`] : [])], fromClient: d.fromClient ?? false, fromSync: Boolean(d.sync), ownName: d.ownName ?? '本身',
-      rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false,
+      rank, assumedRank: known === undefined, base, reforge: round(reforge), reforgeLevel: reforges[d.code]?.level ?? 0, fromEcho: reforges[d.code]?.echo ?? false, unused: reforges[d.code]?.unused ?? null,
       ogham, circle, relic, erg, own, weapon, sets, total: base === null ? null : round((base + reforge + ogham + circle + relic + erg + own) * (1 + weapon / 100) * (1 + sets / 100)),
     };
   });
