@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import { encodeGear, type GearInput } from '@/lib/gearCode';
+import { encodeGear, gearPageUrl, type GearInput } from '@/lib/gearCode';
+import { openExternal } from '@/lib/openExternal';
 import DButton from '../../ui/DButton.vue';
 import DTextField from '../../ui/DTextField.vue';
 
@@ -47,6 +48,7 @@ watch([
       @focus="($event.target as HTMLInputElement).select()"
     />
     <DButton data-gear-copy :disabled="!code" @click="emit('copy', code)">複製</DButton>
+    <DButton data-gear-open :disabled="!code" @click="openExternal(gearPageUrl(code))">在網頁開啟</DButton>
   </div>
 </template>
 

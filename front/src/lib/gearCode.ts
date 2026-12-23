@@ -8,6 +8,10 @@ import { deflateToBase64Url } from './deflateText';
 
 export const GEAR_PREFIX = 'mogugi-gear:1:';
 
+const GEAR_PAGE = 'https://mabinogi.moguforge.com/gear/';
+/** The code goes behind the #, which a browser does not send to the server: it tells much of a character. */
+export const gearPageUrl = (code: string) => `${GEAR_PAGE}#${code}`;
+
 export interface GearInput {
     name: string;
     panel: ownerPanel | null;
