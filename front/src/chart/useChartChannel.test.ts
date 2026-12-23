@@ -21,7 +21,7 @@ const names = () => t.emitted.map(e => e.name);
 describe('useChartChannel in the browser', () => {
     it('pagehide emits closed; a persisted pageshow sends hello again', async () => {
         w = mount(defineComponent({
-            setup() { useChartChannel('a', { kind: 'hitlog', attackerId: 'p1', targetId: '' }); return () => h('div'); },
+            setup() { useChartChannel('a', { kind: 'skill', attackerId: 'p1', targetId: '' }); return () => h('div'); },
         }));
         await flushPromises();
         expect(names()).toEqual(['chart:hello']);
@@ -36,7 +36,7 @@ describe('useChartChannel in the browser', () => {
 
     it('registers under the page instance id so a twin tab closing does not remove this one', async () => {
         w = mount(defineComponent({
-            setup() { useChartChannel('a', { kind: 'hitlog', attackerId: 'p1', targetId: '' }); return () => h('div'); },
+            setup() { useChartChannel('a', { kind: 'skill', attackerId: 'p1', targetId: '' }); return () => h('div'); },
         }));
         await flushPromises();
         expect((t.emitted[0].data as { id: string }).id).toBe('a~inst');

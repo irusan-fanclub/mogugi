@@ -22,16 +22,16 @@ import { dcManager, timeRangeMin, timeRangeMax, clearTimeRange, setTimeRange } f
 import { EV, type ChartData } from '@/lib/chartProtocol';
 import { selectedTargetId } from '../tabs/battle/battleSelection';
 import { startChartHub } from './chartHub';
-import type { HitLogPayload } from './hitlogPayload';
+import type { SkillPayload } from './skillPayload';
 
 const fire = (name: string, data: unknown) => (bridge.handlers.get(name) ?? []).forEach(h => h(data));
 const dataMsgs = (id?: string) => bridge.emitted
     .filter(e => e.name === EV.data && (!id || (e.data as ChartData).id === id))
-    .map(e => e.data as ChartData<HitLogPayload>);
+    .map(e => e.data as ChartData<SkillPayload>);
 let seq = 0;
 const hit = (At: number, Damage: number, over: Partial<EntityDamage> = {}) =>
     ({ Id: 'p1', TargetId: 't1', SkillId: 10, At, Damage, IsCritical: false, IsDelayed: false, PetId: '', Conditions: [], TargetConditions: [], ...over }) as unknown as EntityDamage;
-const ALL = { kind: 'hitlog', attackerId: 'p1', targetId: '' };
+const ALL = { kind: 'skill', attackerId: 'p1', targetId: '' };
 const hello = (id: string, spec: object, opts: object = {}) => fire(EV.hello, { id, spec, opts });
 
 let stop: () => void;
@@ -60,7 +60,7 @@ describe('chartHub', () => {
         expect(msgs).toHaveLength(1);
         expect(msgs[0].id).toBe(`w${seq}`);
         expect(msgs[0].payload.hits).toHaveLength(2);
-        expect(msgs[0].title).toBe('p1 -> All');
+        expect(msgs[0].title).toBe('技能時間軸（p1）');
     });
 
     it('does not re-emit when nothing changed, and emits once after a new hit', () => {

@@ -27,24 +27,24 @@ describe('openChart', () => {
     });
 
     it('a different skill or target gives a different id', () => {
-        const a = chartId({ kind: 'hitlog', attackerId: 'x', targetId: 't1' });
-        const b = chartId({ kind: 'hitlog', attackerId: 'x', targetId: 't2' });
+        const a = chartId({ kind: 'skill', attackerId: 'x', targetId: 't1' });
+        const b = chartId({ kind: 'skill', attackerId: 'x', targetId: 't2' });
         expect(a).not.toBe(b);
     });
 
     it('sends window:open with a JSON spec', () => {
-        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '' };
+        const spec: ChartSpec = { kind: 'skill', attackerId: 'p1', targetId: '' };
         openChart(spec, 'p1 -> All');
         expect(emit).toHaveBeenCalledTimes(1);
         expect(emit).toHaveBeenCalledWith('window:open', {
-            id: chartId(spec), kind: 'hitlog', title: 'p1 -> All', spec: JSON.stringify(spec),
+            id: chartId(spec), kind: 'skill', title: 'p1 -> All', spec: JSON.stringify(spec),
         });
     });
 
     it('opens a browser tab with the same parameters outside the desktop', () => {
         env.desktop = false;
         const open = vi.spyOn(window, 'open').mockReturnValue(null);
-        const spec: ChartSpec = { kind: 'hitlog', attackerId: 'p1', targetId: '' };
+        const spec: ChartSpec = { kind: 'skill', attackerId: 'p1', targetId: '' };
         openChart(spec, 'p1 -> All');
         expect(emit).not.toHaveBeenCalled();
         expect(open).toHaveBeenCalledTimes(1);
@@ -53,7 +53,7 @@ describe('openChart', () => {
         expect(url.startsWith('/chart.html?')).toBe(true);
         const q = new URLSearchParams(url.split('?')[1]);
         expect(q.get('id')).toBe(chartId(spec));
-        expect(q.get('kind')).toBe('hitlog');
+        expect(q.get('kind')).toBe('skill');
         expect(q.get('title')).toBe('p1 -> All');
         expect(q.get('spec')).toBe(JSON.stringify(spec));
         expect(q.get('hub')).toBe(chartHubId);

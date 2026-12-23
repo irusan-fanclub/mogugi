@@ -7,7 +7,6 @@ import { actorManager, clearTimeRange, dcManager, raceNameMap, setTimeRange, ski
 import { prettyEntityName } from '@/lib/util';
 import { selectedTargetId } from '../tabs/battle/battleSelection';
 import { conditionProvider } from './conditionPayload';
-import { hitlogProvider } from './hitlogPayload';
 import { skillProvider } from './skillPayload';
 import type { HubEnv, KindProvider } from './hubTypes';
 import { fightContext } from './fightContext';
@@ -16,7 +15,7 @@ export const HUB_INTERVAL_MS = 500;
 const HUB_BEAT_MS = 5000;
 
 // Payload kinds register a provider (see hubTypes.ts).
-const providers: KindProvider[] = [conditionProvider, hitlogProvider, skillProvider];
+const providers: KindProvider[] = [conditionProvider, skillProvider];
 export function registerChartKind(provider: KindProvider): void {
     providers.push(provider);
 }

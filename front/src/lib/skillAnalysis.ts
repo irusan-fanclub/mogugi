@@ -126,13 +126,14 @@ function lastCastIndex(castAts: number[], at: number): number {
 const ids = (cs: { CCId: number }[]) => cs.map(c => c.CCId);
 const diff = (v: number | null, base: number | null) => (v === null || !base ? null : v / base - 1);
 
-export function groupStats(hits: EntityDamage[], castAts: number[], s: SkillGroupsState, skillTotal: number): GroupStats[] {
+/** `casts` as a map (by skill id) matches each hit to its own skill's casts only. */
+export function groupStats(hits: EntityDamage[], casts: number[] | Map<number, number[]>, s: SkillGroupsState, skillTotal: number): GroupStats[] {
     const rows = s.groups.map(g => {
         const matched = hits.filter(d => matchesGroup(ids(d.Conditions), ids(d.TargetConditions), g));
-        const castIdx = new Set<number>();
+        const castIdx = new Set<string>();
         for (const d of matched) {
-            const k = lastCastIndex(castAts, d.At);
-            if (k >= 0) castIdx.add(k);
+            const k = lastCastIndex(Array.isArray(casts) ? casts : casts.get(d.SkillId) ?? [], d.At);
+            if (k >= 0) castIdx.add(Array.isArray(casts) ? `${k}` : `${d.SkillId}:${k}`);
         }
         const dmg = matched.reduce((a, d) => a + d.Damage, 0);
         return { g, st: samplesOf(matched), casts: castIdx.size, share: skillTotal > 0 ? dmg / skillTotal : 0 };

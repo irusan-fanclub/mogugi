@@ -196,6 +196,11 @@ describe('groupStats', () => {
         expect(r[0].casts).toBe(1);
         expect(r[0].hits).toBe(3);
     });
+    it('casts by skill: a hit counts its own skill\'s cast, not a later one of another', () => {
+        const s: SkillGroupsState = { groups: [grp('a')], baseId: 'a' };
+        const hits = [hit(3, 1, { SkillId: 1 }), hit(4, 1, { SkillId: 1 })];
+        expect(groupStats(hits, new Map([[1, [1]], [2, [2, 3.5]]]), s, 2)[0].casts).toBe(1);
+    });
     it('hits before any cast are not attributed', () => {
         const s: SkillGroupsState = { groups: [grp('a')], baseId: 'a' };
         expect(groupStats([hit(0, 1)], [5], s, 1)[0].casts).toBe(0);

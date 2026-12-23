@@ -27,7 +27,6 @@ import { startChartHub } from './chartHub';
 import { chartHubId } from '@/lib/chartTransport';
 import { laneColorVar } from '../charts/dpsTimelineOption';
 import { STATUS_PICKS_KEY, type ConditionPayload } from './conditionPayload';
-import type { HitLogPayload } from './hitlogPayload';
 import { SKILL_GROUPS_KEY, SKILL_HIDDEN_KEY, SKILL_SPLIT_KEY, type SkillPayload } from './skillPayload';
 import { EMPTY_FIGHT, EMPTY_TARGET_FIGHT, fightContext } from './fightContext';
 import { defaultGroups, type SkillGroupsState } from '@/lib/skillAnalysis';
@@ -70,7 +69,7 @@ afterEach(() => { stop(); vi.useRealTimers(); });
 describe('chart:unbind', () => {
     it('drops the instance unless this hub is the one to keep', () => {
         dcManager.value.onDamage(hit(100, 10));
-        hello('d~1', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
+        hello('d~1', { kind: 'skill', attackerId: 'p1', targetId: '' });
         fire(EV.unbind, { id: 'd~1', keep: chartHubId });
         dcManager.value.onDamage(hit(101, 10));
         vi.advanceTimersByTime(500);
@@ -238,7 +237,7 @@ describe('condition kind', () => {
     });
 });
 
-describe('hitlog kind', () => {
+describe('skill kind without skillId (技能時間軸)', () => {
     const base = () => {
         dcManager.value.onDamage(hit(100, 1500, { Conditions: [{ CCId: 5 }, { CCId: 7 }] as never, TargetConditions: [{ CCId: 9 }] as never }));
         dcManager.value.onDamage(hit(110, 20, { IsCritical: true, IsDelayed: true, SkillId: 11 }));
@@ -246,34 +245,51 @@ describe('hitlog kind', () => {
     };
     it('lists hits with names, flags and cond lists', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        const p = msgs<HitLogPayload>()[0].payload;
-        expect(p.header).toBe('p1 -> All');
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.header).toBe('技能時間軸（p1）');
         expect(p.hits).toHaveLength(3);
         expect(p.hits[0]).toMatchObject({
-            at: 100, skillIcon: '/icons/skill/10.png', skillName: 'Smash', crit: false, delayed: false,
+            at: 100, skillId: 10, crit: false, delayed: false,
             cond: [{ id: 5, name: 'Five' }, { id: 7, name: 'Seven' }], targetCond: [{ id: 9, name: 'Nine' }],
         });
-        expect(p.hits[0].damage).toBe('1.50K');
+        expect(p.hits[0].damage).toBe('1,500');
+        expect(p.skillIcon).toBeNull();
+        expect(p.skills![10]).toEqual({ name: 'Smash', icon: '/icons/skill/10.png' });
+        expect(Object.keys(p.skills!)).toEqual(['10', '11']);
     });
     it('the spec target filters the hits', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: 't2' });
-        expect(msgs<HitLogPayload>()[0].payload.hits.map(h => h.at)).toEqual([120]);
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: 't2' });
+        expect(msgs<SkillPayload>()[0].payload.hits.map(h => h.at)).toEqual([120]);
     });
     it('the all-hits log uses the time-filtered damages and updates with the range', () => {
         base();
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        expect(msgs<HitLogPayload>()[0].payload.hits).toHaveLength(3);
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        expect(msgs<SkillPayload>()[0].payload.hits).toHaveLength(3);
         setTimeRange(105, 125);
         vi.advanceTimersByTime(500);
-        expect(msgs<HitLogPayload>()[1].payload.hits.map(h => h.at)).toEqual([110, 120]);
-        expect(msgs<HitLogPayload>()[1].payload.header).toBe('p1 -> All');
+        expect(msgs<SkillPayload>()[1].payload.hits.map(h => h.at)).toEqual([110, 120]);
+        expect(msgs<SkillPayload>()[1].payload.header).toBe('技能時間軸（p1）');
+    });
+    it('lists hits by time even when they arrived out of order', () => {
+        dcManager.value.onDamage(hit(120, 1));
+        dcManager.value.onDamage(hit(100, 1, { SkillId: 11 }));
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.hits.map(h => [h.at, h.skillId])).toEqual([[100, 11], [120, 10]]);
+    });
+    it('stats cover every skill', () => {
+        base();
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
+        expect(p.stats.damage).toBe(1550);
+        expect(p.stats.hits).toBe(2);
     });
     it('caps the hit list and says so in the header', () => {
         for (let i = 0; i < 5100; i++) dcManager.value.onDamage(hit(1000 + i, 1));
-        hello('h', { kind: 'hitlog', attackerId: 'p1', targetId: '' });
-        const p = msgs<HitLogPayload>()[0].payload;
+        hello('h', { kind: 'skill', attackerId: 'p1', targetId: '' });
+        const p = msgs<SkillPayload>()[0].payload;
         expect(p.hits).toHaveLength(5000);
         expect(p.hits.at(-1)!.at).toBe(1000 + 5099);
         expect(p.header).toContain('5100');

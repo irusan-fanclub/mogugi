@@ -24,7 +24,7 @@ const emit = defineEmits<{
     toggle: [];
     arcana: [];
     timeline: [];
-    hits: [];
+    skillTimeline: [];
     menu: [e: MouseEvent];
 }>();
 
@@ -68,6 +68,7 @@ const sharePct = computed(() => `${(100 * props.vm.share).toFixed(1)}%`);
       />
       <span class="btns" data-shot-hide>
         <DIconButton icon="mdi-chart-timeline" title="狀態時間軸" :disabled="!vm.hasCondition" @click.stop="emit('timeline')" />
+        <DIconButton icon="mdi-timeline-text" title="技能時間軸" @click.stop="emit('skillTimeline')" />
       </span>
       <MusicCell :cell="vm.music" :compact="narrow" :origin="origin" :bard="vm.arcana === BARD_ARCANA" />
       <span class="num num-time" :style="{ width: numWidth('time') }">{{ formatMinSec(vm.spanSec) }}</span>
@@ -76,7 +77,7 @@ const sharePct = computed(() => `${(100 * props.vm.share).toFixed(1)}%`);
       <span class="num num-active" :style="{ width: numWidth('active') }" data-active-dps title="活躍 DPS：排除開場 5 秒、BOSS 無敵與死亡">{{ vm.activeDps === null ? '-' : humanReadableNumber(vm.activeDps) }}</span>
       <span class="num num-share" :style="{ width: numWidth('share') }">{{ sharePct }}</span>
     </div>
-    <div class="share-bar joined" :class="{ open: expanded }" @click.stop="emit('hits')">
+    <div class="share-bar joined" :class="{ open: expanded }">
       <div class="fill" :style="{ width: `${Math.round(100 * vm.share)}%`, background: seriesColor ?? getMabiNameColor(vm.name) }" />
     </div>
     <slot />
@@ -124,7 +125,6 @@ const sharePct = computed(() => `${(100 * props.vm.share).toFixed(1)}%`);
     overflow: hidden;
     border-radius: var(--radius);
     background: var(--c-surface-2);
-    cursor: pointer;
 }
 .share-bar.joined { border-radius: 0 0 var(--radius) var(--radius); }
 /* Expanded: the skill table hangs straight off the bar, so the bar loses its bottom corners. */

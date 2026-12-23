@@ -1,10 +1,10 @@
 // Shared by the main window's chartHub and the chart windows.
 import type { SkillGroupsState } from './skillAnalysis';
-export type ChartKind = 'condition' | 'hitlog' | 'skill';
+export type ChartKind = 'condition' | 'skill';
 export type ChartSpec =
     | { kind: 'condition'; attackerId: string }
-    | { kind: 'hitlog'; attackerId: string; targetId: string }
-    | { kind: 'skill'; attackerId: string; targetId: string; skillId: number };
+    /** No skillId: every skill of the player, in time order. */
+    | { kind: 'skill'; attackerId: string; targetId: string; skillId?: number };
 export interface ChartOpts {
     groupsEdit?: { state: SkillGroupsState; t: number };
     splitEdit?: { ratio: number; t: number };
