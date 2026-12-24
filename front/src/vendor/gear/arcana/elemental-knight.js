@@ -8,6 +8,7 @@ export default {
   id: 1,
   name: '元素騎士',
   support: 'trial',
+  korean: true,
   others: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'melee', hands: HANDS, column: 'var1', share: { column: 'var6', text: /魔法攻擊力的\{5\}%[\s\S]*?最多 *(\d+)/ } },
   holds: HANDS,

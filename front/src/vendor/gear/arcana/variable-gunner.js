@@ -5,7 +5,7 @@ const BULLETS = 4;
 export default {
   id: 7,
   name: '幻變槍手',
-  support: 'ready',
+  support: 'trial',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'dualGun', column: 'var1' },
   holds: ['dualGun'],

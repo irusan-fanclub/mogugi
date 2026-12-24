@@ -146,11 +146,14 @@ export function setList(items, data) {
 // Black gives its number to each of the three: it closes the gap of life, mana and stamina of one character.
 const STONE_STAT = [['str'], ['int'], ['dex'], ['will'], ['life', 'mana', 'stamina']];
 
+/** 0 red, 1 blue, 2 yellow, 3 silver, 4 black, by the item id: 53934 to 53938 and 3610000 to 3610009. */
+export const stoneColour = (id) => (id >= 53934 && id <= 53938 ? id - 53934 : (id - 3610000) % 5);
+
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
 export function echoList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 62 && e.pocket <= 64).map(({ pocket, item }) => {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
-    const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
+    const colour = stoneColour(item.id);
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
     return {
       pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: same(STONE_STAT[colour] ?? [], innate),

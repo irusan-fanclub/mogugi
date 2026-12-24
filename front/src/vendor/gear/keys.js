@@ -65,7 +65,8 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * All numbers are those of the game. active: the set in use, 0 to 19, or -1 when they are off; left out when it was not read. index: 0 to 19. slot: 0 to 8 for
  * clothes, gloves, shoes, hat, robe, main hand, off hand, left and right accessory.
  * The set in use holds what it took off, not what it is made of: that is worn, in items. Without it the own gear cannot be told, so it is always in the code,
- * even when it is empty and when the player leaves it out. The others may be left out when they have no items, stones, titles and ticks of stones.
+ * even when it is empty and when the player leaves it out. The others are left out when they have no items, stones and titles,
+ * whatever is ticked (echoSwap too): a set never touched may have every tick. So a set that is not in the code may still take echo stones off.
  * swap: the ticks of the slots, bit n for slot n, 0 to 511. Ticked with an item: put on; ticked and empty: the worn one is taken off; not ticked: nothing changes,
  * whatever the slot holds. An item in a slot of the set in use that is not ticked is one the set does not use, not the own one.
  * echoSwap: the same for the echo stones, bit n for slot n, 0 to 7. echoStones: slot 0 to 2 for the pockets 62 to 64; [] when they were read and there are none.

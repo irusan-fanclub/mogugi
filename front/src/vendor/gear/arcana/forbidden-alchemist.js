@@ -10,6 +10,7 @@ export default {
   id: 8,
   name: '禁忌鍊金士',
   support: 'trial',
+  korean: true,
   headline: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   others: ['magicAttack'],
   holds: ['cylinder'],

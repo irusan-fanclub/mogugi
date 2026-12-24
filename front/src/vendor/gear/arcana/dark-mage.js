@@ -16,6 +16,7 @@ export default {
   id: 3,
   name: '縛魂者',
   support: 'trial',
+  korean: true,
   headline: ['magicAttack'],
   others: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   holds: ['wand', 'staff'],

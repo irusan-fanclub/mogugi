@@ -8,6 +8,7 @@ export default {
   id: 10,
   name: '狂怒鬥士',
   support: 'trial',
+  korean: true,
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   holds: ['knuckle'],
   rates: [

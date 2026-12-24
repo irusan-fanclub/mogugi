@@ -7,6 +7,7 @@ export default {
   id: 6,
   name: '爆裂槍兵',
   support: 'trial',
+  korean: true,
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'lance', column: 'var1' },
   holds: ['lance'],

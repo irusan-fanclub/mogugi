@@ -16,7 +16,7 @@ const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
 };
 const STARDUST = 54;
-const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
+export const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 
 export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
 export const signed = (v) => (v > 0 ? `+${shown(v)}` : shown(v));

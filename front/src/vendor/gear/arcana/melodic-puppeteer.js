@@ -5,7 +5,7 @@
 export default {
   id: 9,
   name: '旋律人偶師',
-  support: 'ready',
+  support: 'trial',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   holds: ['handle'],
   rates: [

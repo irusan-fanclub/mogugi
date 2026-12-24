@@ -7,7 +7,7 @@ const ALCHEMY = ['精通鍊金術'];
 export default {
   id: 4,
   name: '秘術遊俠',
-  support: 'ready',
+  support: 'trial',
   sync: { kind: 'range', column: 'var13' },
   holds: ['bow', 'crossbow'],
   rates: [
