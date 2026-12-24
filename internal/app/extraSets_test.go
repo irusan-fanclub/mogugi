@@ -255,11 +255,156 @@ func TestExtraSets_CarryTheNamesOfTheLogin(t *testing.T) {
 		t.Fatalf("%d events, want 1", n)
 	}
 	p.switchReader(nil, "channel_switch", true)
-	if p.extraSetNames == nil {
+	if p.extraSetOptions == nil {
 		t.Fatal("a channel change dropped the names")
 	}
 	p.switchReader(nil, "replay", true)
-	if p.extraSetNames != nil {
+	if p.extraSetOptions != nil {
 		t.Fatal("a replay kept the live names")
+	}
+}
+
+func TestExtraSets_CarryTheTicks(t *testing.T) {
+	p := extraPublisher(setNo(-1))
+	p.handleClientOption(clientOptionPacket(extraOwner, 60, `<aess><aesTab index="1" lock="65535" echo="4"/></aess>`))
+	sets := p.extraSetsEventLocked(1).Sets
+	if sets[0].Swap != nil || sets[0].EchoSwap != nil {
+		t.Error("ticks that were not read")
+	}
+	if s := sets[1]; s.Swap == nil || *s.Swap != 511 || s.EchoSwap == nil || *s.EchoSwap != 4 {
+		t.Errorf("set 1: %+v", s)
+	}
+}
+
+// Echo stones follow the number in the game, not the pockets of the set.
+func TestExtraSets_EchoStones(t *testing.T) {
+	p := extraPublisher(setNo(-1),
+		packet.InventoryItem{EID: 1, ItemID: 71, Pocket: 64}, packet.InventoryItem{EID: 2, ItemID: 72, Pocket: 3102},
+		packet.InventoryItem{EID: 3, ItemID: 73, Pocket: 3103}, packet.InventoryItem{EID: 4, ItemID: 74, Pocket: 3109})
+	stones := func(e *event.EventOwnerExtraSets) string {
+		out := ""
+		for _, s := range e.Sets {
+			for _, it := range s.EchoStones {
+				out += fmt.Sprintf("%d.%d=%d ", s.Index, it.Slot, it.Item.(IndexItem).ID)
+			}
+		}
+		return out
+	}
+	if got := stones(p.extraSetsEventLocked(1)); got != "0.2=72 1.0=73 " {
+		t.Fatalf("got %s", got)
+	}
+	at := time.Now()
+	p.handlePacket(removePacket(at, 1, 64))
+	p.handlePacket(removePacket(at, 2, 3102))
+	p.handlePacket(recordPacket(at, 1, 71, 3102))
+	p.handlePacket(recordPacket(at, 2, 72, 64))
+	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
+	evs := extraSetsEvents(p)
+	if got := stones(evs[len(evs)-1]); got != "0.2=71 1.0=73 " {
+		t.Errorf("after the switch: %s", got)
+	}
+	if s := evs[len(evs)-1].Sets[2]; s.EchoStones == nil {
+		t.Error("a set without stones must be [], not null")
+	}
+}
+
+// titlesPacket is a 0x21208 of set, first title, second title.
+func titlesPacket(at time.Time, id uint64, sets ...[3]uint32) *packet.GamePacket {
+	msg := packet.Message{packet.NewMessageElemByte(1), packet.NewMessageElemShort(uint16(2 * len(sets)))}
+	for _, s := range sets {
+		for i, key := range []string{"MCAET1_", "MCAET2_"} {
+			msg = append(msg, packet.NewMessageElemByte(1), packet.NewMessageElemString(key+fmt.Sprint(s[0])),
+				packet.NewMessageElemByte(3), packet.NewMessageElemInt(s[1+i]))
+		}
+	}
+	return &packet.GamePacket{At: at, Op: packet.OpcodePropertyUpdate, Id: id, Msg: msg}
+}
+
+// titlesText is "own|set 0|set 1|set 2"; "-" = none of its own, "?" = not known.
+func titlesText(e *event.EventOwnerExtraSets) string {
+	text := func(s *event.ExtraSetTitles) string {
+		switch {
+		case s == nil:
+			return "?"
+		case s.TitleId == nil && s.OptionTitleId == nil:
+			return "-"
+		}
+		return fmt.Sprintf("%d,%d", *s.TitleId, *s.OptionTitleId)
+	}
+	out := text(e.OwnTitles)
+	for _, s := range e.Sets {
+		out += "|" + text(s.Titles)
+	}
+	return out
+}
+
+func TestExtraSets_Titles(t *testing.T) {
+	at := time.Now()
+	setup := func(active int32, worn packet.OwnerTitles, sets ...[3]uint32) *eventPublisher {
+		p := extraPublisher(setNo(active))
+		p.ownerProfile = &packet.OwnerProfile{Titles: &worn}
+		p.handlePacket(titlesPacket(at, extraOwner+1, [3]uint32{2, 9, 9})) // somebody else
+		p.handlePacket(titlesPacket(at, extraOwner, sets...))
+		return p
+	}
+	check := func(p *eventPublisher, want string) {
+		t.Helper()
+		if got := titlesText(p.extraSetsEventLocked(1)); got != want {
+			t.Errorf("got %s, want %s", got, want)
+		}
+	}
+	equip := func(p *eventPublisher, first, second uint32) {
+		p.handlePacket(equipTitlePacket(extraOwner, first, second))
+	}
+
+	p := setup(-1, packet.OwnerTitles{TitleId: 1, OptionTitleId: 2}, [3]uint32{0, 0, 5}, [3]uint32{1, 0, 0})
+	check(p, "?|0,5|-|?")
+	at = at.Add(time.Minute)
+	equip(p, 0, 5)
+	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 1, 2}))
+	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
+	check(p, "1,2|0,5|-|?")
+
+	// To a set without titles: the own ones come back, nothing is stored.
+	at = at.Add(time.Minute)
+	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 0, 5}))
+	equip(p, 1, 2)
+	p.handlePacket(switchPacket(at, extraOwner, 1, 0))
+	check(p, "1,2|0,5|-|?")
+	equip(p, 7, 2) // by hand
+	check(p, "7,2|0,5|-|?")
+	p.handleClientOption(clientOptionPacket(extraOwner, 60, `<aess/>`))
+	check(p, "?|0,5|?|?")
+
+	// No titles worn before the switch: stored as 0, but the set has its own.
+	p = setup(-1, packet.OwnerTitles{}, [3]uint32{0, 3, 4}, [3]uint32{1, 0, 0})
+	at = at.Add(time.Minute)
+	equip(p, 3, 4)
+	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 0, 0}))
+	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
+	check(p, "0,0|3,4|-|?")
+
+	// After a login only: stored 0 can mean both, unless no titles are worn.
+	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 0, 0}), "?|?|?|?")
+	check(setup(0, packet.OwnerTitles{}, [3]uint32{0, 0, 0}), "0,0|-|?|?")
+	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 8, 0}), "8,0|3,0|?|?")
+}
+
+// A channel change sends the titles again, but not who set them.
+func TestExtraSets_TitlesAfterAChannelChange(t *testing.T) {
+	p := extraPublisher(setNo(-1))
+	at := time.Now()
+	worn := packet.OwnerTitles{TitleId: 1}
+	login := func() {
+		p.ownerProfile = &packet.OwnerProfile{Titles: &worn}
+		p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 0, 0}))
+	}
+	login()
+	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
+	p.dropExtraSetsLocked()
+	p.ownerExtraSet = setNo(0)
+	login()
+	if got := titlesText(p.extraSetsEventLocked(1)); got != "1,0|-|?|?" {
+		t.Errorf("got %s", got)
 	}
 }

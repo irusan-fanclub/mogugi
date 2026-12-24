@@ -77,7 +77,7 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             }
             case p.eventIdOwnerExtraSets: {
                 const e = event as p.eventOwnerExtraSets;
-                sink.ownerExtraSets({ active: e.Active, sets: e.Sets });
+                sink.ownerExtraSets({ active: e.Active, ...(e.OwnTitles && { ownTitles: e.OwnTitles }), sets: e.Sets });
                 continue;
             }
             case p.eventIdOwnerStats:

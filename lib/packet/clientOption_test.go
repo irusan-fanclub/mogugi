@@ -51,17 +51,23 @@ func TestParseMagicCircleSetsRejectsBadBodies(t *testing.T) {
 	}
 }
 
-func TestParseExtraSetNames(t *testing.T) {
-	id, names, err := ParseExtraSetNames(clientOptionMessage(7,
-		`<client_options><aess x="1"><aesTab index="0" name="音樂" lock="511" echo="1"/><aesTab name="A&amp;B>C" index="19"/>`+
-			`<aesTab index="3" name=""/><aesTab index="20" name="多"/><aesTab name="無"/></aess></client_options>`))
-	if want := map[int]string{0: "音樂", 19: "A&B>C"}; err != nil || id != 7 || !reflect.DeepEqual(names, want) {
-		t.Fatalf("id=%d names=%v err=%v", id, names, err)
+func TestParseExtraSetOptions(t *testing.T) {
+	id, sets, err := ParseExtraSetOptions(clientOptionMessage(7,
+		`<client_options><aess x="1"><aesTab index="0" name="音樂" lock="96" echo="5"/><aesTab name="A&amp;B>C" index="19"/>`+
+			`<aesTab index="3" name="" lock="65535" echo="65535"/><aesTab index="4" lock="0" echo="x"/>`+
+			`<aesTab index="20" name="多"/><aesTab name="無"/></aess></client_options>`))
+	bits := func(n int) *int { return &n }
+	want := map[int]ExtraSetOption{
+		0: {Name: "音樂", Slots: bits(96), EchoSlots: bits(5)}, 19: {Name: "A&B>C"},
+		3: {Slots: bits(511), EchoSlots: bits(7)}, 4: {Slots: bits(0)},
 	}
-	if _, names, err := ParseExtraSetNames(clientOptionMessage(7, `<client_options/>`)); err != nil || len(names) != 0 {
-		t.Fatalf("no names: %v, %v", names, err)
+	if err != nil || id != 7 || !reflect.DeepEqual(sets, want) {
+		t.Fatalf("id=%d sets=%+v err=%v", id, sets, err)
 	}
-	if _, _, err := ParseExtraSetNames(clientOptionBody(7, "abc")); err == nil {
+	if _, sets, err := ParseExtraSetOptions(clientOptionMessage(7, `<client_options/>`)); err != nil || len(sets) != 0 {
+		t.Fatalf("no sets: %v, %v", sets, err)
+	}
+	if _, _, err := ParseExtraSetOptions(clientOptionBody(7, "abc")); err == nil {
 		t.Fatal("a bad body was read")
 	}
 }

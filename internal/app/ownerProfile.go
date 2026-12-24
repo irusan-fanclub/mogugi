@@ -37,6 +37,7 @@ func (t *eventPublisher) publishOwnerProfile(p *packet.GamePacket) {
 	defer t.setOwnerConditions(conditions, p.At.Unix())
 	t.Lock()
 	t.ownerExtraSet = extraSet
+	t.extraTitles, t.extraTitlesAt = nil, nil // sent again after it
 	if t.ownerProfile != nil && reflect.DeepEqual(*t.ownerProfile, prof) {
 		t.Unlock()
 		return
@@ -75,6 +76,9 @@ func (t *eventPublisher) handleEquipTitleReply(p *packet.GamePacket) {
 		return
 	}
 	t.ownerProfile = &next
+	if n := t.ownerExtraSet; n != nil && *n >= 0 {
+		t.extraSetsMovedAt = p.At // the worn titles are those of the set in use
+	}
 	e := t.ownerProfileEventLocked(p.At.Unix())
 	t.Unlock()
 	t.publish(e)

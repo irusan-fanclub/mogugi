@@ -424,19 +424,31 @@ type ExtraSetItem struct {
 	Item any    `json:"item"`
 }
 
-// ExtraSet is one unlocked extra equipment set. The set in use holds the
-// items it took off, not the ones it is made of.
+// ExtraSetTitles is the titles of an extra equipment set, 0 = takes it off.
+// Without the ids the set has none and keeps the worn titles.
+type ExtraSetTitles struct {
+	TitleId       *uint32 `json:"titleId,omitempty"`
+	OptionTitleId *uint32 `json:"optionTitleId,omitempty"`
+}
+
+// ExtraSet is one unlocked extra equipment set. Switching exchanges its ticked
+// slots with the worn ones, so in the set in use those hold the own gear.
 type ExtraSet struct {
-	Index int            `json:"index"`
-	Name  string         `json:"name,omitempty"` // given by the player; read at login
-	Items []ExtraSetItem `json:"items"`
+	Index      int             `json:"index"`
+	Name       string          `json:"name,omitempty"` // given by the player; read at login
+	Swap       *int            `json:"swap,omitempty"` // bit n = slot n is exchanged; read at login
+	Items      []ExtraSetItem  `json:"items"`
+	Titles     *ExtraSetTitles `json:"titles,omitempty"`   // omitted when not known
+	EchoSwap   *int            `json:"echoSwap,omitempty"` // like Swap
+	EchoStones []ExtraSetItem  `json:"echoStones"`
 }
 
 // EventOwnerExtraSets carries the extra equipment sets of the local character.
 type EventOwnerExtraSets struct {
 	EventBase
-	Active *int32 // set in use, -1 = off; null when not read
-	Sets   []ExtraSet
+	Active    *int32          // set in use, -1 = off; null when not read
+	OwnTitles *ExtraSetTitles `json:",omitempty"` // the titles from before the set in use; omitted when not known
+	Sets      []ExtraSet
 }
 
 // MagicCircle is one drawn magic circle: its ability id and level.

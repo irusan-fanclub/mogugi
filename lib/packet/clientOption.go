@@ -29,6 +29,8 @@ var (
 	aesTabRe    = regexp.MustCompile(`<aesTab\b((?:[^>"]|"[^"]*")*)>`)
 	aesIndexRe  = regexp.MustCompile(`\bindex="(\d+)"`)
 	aesNameRe   = regexp.MustCompile(`\bname="([^"]*)"`)
+	aesLockRe   = regexp.MustCompile(`\block="(\d+)"`)
+	aesEchoRe   = regexp.MustCompile(`\becho="(\d+)"`)
 )
 
 // readClientOption unpacks 0x5BEB: (Long character id, String "<size>;<hex zlib>"
@@ -61,26 +63,52 @@ func readClientOption(msg Message) (uint64, string, error) {
 	return msg[0].Data().(uint64), string(utf16.Decode(units)), nil
 }
 
-// ParseExtraSetNames reads the owner and the names the player gave the extra
-// equipment sets, by set number, from 0x5BEB. Sets without a name are left out.
-func ParseExtraSetNames(msg Message) (uint64, map[int]string, error) {
+// ExtraSetOption is what the player chose for one extra equipment set. In the
+// ticks bit n is slot n, 1 = switching replaces it; nil = not in the packet.
+type ExtraSetOption struct {
+	Name      string
+	Slots     *int // 9 bits
+	EchoSlots *int // 3 bits
+}
+
+// slotTicks reads the bits of a tick attribute; the client keeps 65535 for all.
+func slotTicks(re *regexp.Regexp, tab string, slots int) *int {
+	m := re.FindStringSubmatch(tab)
+	if m == nil {
+		return nil
+	}
+	v, err := strconv.ParseUint(m[1], 10, 32)
+	if err != nil {
+		return nil
+	}
+	bits := int(v) & (1<<slots - 1)
+	return &bits
+}
+
+// ParseExtraSetOptions reads the owner and the options of the extra equipment
+// sets, by set number, from 0x5BEB.
+func ParseExtraSetOptions(msg Message) (uint64, map[int]ExtraSetOption, error) {
 	id, xml, err := readClientOption(msg)
 	if err != nil {
 		return 0, nil, err
 	}
-	names := map[int]string{}
+	options := map[int]ExtraSetOption{}
 	for _, tab := range aesTabRe.FindAllStringSubmatch(xml, -1) {
-		index, name := aesIndexRe.FindStringSubmatch(tab[1]), aesNameRe.FindStringSubmatch(tab[1])
-		if index == nil || name == nil {
+		index := aesIndexRe.FindStringSubmatch(tab[1])
+		if index == nil {
 			continue
 		}
 		n, err := strconv.Atoi(index[1])
-		text := strings.TrimSpace(html.UnescapeString(name[1]))
-		if err == nil && n < MaxExtraSets && text != "" {
-			names[n] = text
+		if err != nil || n >= MaxExtraSets {
+			continue
 		}
+		o := ExtraSetOption{Slots: slotTicks(aesLockRe, tab[1], 9), EchoSlots: slotTicks(aesEchoRe, tab[1], 3)}
+		if name := aesNameRe.FindStringSubmatch(tab[1]); name != nil {
+			o.Name = strings.TrimSpace(html.UnescapeString(name[1]))
+		}
+		options[n] = o
 	}
-	return id, names, nil
+	return id, options, nil
 }
 
 // ParseMagicCircleSets reads the owner and the mcsetlist of 0x5BEB. A missing

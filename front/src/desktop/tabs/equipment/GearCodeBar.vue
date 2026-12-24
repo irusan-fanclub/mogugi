@@ -97,6 +97,7 @@ watch([
         @update:model-value="toggle(s.index, $event)"
       />
     </div>
+    <p v-if="code && sets.length && picking" class="hint" data-extra-hint>在遊戲改過各組的勾選或稱號後，要重新登入才會更新。</p>
     <p v-if="code.length > LONG_CODE" class="long" data-gear-long>
       代碼太長，「在網頁開啟」可能打不開。{{ chosen.length ? '可以少放幾組額外裝備欄，或' : '請' }}按「複製」後到網頁貼上。
     </p>
@@ -111,5 +112,6 @@ watch([
 .extra { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); color: var(--c-text-dim); font-size: var(--fs-sm); }
 .sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--space-4); margin-top: var(--space-2); }
 .sets > * { text-align: left; }
+.hint { margin: var(--space-2) 0 0; color: var(--c-text-dim); font-size: var(--fs-sm); }
 .long { margin: var(--space-2) 0 0; color: var(--c-warn); font-size: var(--fs-sm); }
 </style>

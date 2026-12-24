@@ -263,15 +263,30 @@ export type eventOwnerEquipment = eventBase & {
     MagicCircles?: ownerMagicCircles | null;
 }
 
-/** One unlocked extra equipment set; index and slot are the numbers of the game, name is the player's own. */
-export type ownerExtraSet = { index: number; name?: string; items: { slot: number; eid: string; item: IndexItem }[] };
+export type extraSetItem = { slot: number; eid: string; item: IndexItem };
 
-/** The set in use (active; -1 = off, null = not read) holds the items it took off. */
-export type ownerExtraSets = { active: number | null; sets: ownerExtraSet[] };
+/** 0 takes that title off; {} = the set has none and keeps the worn titles. */
+export type extraSetTitles = { titleId?: number; optionTitleId?: number };
+
+/** One unlocked extra equipment set; index and slot are the numbers of the game, name is the player's own.
+ *  Bit n of swap and echoSwap: switching exchanges slot n. An optional field is missing when it was not read. */
+export type ownerExtraSet = {
+    index: number;
+    name?: string;
+    swap?: number;
+    items: extraSetItem[];
+    titles?: extraSetTitles;
+    echoSwap?: number;
+    echoStones?: extraSetItem[];
+};
+
+/** In the set in use (active; -1 = off, null = not read) the exchanged slots hold the own gear; ownTitles are the titles from before it. */
+export type ownerExtraSets = { active: number | null; ownTitles?: extraSetTitles; sets: ownerExtraSet[] };
 
 export type eventOwnerExtraSets = eventBase & {
     EventId: -10;
     Active: number | null;
+    OwnTitles?: extraSetTitles;
     Sets: ownerExtraSet[];
 }
 

@@ -204,6 +204,7 @@ describe('EquipmentTab', () => {
                 expect(note()).toBe('包含額外裝備欄 4 組');
                 await click('[data-extra-pick]');
                 expect(labels()).toEqual(['全部', '3號（使用中，一定會放）', '雙刀', '2號', '4號']);
+                expect(q('[data-extra-hint]').textContent).toContain('重新登入');
                 await click('[data-extra-set="3"]');
                 expect(skipped()).toEqual([3]);
                 expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');
@@ -217,6 +218,18 @@ describe('EquipmentTab', () => {
                 expect(note()).toBe('不包含額外裝備欄');
                 ownerCharacterName.value = '別人'; await nextTick(); await nextTick();
                 expect(skipped()).toEqual([]);
+            });
+            it('counts a set that only changes titles or echo stones', async () => {
+                ownerProfile.value = profile();
+                ownerExtraSets.value = { active: -1, sets: [
+                    { ...set(0), titles: { titleId: 0, optionTitleId: 5 } }, { ...set(1), echoStones: set(1, [2, 9]).items },
+                    { ...set(2), swap: 511, echoSwap: 7, titles: {}, echoStones: [] },
+                ] };
+                await mountTab();
+                await hasCode();
+                expect(note()).toBe('包含額外裝備欄 2 組');
+                await click('[data-extra-pick]');
+                expect(labels()).toEqual(['全部', '1號', '2號']);
             });
             it('warns when the code is too long for a link', async () => {
                 vi.mocked(encodeGear).mockResolvedValue(`mogugi-gear:1:${'a'.repeat(30_000)}`);

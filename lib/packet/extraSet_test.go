@@ -1,6 +1,9 @@
 package packet
 
-import "testing"
+import (
+	"reflect"
+	"testing"
+)
 
 // extraSetTail is what follows the ogham list, up to a few elements past the set in use.
 func extraSetTail(active uint32) Message {
@@ -63,5 +66,25 @@ func TestParseExtraSetSwitch(t *testing.T) {
 		if got, ok := ParseExtraSetSwitch(c.msg); got != c.want || ok != c.ok {
 			t.Errorf("%s: got %d %v, want %d %v", c.name, got, ok, c.want, c.ok)
 		}
+	}
+}
+
+func TestParseExtraSetTitles(t *testing.T) {
+	set := func(key string, value IMessageElem) Message {
+		return Message{NewMessageElemByte(1), NewMessageElemString(key), NewMessageElemByte(3), value}
+	}
+	msg := Message{NewMessageElemByte(1), NewMessageElemShort(6)}
+	msg = append(msg, set("OTHER", NewMessageElemString("MCAET1_1"))...)
+	msg = append(msg, set("MCAET1_0", NewMessageElemInt(101))...)
+	msg = append(msg, NewMessageElemByte(0), NewMessageElemString("MCAET2_0")) // removed
+	msg = append(msg, set("MCAET2_19", NewMessageElemInt(201))...)
+	msg = append(msg, set("MCAET1_20", NewMessageElemInt(5))...)
+	msg = append(msg, set("MCAET1_x", NewMessageElemInt(5))...)
+	want := []ExtraSetTitleChange{{Set: 0, TitleId: 101}, {Set: 0, Option: true}, {Set: 19, Option: true, TitleId: 201}}
+	if got := ParseExtraSetTitles(msg); !reflect.DeepEqual(got, want) {
+		t.Errorf("got %+v", got)
+	}
+	for i := range msg { // cut anywhere: no panic
+		ParseExtraSetTitles(msg[:i])
 	}
 }

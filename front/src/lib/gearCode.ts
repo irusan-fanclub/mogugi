@@ -1,5 +1,5 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
-import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerExtraSets, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
+import type { extraSetItem, magicCircle, ownerCondition, ownerEquipmentItem, ownerExtraSet, ownerExtraSets, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
 import { CONDITION_KEYS, EXTRA_ITEM_UNUSED, FARM_KEYS, META_RULE, trimItemMeta, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
@@ -103,24 +103,34 @@ function localIso(d: Date): string {
         + `${offset < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+/** Ticks alone do not count: a set that was never used has them too. */
+const isFilled = (s: ownerExtraSet) =>
+    s.items.length > 0 || !!s.echoStones?.length || Object.keys(s.titles ?? {}).length > 0;
+
 /** The sets a player can leave out. The one in use stays: it holds the own gear. */
 export const optionalSets = (extra: ownerExtraSets | null | undefined) =>
-    (extra?.sets ?? []).filter(s => s.items.length && s.index !== extra!.active);
+    (extra?.sets ?? []).filter(s => isFilled(s) && s.index !== extra!.active);
 
 /** The format is described in the vendored keys.js. */
 function gearExtraSets(extra: ownerExtraSets, skipped: number[], egoWeapons: ownerProfile['egoWeapons']) {
     const chosen = optionalSets(extra).filter(s => !skipped.includes(s.index));
-    const sets = extra.sets.filter(s => s.index === extra.active || chosen.includes(s)).map(({ index, items }) => {
+    const cells = (items: extraSetItem[]) =>
+        items.map(({ slot, item }) => ({ slot, item: itemFields(item, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) }));
+    const sets = extra.sets.filter(s => s.index === extra.active || chosen.includes(s)).map(({ index, swap, items, titles, echoSwap, echoStones }) => {
         const egos = items.flatMap(({ slot, eid }) => (egoWeapons ?? [])
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ slot, type, options })));
         return {
             index,
-            items: items.map(({ slot, item }) => ({ slot, item: itemFields(item, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) })),
+            ...(swap !== undefined && { swap }),
+            items: cells(items),
             ...(egos.length && { egoWeapons: egos }),
+            ...(titles && { titles }),
+            ...(echoSwap !== undefined && { echoSwap }),
+            ...(echoStones && { echoStones: cells(echoStones) }),
         };
     });
-    return { ...(extra.active !== null && { active: extra.active }), sets };
+    return { ...(extra.active !== null && { active: extra.active }), ...(extra.ownTitles && { ownTitles: extra.ownTitles }), sets };
 }
 
 /** A field is left out when it was never read; empty means read and none. */

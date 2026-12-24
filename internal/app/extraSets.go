@@ -10,34 +10,55 @@ import (
 	"github.com/mickey9910326/mogugi/lib/packet"
 )
 
-// The extra equipment sets (額外裝備欄) sit in pockets 2000-2179, nine a set.
+// The extra equipment sets (額外裝備欄) sit in pockets 2000-2179, nine a set,
+// and their echo stones in 3100-3159, three a set by its number in the game.
 const (
 	extraSetFirstPocket = 2000
 	extraSetSlots       = 9
 	extraSetEndPocket   = extraSetFirstPocket + packet.MaxExtraSets*extraSetSlots
+
+	extraEchoFirstPocket = 3100
+	extraEchoSlots       = 3
+	extraEchoEndPocket   = extraEchoFirstPocket + packet.MaxExtraSets*extraEchoSlots
 )
 
 // A switch moves its items one packet at a time; moves without a switch are
 // published once they have been quiet for this long.
 const extraSetsSettle = 500 * time.Millisecond
 
-// extraSetNames is the names of the last 0x5BEB; another character's login leaves them unused.
-type extraSetNames struct {
+// The titles of a switch arrive in the same burst as its 0xAC8F.
+const extraTitlesBurst = time.Second
+
+// extraSetOptions is of the last 0x5BEB; another character's login leaves it unused.
+type extraSetOptions struct {
 	owner uint64
-	names map[int]string
+	sets  map[int]packet.ExtraSetOption
+}
+
+// extraSetTitled tells whether the set in use has titles of its own. The stored
+// ones do not when they are 0: worn titles may have been none before the switch.
+type extraSetTitled struct {
+	set    int32
+	titled bool
 }
 
 func isExtraSetPocket(pocket uint32) bool {
 	return pocket >= extraSetFirstPocket && pocket < extraSetEndPocket
 }
 
+func isExtraEchoPocket(pocket uint32) bool {
+	return pocket >= extraEchoFirstPocket && pocket < extraEchoEndPocket
+}
+
 // inExtraSets reports whether it counts for the sets: an item in one, or a switch item.
 func inExtraSets(it packet.InventoryItem) bool {
-	return isExtraSetPocket(it.Pocket) || it.ItemID == packet.ExtraSetItemID
+	return isExtraSetPocket(it.Pocket) || isExtraEchoPocket(it.Pocket) || it.ItemID == packet.ExtraSetItemID
 }
 
 func (t *eventPublisher) dropExtraSetsLocked() {
 	t.ownerExtraSet = nil
+	t.extraTitles = nil
+	t.extraTitlesAt = nil
 	t.lastExtraSets = nil
 	t.extraSetsMovedAt = time.Time{}
 }
@@ -77,42 +98,122 @@ func (t *eventPublisher) extraSetsEventLocked(at int64) *event.EventOwnerExtraSe
 		},
 		Sets: []event.ExtraSet{},
 	}
-	var names map[int]string
-	if t.extraSetNames != nil && t.extraSetNames.owner == t.ownerId {
-		names = t.extraSetNames.names
+	var options map[int]packet.ExtraSetOption
+	if t.extraSetOptions != nil && t.extraSetOptions.owner == t.ownerId {
+		options = t.extraSetOptions.sets
 	}
 	byFirst := map[uint32]int{}
 	for i, first := range t.extraSetPocketsLocked() {
 		byFirst[first] = i
-		e.Sets = append(e.Sets, event.ExtraSet{Index: i, Name: names[i], Items: []event.ExtraSetItem{}})
+		o := options[i]
+		e.Sets = append(e.Sets, event.ExtraSet{
+			Index: i, Name: o.Name, Swap: o.Slots, Items: []event.ExtraSetItem{},
+			EchoSwap: o.EchoSlots, EchoStones: []event.ExtraSetItem{},
+		})
 	}
 	// Without the set in use the worn gear cannot be told from the own one.
 	if n := t.ownerExtraSet; n != nil && int(*n) < len(e.Sets) {
 		active := *n
 		e.Active = &active
 	}
+	for i := range e.Sets {
+		if e.Active != nil && int(*e.Active) == i {
+			e.Sets[i].Titles, e.OwnTitles = t.titlesInUseLocked(i)
+		} else if stored, ok := t.extraTitles[i]; ok {
+			e.Sets[i].Titles = &event.ExtraSetTitles{}
+			if stored != (packet.OwnerTitles{}) {
+				e.Sets[i].Titles = titlePair(stored)
+			}
+		}
+	}
 	for _, it := range t.ownerItems {
+		cell := event.ExtraSetItem{EID: strconv.FormatUint(it.EID, 10)}
+		if isExtraEchoPocket(it.Pocket) {
+			n := it.Pocket - extraEchoFirstPocket
+			if i := int(n / extraEchoSlots); i < len(e.Sets) {
+				cell.Slot, cell.Item = n%extraEchoSlots, indexItemFromInventory(it)
+				e.Sets[i].EchoStones = append(e.Sets[i].EchoStones, cell)
+			}
+			continue
+		}
 		if !isExtraSetPocket(it.Pocket) {
 			continue
 		}
-		slot := (it.Pocket - extraSetFirstPocket) % extraSetSlots
-		i, ok := byFirst[it.Pocket-slot]
-		if !ok {
-			continue
+		cell.Slot = (it.Pocket - extraSetFirstPocket) % extraSetSlots
+		if i, ok := byFirst[it.Pocket-cell.Slot]; ok {
+			cell.Item = indexItemFromInventory(it)
+			e.Sets[i].Items = append(e.Sets[i].Items, cell)
 		}
-		e.Sets[i].Items = append(e.Sets[i].Items, event.ExtraSetItem{
-			Slot: slot, EID: strconv.FormatUint(it.EID, 10), Item: indexItemFromInventory(it),
-		})
 	}
 	for _, s := range e.Sets {
-		sort.Slice(s.Items, func(i, j int) bool {
-			if s.Items[i].Slot != s.Items[j].Slot {
-				return s.Items[i].Slot < s.Items[j].Slot
-			}
-			return s.Items[i].EID < s.Items[j].EID
-		})
+		sortExtraSetItems(s.Items)
+		sortExtraSetItems(s.EchoStones)
 	}
 	return e
+}
+
+func sortExtraSetItems(items []event.ExtraSetItem) {
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Slot != items[j].Slot {
+			return items[i].Slot < items[j].Slot
+		}
+		return items[i].EID < items[j].EID
+	})
+}
+
+func titlePair(p packet.OwnerTitles) *event.ExtraSetTitles {
+	return &event.ExtraSetTitles{TitleId: &p.TitleId, OptionTitleId: &p.OptionTitleId}
+}
+
+// titlesInUseLocked returns the titles of the set in use, which are worn, and
+// the own ones, which its place holds; nil when not known. Caller holds t.Lock.
+func (t *eventPublisher) titlesInUseLocked(set int) (titles, own *event.ExtraSetTitles) {
+	stored, ok := t.extraTitles[set]
+	if !ok || t.ownerProfile == nil || t.ownerProfile.Titles == nil {
+		return nil, nil
+	}
+	worn := *t.ownerProfile.Titles
+	none := packet.OwnerTitles{}
+	known := t.extraTitled
+	switch {
+	case stored != none, known != nil && int(known.set) == set && known.titled:
+		return titlePair(worn), titlePair(stored)
+	case worn == none, known != nil && int(known.set) == set:
+		return &event.ExtraSetTitles{}, titlePair(worn)
+	}
+	return nil, nil
+}
+
+// handleExtraSetTitles applies the title changes of a 0x21208: all sets after a
+// snapshot, then the two sets of a switch. Editing a set sends none.
+func (t *eventPublisher) handleExtraSetTitles(p *packet.GamePacket) {
+	changes := packet.ParseExtraSetTitles(p.Msg)
+	if len(changes) == 0 {
+		return
+	}
+	t.Lock()
+	defer t.Unlock()
+	if p.Id == 0 || p.Id != t.ownerId {
+		return
+	}
+	first := t.extraTitles == nil
+	if first {
+		t.extraTitles = map[int]packet.OwnerTitles{}
+		t.extraTitlesAt = map[int]time.Time{}
+	}
+	for _, c := range changes {
+		pair := t.extraTitles[c.Set]
+		if c.Option {
+			pair.OptionTitleId = c.TitleId
+		} else {
+			pair.TitleId = c.TitleId
+		}
+		t.extraTitles[c.Set] = pair
+		if !first {
+			t.extraTitlesAt[c.Set] = p.At
+		}
+	}
+	t.extraSetsMovedAt = p.At
 }
 
 // publishExtraSets sends the sets unless they are the same as last time.
@@ -125,7 +226,8 @@ func (t *eventPublisher) publishExtraSets(at int64) {
 	}
 	e := t.extraSetsEventLocked(at)
 	last := t.lastExtraSets
-	if last != nil && reflect.DeepEqual(last.Active, e.Active) && reflect.DeepEqual(last.Sets, e.Sets) {
+	if last != nil && reflect.DeepEqual(last.Active, e.Active) &&
+		reflect.DeepEqual(last.OwnTitles, e.OwnTitles) && reflect.DeepEqual(last.Sets, e.Sets) {
 		t.Unlock()
 		return
 	}
@@ -172,6 +274,13 @@ func (t *eventPublisher) handleExtraSetSwitch(p *packet.GamePacket) {
 	isOwner := p.Id != 0 && p.Id == t.ownerId
 	if isOwner && t.ownerItems != nil {
 		t.ownerExtraSet = &n
+		t.extraTitled = nil
+		if stored, ok := t.extraTitles[int(n)]; ok {
+			// A set without titles leaves its place alone.
+			at, changed := t.extraTitlesAt[int(n)]
+			changed = changed && p.At.Sub(at) < extraTitlesBurst
+			t.extraTitled = &extraSetTitled{set: n, titled: changed || stored != (packet.OwnerTitles{})}
+		}
 	}
 	t.Unlock()
 	if isOwner {

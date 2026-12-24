@@ -86,8 +86,11 @@ type eventPublisher struct {
 	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
 	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
-	extraSetNames    *extraSetNames                  // from the same 0x5BEB
+	extraSetOptions  *extraSetOptions                // from the same 0x5BEB
 	ownerExtraSet    *int32                          // extra equipment set in use, -1 = off; nil = not read
+	extraTitles      map[int]packet.OwnerTitles      // stored titles by set number; nil = not read
+	extraTitlesAt    map[int]time.Time               // their last change since the snapshot
+	extraTitled      *extraSetTitled                 // of the set in use; nil = not known
 	lastExtraSets    *event.EventOwnerExtraSets      // last one published, for dedupe
 	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
@@ -422,7 +425,8 @@ drainLoop:
 	t.Lock()
 	if resetHist {
 		t.magicSets = nil // else kept: a channel change does not resend them
-		t.extraSetNames = nil
+		t.extraSetOptions = nil
+		t.extraTitled = nil
 		t.purgeClientQueuesLocked()
 	}
 	t.ownerItems = nil
@@ -982,6 +986,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeEquipTitleReply:
 		t.handleEquipTitleReply(p)
 
+	case packet.OpcodePropertyUpdate:
+		t.handleExtraSetTitles(p)
+
 	case packet.OpcodeClientOption:
 		t.handleClientOption(p)
 
@@ -1220,6 +1227,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerTotems = nil
 		t.lastOwnerCircles = nil
 		t.dropExtraSetsLocked()
+		t.extraTitled = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
 		t.dropOwnerConditionsLocked()

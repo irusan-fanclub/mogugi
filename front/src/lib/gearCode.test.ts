@@ -107,6 +107,27 @@ describe('buildGear extra sets', () => {
         expect(indices({ extraSets: extraSets(-1), skippedSets: [1] })).toEqual([3]);
         expect(built({ extraSets: extraSets(-1), skippedSets: [1, 3] }).extraSets).toEqual({ active: -1, sets: [] });
     });
+    it('carries the ticks, the titles and the echo stones', () => {
+        const stone = { ...cell(2, 53935, 'MIESBG:4:30;OWNER:s:someone;'), slot: 2 };
+        const titles = { titleId: 102, optionTitleId: 0 };
+        const gear = built({ extraSets: { active: 1, ownTitles: { titleId: 101, optionTitleId: 201 }, sets: [
+            { index: 0, swap: 0, items: [], titles, echoSwap: 0, echoStones: [] },
+            { index: 1, swap: 96, items: [], titles: {}, echoSwap: 7, echoStones: [] },
+            { index: 2, swap: 511, items: [], titles: {}, echoSwap: 4, echoStones: [stone] },
+            { index: 3, swap: 511, items: [], titles: {}, echoSwap: 7, echoStones: [] },
+        ] } });
+        expect(gear.extraSets).toEqual({
+            active: 1,
+            ownTitles: { titleId: 101, optionTitleId: 201 },
+            sets: [
+                { index: 0, swap: 0, items: [], titles, echoSwap: 0, echoStones: [] },
+                { index: 1, swap: 96, items: [], titles: {}, echoSwap: 7, echoStones: [] },
+                { index: 2, swap: 511, items: [], titles: {}, echoSwap: 4,
+                    echoStones: [{ slot: 2, item: { id: 53935, attackMax: 12, metadata: expect.not.stringContaining('someone') } }] },
+            ],
+        });
+        expect(JSON.stringify(gear)).not.toMatch(/eid|800053935/);
+    });
     it('leaves out what was not read', () => {
         expect(built({ extraSets: extraSets(null) }).extraSets).not.toHaveProperty('active');
         for (const none of [undefined, null, { active: null, sets: [] }, { active: -1, sets: [] }]) {
