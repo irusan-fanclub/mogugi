@@ -340,6 +340,9 @@ func titlesText(e *event.EventOwnerExtraSets) string {
 
 func TestExtraSets_Titles(t *testing.T) {
 	at := time.Now()
+	if got := titlesText(extraPublisher(setNo(-1)).extraSetsEventLocked(1)); got != "?|?|?|?" {
+		t.Errorf("before the list: %s", got)
+	}
 	setup := func(active int32, worn packet.OwnerTitles, sets ...[3]uint32) *eventPublisher {
 		p := extraPublisher(setNo(active))
 		p.ownerProfile = &packet.OwnerProfile{Titles: &worn}
@@ -358,23 +361,23 @@ func TestExtraSets_Titles(t *testing.T) {
 	}
 
 	p := setup(-1, packet.OwnerTitles{TitleId: 1, OptionTitleId: 2}, [3]uint32{0, 0, 5}, [3]uint32{1, 0, 0})
-	check(p, "?|0,5|-|?")
+	check(p, "?|0,5|-|-") // set 2 was not in the list
 	at = at.Add(time.Minute)
 	equip(p, 0, 5)
 	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 1, 2}))
 	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
-	check(p, "1,2|0,5|-|?")
+	check(p, "1,2|0,5|-|-")
 
 	// To a set without titles: the own ones come back, nothing is stored.
 	at = at.Add(time.Minute)
 	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 0, 5}))
 	equip(p, 1, 2)
 	p.handlePacket(switchPacket(at, extraOwner, 1, 0))
-	check(p, "1,2|0,5|-|?")
+	check(p, "1,2|0,5|-|-")
 	equip(p, 7, 2) // by hand
-	check(p, "7,2|0,5|-|?")
+	check(p, "7,2|0,5|-|-")
 	p.handleClientOption(clientOptionPacket(extraOwner, 60, `<aess/>`))
-	check(p, "?|0,5|?|?")
+	check(p, "?|0,5|?|-")
 
 	// No titles worn before the switch: stored as 0, but the set has its own.
 	p = setup(-1, packet.OwnerTitles{}, [3]uint32{0, 3, 4}, [3]uint32{1, 0, 0})
@@ -382,12 +385,12 @@ func TestExtraSets_Titles(t *testing.T) {
 	equip(p, 3, 4)
 	p.handlePacket(titlesPacket(at, extraOwner, [3]uint32{0, 0, 0}))
 	p.handlePacket(switchPacket(at, extraOwner, 0, 0xFFFFFFFF))
-	check(p, "0,0|3,4|-|?")
+	check(p, "0,0|3,4|-|-")
 
 	// After a login only: stored 0 can mean both, unless no titles are worn.
-	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 0, 0}), "?|?|?|?")
-	check(setup(0, packet.OwnerTitles{}, [3]uint32{0, 0, 0}), "0,0|-|?|?")
-	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 8, 0}), "8,0|3,0|?|?")
+	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 0, 0}), "?|?|-|-")
+	check(setup(0, packet.OwnerTitles{}, [3]uint32{0, 0, 0}), "0,0|-|-|-")
+	check(setup(0, packet.OwnerTitles{TitleId: 3}, [3]uint32{0, 8, 0}), "8,0|3,0|-|-")
 }
 
 // A channel change sends the titles again, but not who set them.
@@ -404,7 +407,31 @@ func TestExtraSets_TitlesAfterAChannelChange(t *testing.T) {
 	p.dropExtraSetsLocked()
 	p.ownerExtraSet = setNo(0)
 	login()
-	if got := titlesText(p.extraSetsEventLocked(1)); got != "1,0|-|?|?" {
+	if got := titlesText(p.extraSetsEventLocked(1)); got != "1,0|-|-|-" {
+		t.Errorf("got %s", got)
+	}
+}
+
+// An item that leaves the worn set for good sends no 0x59E0.
+func TestOwnerEquipment_WornItemGoneForGood(t *testing.T) {
+	p := extraPublisher(setNo(-1),
+		packet.InventoryItem{EID: 1, ItemID: 101, Pocket: 14}, packet.InventoryItem{EID: 2, ItemID: 102, Pocket: 6})
+	at := time.Now()
+	worn := func() string {
+		out := ""
+		for _, it := range p.ownerEquipmentLocked() {
+			out += fmt.Sprintf("%d=%d ", it.Pocket, it.ItemID)
+		}
+		return out
+	}
+	p.handlePacket(removePacket(at, 1, 14))
+	p.handlePacket(removePacket(at, 2, 6))
+	p.handlePacket(recordPacket(at.Add(10*time.Millisecond), 2, 102, 6)) // came back
+	if got := worn(); got != "6=102 14=101 " {
+		t.Fatalf("too early: %s", got)
+	}
+	p.handlePacket(recordPacket(at.Add(time.Second), 50, 500, 2))
+	if got := worn(); got != "6=102 " {
 		t.Errorf("got %s", got)
 	}
 }

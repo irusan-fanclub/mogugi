@@ -119,9 +119,9 @@ func (t *eventPublisher) extraSetsEventLocked(at int64) *event.EventOwnerExtraSe
 	for i := range e.Sets {
 		if e.Active != nil && int(*e.Active) == i {
 			e.Sets[i].Titles, e.OwnTitles = t.titlesInUseLocked(i)
-		} else if stored, ok := t.extraTitles[i]; ok {
+		} else if t.extraTitles != nil { // a set that never had titles is not in the list
 			e.Sets[i].Titles = &event.ExtraSetTitles{}
-			if stored != (packet.OwnerTitles{}) {
+			if stored := t.extraTitles[i]; stored != (packet.OwnerTitles{}) {
 				e.Sets[i].Titles = titlePair(stored)
 			}
 		}
@@ -168,11 +168,10 @@ func titlePair(p packet.OwnerTitles) *event.ExtraSetTitles {
 // titlesInUseLocked returns the titles of the set in use, which are worn, and
 // the own ones, which its place holds; nil when not known. Caller holds t.Lock.
 func (t *eventPublisher) titlesInUseLocked(set int) (titles, own *event.ExtraSetTitles) {
-	stored, ok := t.extraTitles[set]
-	if !ok || t.ownerProfile == nil || t.ownerProfile.Titles == nil {
+	if t.extraTitles == nil || t.ownerProfile == nil || t.ownerProfile.Titles == nil {
 		return nil, nil
 	}
-	worn := *t.ownerProfile.Titles
+	stored, worn := t.extraTitles[set], *t.ownerProfile.Titles
 	none := packet.OwnerTitles{}
 	known := t.extraTitled
 	switch {
@@ -246,8 +245,26 @@ func (t *eventPublisher) settleExtraSets(now time.Time) {
 	}
 }
 
-// handleOwnerItemRemove applies a 0x59E1 to the extra sets only: a moved item
-// comes back with its 0x59E0, and the worn set waits for that.
+// settleWornRemovals drops the worn items that did not come back: a moved one
+// does so within the same burst.
+func (t *eventPublisher) settleWornRemovals(now time.Time) {
+	t.Lock()
+	gone := false
+	for eid, at := range t.wornRemovedAt {
+		if now.Sub(at) >= extraSetsSettle {
+			delete(t.wornRemovedAt, eid)
+			delete(t.ownerItems, eid)
+			gone = true
+		}
+	}
+	t.Unlock()
+	if gone {
+		t.publishOwnerEquipment(now.Unix())
+	}
+}
+
+// handleOwnerItemRemove applies a 0x59E1 to the extra sets. A worn item waits
+// for its 0x59E0, so that a switch does not show it as gone.
 func (t *eventPublisher) handleOwnerItemRemove(p *packet.GamePacket) {
 	if len(p.Msg) < 2 || p.Msg[0].Type() != packet.MessageElemTypeLong || p.Msg[1].Type() != packet.MessageElemTypeInt {
 		return
@@ -257,7 +274,18 @@ func (t *eventPublisher) handleOwnerItemRemove(p *packet.GamePacket) {
 
 	t.Lock()
 	defer t.Unlock()
-	if it, ok := t.ownerItems[eid]; !ok || p.Id != t.ownerId || it.Pocket != from || !inExtraSets(it) {
+	it, ok := t.ownerItems[eid]
+	if !ok || p.Id != t.ownerId || it.Pocket != from {
+		return
+	}
+	if equipPockets[from] {
+		if t.wornRemovedAt == nil {
+			t.wornRemovedAt = map[uint64]time.Time{}
+		}
+		t.wornRemovedAt[eid] = p.At
+		return
+	}
+	if !inExtraSets(it) {
 		return
 	}
 	delete(t.ownerItems, eid)
@@ -275,7 +303,8 @@ func (t *eventPublisher) handleExtraSetSwitch(p *packet.GamePacket) {
 	if isOwner && t.ownerItems != nil {
 		t.ownerExtraSet = &n
 		t.extraTitled = nil
-		if stored, ok := t.extraTitles[int(n)]; ok {
+		if t.extraTitles != nil {
+			stored := t.extraTitles[int(n)]
 			// A set without titles leaves its place alone.
 			at, changed := t.extraTitlesAt[int(n)]
 			changed = changed && p.At.Sub(at) < extraTitlesBurst

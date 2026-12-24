@@ -92,6 +92,7 @@ type eventPublisher struct {
 	extraTitlesAt    map[int]time.Time               // their last change since the snapshot
 	extraTitled      *extraSetTitled                 // of the set in use; nil = not known
 	lastExtraSets    *event.EventOwnerExtraSets      // last one published, for dedupe
+	wornRemovedAt    map[uint64]time.Time            // worn items that left their pocket and did not come back yet
 	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
@@ -835,6 +836,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	t.finishChestIfStale(p.At)
 	t.settlePartySeeds(p.At)
 	t.settleExtraSets(p.At)
+	t.settleWornRemovals(p.At)
 
 	switch p.Op {
 	case 0:
