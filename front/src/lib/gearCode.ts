@@ -1,7 +1,7 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
-import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
+import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerExtraSets, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
-import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
+import { CONDITION_KEYS, EXTRA_ITEM_UNUSED, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
 import { SWITCHED } from '@/vendor/gear/stardust.js';
 import { deflateToBase64Url } from './deflateText';
@@ -9,6 +9,9 @@ import { deflateToBase64Url } from './deflateText';
 export const GEAR_PREFIX = 'mogugi-gear:1:';
 
 const GEAR_PAGE = 'https://mabinogi.moguforge.com/gear/';
+/** Windows opens a link through a command line of at most 32,767 characters; 32,000 arrived whole in Chrome. */
+export const LONG_CODE = 30_000;
+
 /** The code goes behind the #, which a browser does not send to the server: it tells much of a character. */
 export const gearPageUrl = (code: string) => `${GEAR_PAGE}#${code}`;
 
@@ -21,6 +24,9 @@ export interface GearInput {
     magicCircles: ownerMagicCircles | null;
     farm: FarmRecord | null;
     conditions: ownerCondition[] | null;
+    extraSets?: ownerExtraSets | null;
+    /** Numbers of the extra sets the player leaves out. */
+    skippedSets?: number[];
     version: string;
     now: Date;
 }
@@ -43,12 +49,16 @@ const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'
 
 /** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
 function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
+    return { pocket, item: itemFields(item, keys, UNUSED_ITEM_FIELDS) };
+}
+
+function itemFields(item: ownerEquipmentItem['item'], keys: RegExp, unused: readonly string[]) {
     const out: Record<string, unknown> = { ...item };
-    for (const field of UNUSED_ITEM_FIELDS) delete out[field];
+    for (const field of unused) delete out[field];
     const metadata = trimMeta(item.metadata ?? '', keys);
     if (metadata) out.metadata = metadata;
     else delete out.metadata;
-    return { pocket, item: out };
+    return out;
 }
 
 /** The item lists the effects that are switched off, as `1,5`; without the key all are on. */
@@ -93,6 +103,26 @@ function localIso(d: Date): string {
         + `${offset < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+/** The sets a player can leave out. The one in use stays: it holds the own gear. */
+export const optionalSets = (extra: ownerExtraSets | null | undefined) =>
+    (extra?.sets ?? []).filter(s => s.items.length && s.index !== extra!.active);
+
+/** The format is described in the vendored keys.js. */
+function gearExtraSets(extra: ownerExtraSets, skipped: number[], egoWeapons: ownerProfile['egoWeapons']) {
+    const chosen = optionalSets(extra).filter(s => !skipped.includes(s.index));
+    const sets = extra.sets.filter(s => s.index === extra.active || chosen.includes(s)).map(({ index, items }) => {
+        const egos = items.flatMap(({ slot, eid }) => (egoWeapons ?? [])
+            .filter(w => w.eid === eid)
+            .map(({ type, options }) => ({ slot, type, options })));
+        return {
+            index,
+            items: items.map(({ slot, item }) => ({ slot, item: itemFields(item, ITEM_KEYS, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) })),
+            ...(egos.length && { egoWeapons: egos }),
+        };
+    });
+    return { ...(extra.active !== null && { active: extra.active }), sets };
+}
+
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
     const { ogham, skillRanks, egoWeapons, blessing, stardust, ...profile } = i.profile ?? {};
@@ -117,6 +147,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ pocket, type, options })));
     }
+    if (i.extraSets?.sets.length) gear.extraSets = gearExtraSets(i.extraSets, i.skippedSets ?? [], egoWeapons ?? null);
     if (blessing != null) gear.blessing = blessing;
     if (stardust) gear.stardust = gearStardust(stardust, i.equipment);
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);

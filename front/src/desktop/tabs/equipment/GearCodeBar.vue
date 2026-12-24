@@ -1,13 +1,43 @@
 <script setup lang="ts">
-import { ref, watch } from 'vue';
-import { encodeGear, gearPageUrl, type GearInput } from '@/lib/gearCode';
+import { computed, ref, watch } from 'vue';
+import { LONG_CODE, encodeGear, gearPageUrl, optionalSets, type GearInput } from '@/lib/gearCode';
 import { openExternal } from '@/lib/openExternal';
+import type { ownerExtraSet } from '@/protocols';
+import { itemNameMap } from '@/store';
 import DButton from '../../ui/DButton.vue';
+import DCheckbox from '../../ui/DCheckbox.vue';
 import DTextField from '../../ui/DTextField.vue';
 
-const props = defineProps<{ input: Omit<GearInput, 'version' | 'now'> }>();
+const props = defineProps<{ input: Omit<GearInput, 'version' | 'now' | 'skippedSets'> }>();
 const emit = defineEmits<{ copy: [text: string] }>();
 const code = ref('');
+
+const MAIN_HAND = 5;
+// Kept as what is left out, so that a set filled later is in the code.
+const skipped = ref<number[]>([]);
+watch(() => props.input.name, () => { skipped.value = []; });
+const picking = ref(false);
+const sets = computed(() => optionalSets(props.input.extraSets));
+/** The set in use is always in the code. */
+const inUse = computed(() => (props.input.extraSets?.sets ?? []).find(s => s.index === props.input.extraSets!.active));
+const total = computed(() => sets.value.length + (inUse.value ? 1 : 0));
+const count = computed(() => chosen.value.length + (inUse.value ? 1 : 0));
+const note = computed(() => {
+    if (!count.value) return '不包含額外裝備欄';
+    return `包含額外裝備欄 ${count.value} 組${count.value < total.value ? `（共 ${total.value} 組）` : ''}`;
+});
+const chosen = computed(() => sets.value.filter(s => !skipped.value.includes(s.index)));
+function toggle(index: number, on: boolean) {
+    skipped.value = on ? skipped.value.filter(i => i !== index) : [...skipped.value, index];
+}
+function toggleAll(on: boolean) {
+    skipped.value = on ? [] : sets.value.map(s => s.index);
+}
+/** Named after its weapon, as the packets do not carry the names the player gave. */
+function setLabel({ index, items }: ownerExtraSet) {
+    const { item } = items.find(i => i.slot === MAIN_HAND) ?? items[0];
+    return `第 ${index + 1} 組：${itemNameMap.value[item.id] ?? `#${item.id}`}`;
+}
 
 // Current life, mana and stamina move all through combat, and a new code drops
 // the user's text selection, so they do not count as a change.
@@ -19,14 +49,14 @@ let latest = 0;
 watch([
     () => props.input.equipment, () => props.input.totems, () => JSON.stringify(props.input.magicCircles), panelKey,
     () => props.input.profile, () => props.input.farm, () => props.input.name,
-    () => props.input.conditions,
+    () => props.input.conditions, () => props.input.extraSets, skipped,
 ], async () => {
     const mine = ++latest;
     let next = '';
     // Before the snapshot an encode would claim "no equipment" for unread data.
     if (props.input.profile) {
         try {
-            next = await encodeGear({ ...props.input, version: __APP_VERSION__, now: new Date() });
+            next = await encodeGear({ ...props.input, skippedSets: skipped.value, version: __APP_VERSION__, now: new Date() });
         } catch (e) {
             console.warn('equipment: gear code failed', e);
         }
@@ -36,24 +66,54 @@ watch([
 </script>
 
 <template>
-  <div class="code" data-gear-code>
-    <label class="lab" for="gear-code">裝備代碼</label>
-    <DTextField
-      id="gear-code"
-      class="field"
-      readonly
-      :model-value="code"
-      :disabled="!input.profile"
-      :placeholder="input.profile ? '' : '換頻後會出現'"
-      @focus="($event.target as HTMLInputElement).select()"
-    />
-    <DButton data-gear-copy :disabled="!code" @click="emit('copy', code)">複製</DButton>
-    <DButton data-gear-open :disabled="!code" @click="openExternal(gearPageUrl(code))">在網頁開啟</DButton>
+  <div class="bar" data-gear-code>
+    <div class="code">
+      <label class="lab" for="gear-code">裝備代碼</label>
+      <DTextField
+        id="gear-code"
+        class="field"
+        readonly
+        :model-value="code"
+        :disabled="!input.profile"
+        :placeholder="input.profile ? '' : '換頻後會出現'"
+        @focus="($event.target as HTMLInputElement).select()"
+      />
+      <DButton data-gear-copy :disabled="!code" @click="emit('copy', code)">複製</DButton>
+      <DButton data-gear-open :disabled="!code" @click="openExternal(gearPageUrl(code))">在網頁開啟</DButton>
+    </div>
+    <div v-if="code && total" class="extra">
+      <span data-extra-note>{{ note }}</span>
+      <DButton v-if="sets.length" size="sm" data-extra-pick :aria-expanded="picking" @click="picking = !picking">{{ picking ? '收合' : '選擇組別' }}</DButton>
+    </div>
+    <div v-if="code && sets.length && picking" class="sets" data-extra-sets>
+      <DCheckbox
+        label="全部"
+        :model-value="chosen.length === sets.length"
+        :indeterminate="chosen.length > 0 && chosen.length < sets.length"
+        @update:model-value="toggleAll"
+      />
+      <DCheckbox v-if="inUse" data-extra-in-use :label="`第 ${inUse.index + 1} 組（使用中，一定會放）`" :model-value="true" disabled />
+      <DCheckbox
+        v-for="s in sets"
+        :key="s.index"
+        :data-extra-set="s.index"
+        :label="setLabel(s)"
+        :model-value="!skipped.includes(s.index)"
+        @update:model-value="toggle(s.index, $event)"
+      />
+    </div>
+    <p v-if="code.length > LONG_CODE" class="long" data-gear-long>
+      代碼太長，「在網頁開啟」可能打不開。{{ chosen.length ? '可以少放幾組額外裝備欄，或' : '請' }}按「複製」後到網頁貼上。
+    </p>
   </div>
 </template>
 
 <style scoped>
-.code { display: flex; align-items: center; gap: var(--space-3); margin-bottom: var(--space-4); }
+.bar { margin-bottom: var(--space-4); }
+.code { display: flex; align-items: center; gap: var(--space-3); }
 .lab { flex: none; font-size: var(--fs-md); color: var(--c-text-dim); }
 .field { flex: 1; min-width: 0; }
+.extra { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); color: var(--c-text-dim); font-size: var(--fs-sm); }
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--space-4); margin-top: var(--space-2); }
+.long { margin: var(--space-2) 0 0; color: var(--c-warn); font-size: var(--fs-sm); }
 </style>

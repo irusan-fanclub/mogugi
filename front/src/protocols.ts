@@ -47,6 +47,7 @@ export const eventIdBattleBoundary = -6;
 export const eventIdZone = -7;
 export const eventIdOwnerFarm = -8;
 export const eventIdOwnerConditions = -9;
+export const eventIdOwnerExtraSets = -10;
 
 export type eventBase = {
     EventId: eventId;
@@ -260,6 +261,18 @@ export type eventOwnerEquipment = eventBase & {
     Totems?: ownerEquipmentItem[] | null;
     /** Null when unread, missing from older recordings. */
     MagicCircles?: ownerMagicCircles | null;
+}
+
+/** One unlocked extra equipment set; index and slot are the numbers of the game. */
+export type ownerExtraSet = { index: number; items: { slot: number; eid: string; item: IndexItem }[] };
+
+/** The set in use (active; -1 = off, null = not read) holds the items it took off. */
+export type ownerExtraSets = { active: number | null; sets: ownerExtraSet[] };
+
+export type eventOwnerExtraSets = eventBase & {
+    EventId: -10;
+    Active: number | null;
+    Sets: ownerExtraSet[];
 }
 
 export type magicCircle = { ability: number; level: number }

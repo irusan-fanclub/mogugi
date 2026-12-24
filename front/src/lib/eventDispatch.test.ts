@@ -4,7 +4,7 @@ import * as protocols from '@/protocols';
 
 function sink() {
     return {
-        messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(),
+        messageBox: vi.fn(), ownerName: vi.fn(), captureStatus: vi.fn(), ownerEquipment: vi.fn(), ownerExtraSets: vi.fn(),
         ownerStats: vi.fn(), ownerProfile: vi.fn(), ownerFarm: vi.fn(), ownerConditions: vi.fn(), tuairim: vi.fn(), sessionReset: vi.fn(), configChanged: vi.fn(), sourceChanged: vi.fn(), clearData: vi.fn(), battle: vi.fn(),
         historyEvicted: vi.fn(), battleBoundary: vi.fn(), zone: vi.fn(), gameMessage: vi.fn(),
         chestOpened: vi.fn(), partyChest: vi.fn(), party: vi.fn(),
@@ -59,6 +59,8 @@ describe('dispatchEvents', () => {
         const MagicCircles = { at: 5, sets: [[{ ability: 274, level: 10 }, null, null]] };
         dispatchEvents([{ EventId: protocols.eventIdOwnerEquipment, At: 1, Id: '7', Items: [], Totems: [], MagicCircles } as unknown as protocols.eventBase], s);
         expect(s.ownerEquipment).toHaveBeenCalledWith([], [], MagicCircles);
+        dispatchEvents([{ EventId: protocols.eventIdOwnerExtraSets, At: 1, Id: '7', Active: 3, Sets: [] } as unknown as protocols.eventBase], s);
+        expect(s.ownerExtraSets).toHaveBeenCalledWith({ active: 3, sets: [] });
     });
 
     it('keeps a missing or null totem list unread', () => {

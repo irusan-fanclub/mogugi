@@ -68,6 +68,53 @@ describe('buildGear magic circles', () => {
     });
 });
 
+describe('buildGear extra sets', () => {
+    const cell = (slot: number, id: number, metadata?: string) => ({
+        slot, eid: `8000${id}`,
+        item: { ...worn(5, metadata).item, id, pocket: 2000 + slot, durability: 1, durabilityMax: 2, injuryMin: 3, injuryMax: 4 },
+    });
+    const extraSets = (active: number | null) => ({
+        active,
+        sets: [
+            { index: 0, items: [] },
+            { index: 1, items: [cell(5, 50, 'MDEF:f:10;OWNER:s:someone;'), cell(6, 60)] },
+            { index: 2, items: [] },
+            { index: 3, items: [cell(0, 70)] },
+        ],
+    });
+    const ego = { ...profile(), egoWeapons: [{ eid: '800050', type: 2, options: '101:5' }] };
+    const built = (over: Partial<GearInput>) => buildGear(input(over)) as any;
+    const indices = (over: Partial<GearInput>) => built(over).extraSets.sets.map((s: any) => s.index);
+
+    it('writes the numbers of the game and only the fields that are read', () => {
+        const gear = built({ extraSets: extraSets(2), profile: ego });
+        expect(gear.extraSets).toEqual({
+            active: 2,
+            sets: [
+                { index: 1, items: [{ slot: 5, item: { id: 50, attackMax: 12, metadata: 'MDEF:f:10;' } }, { slot: 6, item: { id: 60, attackMax: 12 } }],
+                    egoWeapons: [{ slot: 5, type: 2, options: '101:5' }] },
+                { index: 2, items: [] },
+                { index: 3, items: [{ slot: 0, item: { id: 70, attackMax: 12 } }] },
+            ],
+        });
+        expect(gear.items).toEqual(built({ profile: ego }).items);
+        expect(gear.egoWeapons).toEqual([]);
+        expect(JSON.stringify(gear)).not.toMatch(/eid|8000|someone/);
+        expect(normalizeGear(gear).extraSets).toEqual(gear.extraSets);
+    });
+    it('keeps the set in use when it is left out, and no other', () => {
+        expect(indices({ extraSets: extraSets(1), skippedSets: [1, 3] })).toEqual([1]);
+        expect(indices({ extraSets: extraSets(-1), skippedSets: [1] })).toEqual([3]);
+        expect(built({ extraSets: extraSets(-1), skippedSets: [1, 3] }).extraSets).toEqual({ active: -1, sets: [] });
+    });
+    it('leaves out what was not read', () => {
+        expect(built({ extraSets: extraSets(null) }).extraSets).not.toHaveProperty('active');
+        for (const none of [undefined, null, { active: null, sets: [] }, { active: -1, sets: [] }]) {
+            expect(built({ extraSets: none })).not.toHaveProperty('extraSets');
+        }
+    });
+});
+
 describe('buildGear', () => {
     it('carries the raw parts and the limits of the panel', () => {
         const full = { ...panel, parts: { balance: [1, 2, 3], armorPierce: [40], critRate: [0, 50.5, 16] }, limits: { str: 950 } } as unknown as ownerPanel;

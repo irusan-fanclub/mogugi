@@ -7,7 +7,7 @@ import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import {
-    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerExtraSets, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems, skillNameMap,
 } from '@/store';
 import { encodeGear } from '@/lib/gearCode';
 import { gearModel } from '@/lib/gearModel';
@@ -67,7 +67,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerMagicCircles.value = null; ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
+    ownerExtraSets.value = null; ownerMagicCircles.value = null; ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
     ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {}; ownerConditions.value = null;
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
@@ -175,6 +175,58 @@ describe('EquipmentTab', () => {
             expect(vi.mocked(encodeGear).mock.lastCall![0].panel).toMatchObject({ life: 3, str: 6 });
             ownerStats.value = null; await nextTick();
             expect(calls()).toBe(before + 2);
+        });
+        describe('extra sets', () => {
+            const set = (index: number, ...cells: [number, number][]) => ({
+                index, items: cells.map(([slot, id]) => ({ slot, eid: `x${index}${slot}`, item: { id } as never })),
+            });
+            const extra = (active: number | null) => ({ active, sets: [set(0, [5, 2]), set(1, [0, 1]), set(2), set(3, [0, 1], [5, 3])] });
+            const note = () => q('[data-extra-note]')?.textContent;
+            const labels = () => qa('[data-extra-sets] [role="checkbox"]').map(e => e.textContent!.trim());
+            const skipped = () => vi.mocked(encodeGear).mock.lastCall![0].skippedSets;
+            const click = async (s: string) => { q(s).click(); await nextTick(); };
+
+            it('puts all of them in, and says so', async () => {
+                ownerProfile.value = profile();
+                await mountTab();
+                await hasCode();
+                expect(note()).toBeUndefined();
+                ownerExtraSets.value = extra(-1); await nextTick();
+                expect(note()).toBe('包含額外裝備欄 3 組');
+                expect(vi.mocked(encodeGear).mock.lastCall![0]).toMatchObject({ extraSets: extra(-1), skippedSets: [] });
+                expect(q('[data-gear-long]')).toBeNull();
+            });
+            it('lets the player leave sets out, but not the one in use', async () => {
+                ownerProfile.value = profile();
+                ownerExtraSets.value = extra(2);
+                await mountTab();
+                await hasCode();
+                expect(note()).toBe('包含額外裝備欄 4 組');
+                await click('[data-extra-pick]');
+                expect(labels()).toEqual(['全部', '第 3 組（使用中，一定會放）', '第 1 組：長劍 2', '第 2 組：頭盔 1', '第 4 組：短劍 3']);
+                await click('[data-extra-set="3"]');
+                expect(skipped()).toEqual([3]);
+                expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');
+                await click('[data-extra-sets] [role="checkbox"]');
+                expect(skipped()).toEqual([]);
+                await click('[data-extra-sets] [role="checkbox"]');
+                expect(skipped()).toEqual([0, 1, 3]);
+                expect(note()).toBe('包含額外裝備欄 1 組（共 4 組）');
+                expect((q('[data-extra-in-use]') as HTMLButtonElement).disabled).toBe(true);
+                ownerExtraSets.value = extra(-1); await nextTick();
+                expect(note()).toBe('不包含額外裝備欄');
+                ownerCharacterName.value = '別人'; await nextTick(); await nextTick();
+                expect(skipped()).toEqual([]);
+            });
+            it('warns when the code is too long for a link', async () => {
+                vi.mocked(encodeGear).mockResolvedValue(`mogugi-gear:1:${'a'.repeat(30_000)}`);
+                ownerProfile.value = profile();
+                ownerExtraSets.value = extra(-1);
+                await mountTab();
+                await hasCode();
+                expect(q('[data-gear-long]').textContent).toContain('可以少放幾組');
+                expect(copyButton().disabled).toBe(false);
+            });
         });
         it('says so when copying fails', async () => {
             stubClipboard(vi.fn().mockRejectedValue(new Error('no')));
