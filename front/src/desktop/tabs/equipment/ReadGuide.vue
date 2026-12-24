@@ -53,7 +53,7 @@ watch(settled, v => { open.value = !v; });
         </li>
       </ol>
       <p v-if="!replay" class="note" data-read-again>
-        在遊戲改過替換勾選或魔法陣，要重做第 1 步；改過農場擺設，要再進一次農場；改過額外裝備欄的稱號，換頻就會更新。
+        在遊戲改過替換勾選或魔法陣，要重做第 1 步；改過農場擺設，要再進一次農場。
       </p>
     </div>
   </section>
