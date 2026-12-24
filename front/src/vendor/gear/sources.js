@@ -64,6 +64,17 @@ export function readLines(lines, { name = '', option, gear = {}, unmet = new Set
 }
 
 /**
+ * Magic attack of the item itself, out of its metadata. Upgrades that raise it write it here and nowhere else: no effect of ItemUpgradeDB.xml (tw v171)
+ * has both this and an option set, so upgradeEffects never repeats it. null: 128 and up may be a negative number; none was seen.
+ */
+export function ownMagicAttack(metadata) {
+  const value = /^[\da-f]{12}([\da-f]{2})$/i.exec(parseMeta(metadata, ITEM_KEYS).WU ?? '')?.[1];
+  if (!value) return 0;
+  const n = parseInt(value, 16);
+  return n < 128 ? n : null;
+}
+
+/**
  * Effects of the item itself and its enchants. optionsets: by id.
  * unmet: keys of the open conditions the player switched off.
  * inactive = conditions the character does not meet: [{ code, value, skill, text }]; unmapped = no column, or ranks unread;
@@ -82,11 +93,13 @@ export function itemEffects({ pocket, item }, gear, { optionsets = {}, unmet = n
   add('magicDefense', Number(meta.MDEF));
   add('magicProtection', Number(meta.MPROT));
   add('arcanaDamage', OWN_ARCANA_DAMAGE[item.id]);
+  const magicAttack = ownMagicAttack(item.metadata);
+  add('magicAttack', magicAttack);
 
   const [p, s] = [['p', item.prefixEffects, item.enchantPrefix], ['s', item.suffixEffects, item.enchantSuffix]]
     .map(([side, lines, id]) => readLines(lines, { name: `${pocket}:${side}`, option: optionsets[id], gear, unmet }));
   const both = (key) => [...p[key], ...s[key]];
-  return { base, enchant: both('effects'), open: both('open'), inactive: both('inactive'), unmapped: both('unmapped') };
+  return { base, enchant: both('effects'), open: both('open'), inactive: both('inactive'), unmapped: [...both('unmapped'), ...(magicAttack === null ? [{ code: 53 }] : [])] };
 }
 
 // iruneko itemrecord-totem.md; EHTOPT1-8 are the fixed slots of enhanceable charms.

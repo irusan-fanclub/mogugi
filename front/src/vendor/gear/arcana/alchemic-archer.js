@@ -6,6 +6,8 @@ const ALCHEMY = ['精通鍊金術'];
 
 export default {
   id: 4,
+  name: '秘術遊俠',
+  support: 'ready',
   sync: { kind: 'range', column: 'var13' },
   rates: [
     { key: 'magnum', name: '穿心箭', skill: 21002, part: 'hit', code: 'SkillVar1:21002', circle: 'circleMagnum', darkErg: [5, 6], weapon: 'magnum', weaponAdd: 'magnumAdd', sets: { 20: 15 }, leftOut: ['瞄準率與箭矢倍率'] },

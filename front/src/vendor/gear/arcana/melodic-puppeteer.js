@@ -4,6 +4,8 @@
 // 旋律衝擊 and 弦音編織 multiply the damage of the owner, not of the puppet (measured, iruneko puppet-damage.md; the user confirms 弦音編織); 間奏斬擊 is a share of act 4.
 export default {
   id: 9,
+  name: '旋律人偶師',
+  support: 'ready',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   rates: [
     { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },

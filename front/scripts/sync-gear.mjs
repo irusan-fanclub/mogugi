@@ -10,9 +10,10 @@ import { parseArgs } from 'node:util';
 
 export const MODULES = [
     'total', 'info', 'sources', 'bonuses', 'farm', 'effects', 'meta', 'rates', 'data', 'normalize',
-    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special', 'ranks', 'columns', 'circles', 'detail', 'crit', 'folds', 'final-damage', 'relics', 'base', 'growth', 'stardust', 'sharpness',
+    'attack', 'weapon-kind', 'armour-kind', 'conditions', 'keys', 'special', 'ranks', 'columns', 'circles', 'detail', 'crit', 'folds', 'final-damage', 'relics', 'base', 'growth', 'stardust', 'sharpness', 'weapon-hand',
     'arcana/index', 'arcana/bishop', 'arcana/dark-mage', 'arcana/alchemic-archer', 'arcana/blast-lancer',
     'arcana/variable-gunner', 'arcana/forbidden-alchemist', 'arcana/melodic-puppeteer',
+    'arcana/elemental-knight', 'arcana/sacred-guard', 'arcana/fury-fighter',
 ].map(name => `${name}.js`);
 const FIXTURE = ['code.txt', 'code-packed.txt', 'tables.json', 'expected.json'];
 const MODULE_DIR = 'public/_shared/gear';

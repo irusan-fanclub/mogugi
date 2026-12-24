@@ -9,8 +9,9 @@ import { artisanEffects, awakening, blessEffects, conditionList, echoList, egoLi
 import { CONVERSIONS, STATS, converted, critFrom, ewecaPart, raceOf, serverTotals, statTotals, unclassified } from './info.js';
 import { arcanaOf } from './arcana/index.js';
 import { oghamTotals, rateNames, rateSources, reforgeTotals } from './rates.js';
-import { alchemyShared, attackFrom, attributeAttack, balanceBonus, masteryAttack, syncBonus, weaponSources } from './attack.js';
+import { alchemyShared, attackFrom, attributeAttack, balanceBonus, magicShare, masteryAttack, syncBonus, weaponSources } from './attack.js';
 import { specialUpgrade } from './special.js';
+import { weaponHand } from './weapon-hand.js';
 import { weaponKind } from './weapon-kind.js';
 
 const ARMOUR = [[8, '頭'], [5, '衣服'], [6, '手'], [7, '腳'], [9, '長袍'], [16, '左飾品'], [17, '右飾品']];
@@ -54,8 +55,8 @@ function arcanaRows(gear, data, sync) {
   if (!c) return [];
   const rows = [];
   const name = data.arcana[c.classId]?.local_name ?? `#${c.classId}`;
-  if (sync.attack || sync.alchemy || (sync.missing && c.arcanaLevel)) {
-    rows.push({ unmapped: sync.missing ? 1 : 0, label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
+  if (sync.attack || sync.alchemy || sync.magic || (sync.missing && c.arcanaLevel)) {
+    rows.push({ unmapped: sync.missing ? 1 : 0, label: `同步 Lv.${c.arcanaLevel}`, name, stats: statsOf([{ stat: 'attackMax', value: sync.attack }, { stat: 'magicAttack', value: sync.magic }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))]) });
   }
   const awake = awakening(gear, data);
   if (awake) {
@@ -162,7 +163,9 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const kind = weaponKind(at(main)?.item.id);
   const race = raceOf(gear);
   const current = (gear.profile?.multiClass?.classes ?? []).find((c) => c.classId === classId);
-  const sync = syncBonus(arcanaOf(classId).sync, kind, data.arcanaSync(classId, current?.arcanaLevel));
+  const syncLevel = data.arcanaSync(classId, current?.arcanaLevel);
+  const hand = at(main) ? weaponHand(at(main).item.id) : null;
+  const sync = syncBonus(arcanaOf(classId).sync, kind, syncLevel, hand);
   const mastery = masteryAttack(kind, gear.panel?.parts?.weaponAttack);
   const rarity = rarityEffects(worn, characterBase(gear, data, baseMode));
   const plain = (r) => ({ name: r.name, stats: statsOf(r.effects), unmapped: r.unmapped?.length ?? 0 });
@@ -235,12 +238,13 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   lacking([...(master?.effects ?? []), ...bullets], ['attackMax', 'attackMin']);
   lacking(egos.flatMap((e) => e.effects), ['attackMax', 'attackMin', ...ALCHEMY]);
   lacking(sets.flatMap((s) => s.effects), ['attackMax', 'magicAttack', ...ALCHEMY]);
-  lacking([{ stat: 'attackMax', value: sync.attack }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))].filter((e) => e.value), ['attackMax', ...ALCHEMY]);
+  lacking([{ stat: 'attackMax', value: sync.attack }, { stat: 'magicAttack', value: sync.magic }, ...ALCHEMY.map((stat) => ({ stat, value: sync.alchemy }))].filter((e) => e.value), ['attackMax', 'magicAttack', ...ALCHEMY]);
   const condition = statsOf(echoes.flatMap((e) => e.effects));
   // The game turns attribute totals into defence and magic on top of the server sum.
   const before = statTotals(gear, sources, { condition });
   const valueOf = (keys) => Object.fromEntries(keys.map((k) => [k, before[k].value]));
   const given = converted(before);
+  const magicDamage = magicShare(arcanaOf(classId).sync, syncLevel, hand, before.magicAttack.value === null ? null : before.magicAttack.value + (given.magicAttack ?? 0));
   const attack = attributeAttack(kind, valueOf(['str', 'int', 'dex', 'will', 'luck']), race);
   const balance = balanceBonus(before.dex.value);
   const crit = critFrom(before);
@@ -249,6 +253,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
     .map(({ stat, from }) => ({ label: labelOf(from), name: labelOf(stat), stats: { [stat]: given[stat] } }))
     .concat(
       attack ? ['attackMax', 'attackMin'].map((stat) => ({ label: attackFrom(kind, race), name: labelOf(stat), stats: round({ [stat]: attack[stat] }) })) : [],
+      magicDamage ? [{ label: labelOf('magicAttack'), name: '秘法同步：最大傷害、最小傷害', stats: round({ attackMax: magicDamage, attackMin: magicDamage }) }] : [],
       crit ? [{ label: '幸運＋意志', name: '暴擊率', stats: round({ critRate: crit }) }] : [],
       // The formula of the balance and the caps of the alchemy one are assumptions.
       balance ? [{ label: '敏捷', name: '平衡性', stats: { balance } }] : [],
@@ -261,7 +266,7 @@ export function sourceTable(gear, data, { weaponSet = 'I', manualFarm = [], bles
   const missing = (keys, known) => { if (known === null) for (const k of keys) add(k, '未含素質換算'); };
   // A number the tables do not have is not 0: the totals it belongs to say so.
   const lacks = [...[main, ...offHeld].map(at).flatMap((e) => (e && ergEffects(e.item, data)?.lacks) ?? []),
-    ...(sync.missing && current?.arcanaLevel ? (arcanaOf(classId).sync.kind === 'alchemy' ? ALCHEMY : ['attackMax']) : [])];
+    ...(sync.missing && current?.arcanaLevel ? ({ alchemy: ALCHEMY, magic: ['magicAttack'] }[arcanaOf(classId).sync.kind] ?? ['attackMax']) : [])];
   for (const k of lacks) add(k, '缺遊戲資料');
   // Attributes and pools, and all that is made of them.
   const incomplete = baseMode === 'packet' ? [] : missingBase(gear);

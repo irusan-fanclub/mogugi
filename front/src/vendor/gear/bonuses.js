@@ -191,10 +191,16 @@ export function oghamCombo(gear, data) {
 function relicOption(data, id) {
   const option = data.optionsets[id];
   const m = /relic_of_murias\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)/.exec(option?.option_list ?? '');
-  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
+  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, unit: m ? Number(m[4]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
 }
 
-/** The code has the shown number only. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
+/**
+ * The number shown in game. The code has that of the packet, a whole number: the same for a share, milliseconds for seconds (two codes: 1500 is 1.5 s).
+ * The three with unit 1 (73013, 73015, 73018) are shown with a fraction, and no code tells how they are held: null.
+ */
+const relicValue = (raw, unit) => (raw === null || unit === 1 ? null : unit === 0.001 ? raw / 1000 : raw);
+
+/** The code has the number only, not the level. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
 function relicLevel(value, step) {
   const level = value / step;
   const whole = Math.round(level);
@@ -205,8 +211,8 @@ function relicLevel(value, step) {
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
     const optionId = Number(parseMeta(item.metadata, ITEM_KEYS).IMROM) || null;
-    const { option, skillId, variable, step } = relicOption(data, optionId);
-    const value = list(item.relicEffects)[0]?.value ?? null;
+    const { option, skillId, variable, unit, step } = relicOption(data, optionId);
+    const value = relicValue(list(item.relicEffects)[0]?.value ?? null, unit);
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
       enabled: optionId !== null, optionId,

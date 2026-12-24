@@ -51,12 +51,23 @@ const WEAPON_SOURCES = {
 };
 export const weaponSources = (kind) => WEAPON_SOURCES[(MASTERY[kind] ?? ['melee'])[0]] ?? null;
 
-/** What the arcana sync adds to the window. sync: of the arcana definition; row: arcana_level of the current class. → { attack, alchemy, missing } */
-export function syncBonus(sync, kind, row) {
+/**
+ * What the arcana sync adds to the window. sync: of the arcana definition; kind, hand: of the held weapon; row: arcana_level of the current class. → { attack, alchemy, magic, missing }
+ * The client (tw v176) adds the magic attack in 0x140c32310 and the melee damage in 0x140c2d230, so the sum of the server lacks both.
+ */
+export function syncBonus(sync, kind, row, hand = null) {
   const found = row?.[sync?.column];
-  const value = (what) => (sync?.kind === what && Number.isFinite(found) ? found : 0);
+  const fits = Boolean(sync) && [kind, 'alchemy', 'magic'].includes(sync.kind) && (!sync.hands || sync.hands.includes(hand));
+  const value = (what) => (fits && sync.kind === what && Number.isFinite(found) ? found : 0);
   // Without the number in the tables the sync counts nothing, and the source table says so.
-  return { attack: value(kind), alchemy: value('alchemy'), missing: Boolean(sync) && [kind, 'alchemy'].includes(sync.kind) && !Number.isFinite(found) };
+  return { attack: value(kind), alchemy: value('alchemy'), magic: value('magic'), missing: fits && !Number.isFinite(found) };
+}
+
+/** The part of the magic attack a sync level turns into damage, with the limit its text gives: a number, or null when the level or the weapon has none. */
+export function magicShare(sync, row, hand, magicAttack) {
+  const limit = sync?.share && sync.hands.includes(hand) && sync.share.text.exec(row?.description ?? '')?.[1];
+  if (!limit || !Number.isFinite(row[sync.share.column]) || !Number.isFinite(magicAttack)) return null;
+  return Math.min(Number(limit), magicAttack * row[sync.share.column] / 100);
 }
 
 export function balanceBonus(dex) {

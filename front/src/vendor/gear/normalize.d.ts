@@ -82,6 +82,20 @@ export interface Gear {
     ogham?: { kind: number; level: number; slot: number; options: number[] }[];
     skillRanks?: Record<string, number>;
     egoWeapons?: { pocket: number; type: number; options: string }[];
+    extraSets?: GearExtraSets;
+}
+
+/** The extra equipment sets; the format is in keys.js. */
+export interface GearExtraSets {
+    /** -1 when they are off; absent when it was not read. */
+    active?: number;
+    sets: {
+        index: number;
+        items: { slot: number; item: GearItem }[];
+        egoWeapons?: { slot: number; type: number; options: string }[];
+        /** Slots whose item could not be read. */
+        unread?: number[];
+    }[];
 }
 
 /** Takes a decoded code of any shape and drops the fields of the wrong type. */

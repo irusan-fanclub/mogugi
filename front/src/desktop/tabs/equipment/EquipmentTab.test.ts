@@ -736,7 +736,7 @@ describe('EquipmentTab', () => {
             expect(heads().slice(-5)[0]).toBe('魔法攻擊力');
             expect(wide()).toEqual(new Set([28]));
             button.click(); await nextTick();
-            ownerProfile.value = profile({ multiClass: arcana(3) }); await nextTick();
+            ownerProfile.value = profile({ multiClass: arcana(2) }); await nextTick();
             expect(q('[data-other-columns]')).toBeNull();
             expect(heads().slice(0, 2)).toEqual(['來源', '魔法攻擊力']);
             expect(heads()).toHaveLength(28);

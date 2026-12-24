@@ -14,11 +14,12 @@ export const SET_ROLLS = {
  * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
  * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust.
+ * WU is 14 hex digits; the last two are the magic attack of the item itself with its upgrades (iruneko itemrecord-metadata.md). The first five are blanked.
  * FL_BonusDamage0 is when the artisan bonus of a weapon ends: ms since the year 1, Taiwan time. */
 export const ITEM_KEYS = new RegExp(`^(?:${[
   'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
-  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0',
+  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0', 'WU',
 ].join('|')})$`);
 
 /**
@@ -30,8 +31,8 @@ export const ITEM_KEYS = new RegExp(`^(?:${[
  */
 export const EFFECT_LISTS = ['prefixEffects', 'suffixEffects', 'blessEffects', 'relicEffects', 'artisanEffects', 'upgradeEffects', 'fireEffects'];
 
-/** metadata of totems. Only activated totems are in a code. IMITHE, IMITMBD and IMITMBF (healing and music) have no column: they are only counted. */
-export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[DF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
+/** metadata of totems. Only activated totems are in a code. IMITHE and IMITMBB, IMITMBD, IMITMBF (healing and music) have no column. */
+export const TOTEM_KEYS = /^(?:MDEF|ISB(?:LIFE|MANA|STAM|STR|DEX|INT|WILL|LUCK|MAGICDMG|CRIDMG|DEFENSE)|IMITAAD|IMITBD|IMITCD|IMITAKD|IMITHE|IMITMB[BDF]|EHTOPT[1-8]|MIETBI|MIETBV)$/;
 
 /** text of farm models: pet house slots, enhancements (EST, ETL…); ones without a stat column are only counted */
 export const FARM_KEYS = /^(?:PHSLOT\d+|E[A-Z]{2})$/;
@@ -56,11 +57,23 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  * IMOWCTS of the stardust item, which lists the ones that are off.
  */
 
+/**
+ * extraSets: { active, sets: [{ index, items: [{ slot, item }], egoWeapons: [{ slot, type, options }] }] }, the extra equipment sets (額外裝備欄), from mogugi v0.8.1.
+ * All numbers are those of the game. active: the set in use, 0 to 19, or -1 when they are off; left out when it was not read. index: 0 to 19. slot: 0 to 8 for
+ * clothes, gloves, shoes, hat, robe, main hand, off hand, left and right accessory.
+ * The set in use holds what it took off, not what it is made of: that is worn, in items. Without it the own gear cannot be told, so it is always in the code,
+ * even without items and when the player leaves it out. Sets without items may be left out otherwise.
+ * item: as in items, without the EXTRA_ITEM_UNUSED fields. egoWeapons: of the items of the set, left out when there are none.
+ * These items never go into the top items list, where older pages would count them.
+ */
+/** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
+export const EXTRA_ITEM_UNUSED = ['qty', 'durability', 'durabilityMax', 'injuryMin', 'injuryMax'];
+
 const NUMBER = /^-?\d+(?:\.\d+)?(?:[eE][-+]?\d+)?$/;
 const NUMBERS = /^[\d,]*$/;
 
 // Type codes of the game. 8 is 64 bits wide and often an entity id, and s is any text: only pet slots, whose value is not kept, may have
-// them, FL_BonusDamage0 is an 8 that must look like a time, and MIESUI is an s of short numbers. No listed key was seen with another use of the two.
+// them, FL_BonusDamage0 is an 8 that must look like a time, MIESUI is an s of short numbers, and WU an s of 14 hex digits. No listed key was seen with another use of the two.
 const TYPES = /^[1248fsb]$/;
 const PLAIN_TYPES = /^[124fb]$/;
 
@@ -69,6 +82,7 @@ function allowed(key, type, value) {
   if (key.startsWith('PHSLOT')) return !TYPES.test(type) ? null : value === '' ? '' : '1';
   if (key === 'FL_BonusDamage0') return type === '8' && /^\d{14}$/.test(value) ? value : null; // an entity id has 16 digits
   if (key === 'MIESUI') return type === 's' && NUMBERS.test(value) ? value : null;
+  if (key === 'WU') return type === 's' && /^[\da-f]{14}$/i.test(value) ? `00000${value.slice(5)}` : null;
   return PLAIN_TYPES.test(type) && NUMBER.test(value) ? value : null;
 }
 
