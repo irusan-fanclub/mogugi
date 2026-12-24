@@ -11,9 +11,9 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import Database from 'better-sqlite3';
-import { writeGearTables } from './gear-tables.mjs';
+import { ENCHANT_NAME_SQL, writeGearTables } from './gear-tables.mjs';
 
-const BUILD_VERSION = 17;
+const BUILD_VERSION = 18;
 
 const REGION = 'tw';
 const VER = 'v176';
@@ -74,6 +74,7 @@ const LIST_SOURCES = [
     { dst: 'item',                src: 'item',                id: 'item_id',
       extra: { description: 'TEXT' } },
     { dst: 'optionset',           src: 'optionset',           id: 'optionset_id', optional: true,
+      nameExpr: `COALESCE(${ENCHANT_NAME_SQL}, english_name)`,
       extra: { level: 'INTEGER', description: 'TEXT' } },
     { dst: 'metalware_ability',   src: 'metalware_ability',   id: 'ability_id',   optional: true,
       nameExpr: 'name',

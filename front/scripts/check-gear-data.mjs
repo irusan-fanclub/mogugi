@@ -31,7 +31,7 @@ function loadTables(file, queryOf) {
     }
 }
 
-const full = loadTables(fullPath, name => GEAR_TABLES.find(t => t.name === name && name === 'gear_item_name')?.sql
+const full = loadTables(fullPath, name => GEAR_TABLES.find(t => t.name === name && ['gear_item_name', 'optionset'].includes(name))?.sql
     ?? `SELECT * FROM ${name}`);
 const lean = loadTables(leanPath, name => `SELECT * FROM gd_${name}`);
 

@@ -10,6 +10,9 @@ const GEAR_ITEM_NAME_SQL = `SELECT item_id, local_name,
     OR item_id IN (SELECT kit_item_id FROM farm_facility))
   ORDER BY item_id`;
 
+// Where the two names of an enchant differ, the game shows the second.
+export const ENCHANT_NAME_SQL = "COALESCE(NULLIF(local_name2, ''), local_name)";
+
 const BONUS = ['life', 'mana', 'stamina', 'str', 'int', 'dex', 'will', 'luck'].map(s => `bonus_${s}`);
 // Skills whose rates the module's rates.js reads from the rank text and variables.
 export const RATE_SKILLS = [21002, 22011, 53001, 54101, 54102, 54103, 54104, 54105, 54106, 54303, 54305, 54306, 54307,
@@ -36,7 +39,7 @@ const SKILL_RANK_SQL = `SELECT skill_id, race, skill_level, ${BONUS.join(', ')},
 /** No columns and no sql = every upstream column except the dropped ones. */
 export const GEAR_TABLES = [
     { name: 'gear_item_name', sql: GEAR_ITEM_NAME_SQL },
-    { name: 'optionset', columns: ['optionset_id', 'local_name', 'description', 'option_list', 'level'] },
+    { name: 'optionset', sql: `SELECT optionset_id, ${ENCHANT_NAME_SQL} AS local_name, description, option_list, level FROM optionset` },
     { name: 'title', columns: ['title_id', 'local_name', 'effect'] },
     { name: 'metalware_ability', columns: ['ability_id', 'name', 'ability_code', 'initial_value',
         'value_per_level', 'base_max_level', 'standard', 'is_float', 'sub_desc'] },
