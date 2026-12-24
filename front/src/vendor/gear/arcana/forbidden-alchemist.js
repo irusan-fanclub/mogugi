@@ -12,6 +12,7 @@ export default {
   support: 'trial',
   headline: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   others: ['magicAttack'],
+  holds: ['cylinder'],
   rates: [
     { key: 'water', name: '水炮', skill: 35004, part: 'max', code: 'SkillVar2:35004', circle: 'circleWaterCannon', sets: { 18: 15 }, factors: ['full', 'water', 'rain', ...TALENT],
       leftOut: ['稱號與附魔的屬性鍊金術效率', '戰鬥鍊金術強化與屬性精通強化套裝', '盾牌鋼瓶的元素波動加成', '聚能縮短的火焰噴射傷害週期', '元素組合的歐甘組合'] },

@@ -7,6 +7,7 @@ export default {
   name: '旋律人偶師',
   support: 'ready',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  holds: ['handle'],
   rates: [
     { key: 'act1', name: '第一幕', skill: 54102, part: 'hit', code: 'SkillVar1:54102', circle: 'circleAct1' },
     { key: 'act2a', name: '第二幕（第 1 段）', short: '第二幕', skill: 54101, part: 'hit1', code: 'marionette_smash_damage', circle: 'circleAct2', weapon: 'act2', sets: { 128: 15 }, fromClient: true },

@@ -9,6 +9,7 @@ export default {
   name: '狂怒鬥士',
   support: 'trial',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  holds: ['knuckle'],
   rates: [
     { key: 'punch', name: '突拳', skill: 24101, part: 'hit', code: 'SkillVar1:24101', circle: 'circlePunch', factors: FACTORS, brief: false, leftOut: LEFT_OUT },
     { key: 'charging', name: '導電拳擊', skill: 24102, part: 'hit', code: 'SkillVar1:24102', circle: 'circleCharging', factors: ['charged', ...FACTORS], brief: false },

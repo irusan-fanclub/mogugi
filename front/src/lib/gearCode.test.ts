@@ -127,6 +127,7 @@ describe('buildGear extra sets', () => {
             ],
         });
         expect(JSON.stringify(gear)).not.toMatch(/eid|800053935/);
+        expect(normalizeGear(gear).extraSets).toEqual(gear.extraSets);
     });
     it('leaves out what was not read', () => {
         expect(built({ extraSets: extraSets(null) }).extraSets).not.toHaveProperty('active');

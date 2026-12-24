@@ -12,6 +12,7 @@ export const SET_ROLLS = {
 };
 
 /** metadata of items. MIESBG is only shown; the rest is used in calculations.
+ * MBB and MBD are what the upgrades of an instrument add to the songs, in % and in seconds.
  * LP is the piercing level of the item itself, without its enchants.
  * EHLV and EHTY are the special upgrade in codes without special: { type, level } on the item (256 N, 512 S, 1024 R, from the
  * Info of the record; left out at level 0). Some items have EHLV without EHTY, so special is the one to trust.
@@ -20,7 +21,7 @@ export const SET_ROLLS = {
 export const ITEM_KEYS = new RegExp(`^(?:${[
   'MDEF', 'MPROT', 'IMRBT', 'IMRBV', 'IMROM', 'GBAMAX', 'GBAMIN', 'IMEET', 'IMEEL', 'IMEWSI', 'IMDEET', 'IMDEEL', 'MIESUI', 'LP',
   'IMSIUV\\d+', ...Object.values(SET_ROLLS).map((roll) => `SI_${roll}`),
-  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0', 'WU',
+  'EHLV', 'EHTY', 'MIESBG', 'FL_BonusDamage0', 'WU', 'MBB', 'MBD',
 ].join('|')})$`);
 
 /**
@@ -59,12 +60,20 @@ export const CONDITION_KEYS = { 1175: /^\d+$/ };
  */
 
 /**
- * extraSets: { active, sets: [{ index, items: [{ slot, item }], egoWeapons: [{ slot, type, options }] }] }, the extra equipment sets (額外裝備欄), from mogugi v0.8.1.
+ * extraSets: { active, ownTitles, sets: [{ index, swap, items: [{ slot, item }], egoWeapons: [{ slot, type, options }], titles, echoSwap, echoStones: [{ slot, item }] }] },
+ * the extra equipment sets (額外裝備欄), from mogugi v0.8.1.
  * All numbers are those of the game. active: the set in use, 0 to 19, or -1 when they are off; left out when it was not read. index: 0 to 19. slot: 0 to 8 for
  * clothes, gloves, shoes, hat, robe, main hand, off hand, left and right accessory.
  * The set in use holds what it took off, not what it is made of: that is worn, in items. Without it the own gear cannot be told, so it is always in the code,
- * even without items and when the player leaves it out. Sets without items may be left out otherwise.
- * item: as in items, without the EXTRA_ITEM_UNUSED fields. egoWeapons: of the items of the set, left out when there are none.
+ * even when it is empty and when the player leaves it out. The others may be left out when they have no items, stones, titles and ticks of stones.
+ * swap: the ticks of the slots, bit n for slot n, 0 to 511. Ticked with an item: put on; ticked and empty: the worn one is taken off; not ticked: nothing changes,
+ * whatever the slot holds. An item in a slot of the set in use that is not ticked is one the set does not use, not the own one.
+ * echoSwap: the same for the echo stones, bit n for slot n, 0 to 7. echoStones: slot 0 to 2 for the pockets 62 to 64; [] when they were read and there are none.
+ * In the set in use these are the stones taken off. One wrong entry drops the list.
+ * titles: { titleId, optionTitleId }, always both, 0 for none; {} when the set has none of its own and keeps the own ones. In the set in use: those worn now.
+ * ownTitles: the titles without any set, in the same form but never {}. When neither it nor the titles of the set in use are there, they could not be told apart.
+ * swap, titles, echoSwap, echoStones and ownTitles are each left out when not read, and a value that cannot be counts as not read.
+ * item, of stones too: as in items, without the EXTRA_ITEM_UNUSED fields. egoWeapons: of the items of the set, left out when there are none.
  * These items never go into the top items list, where older pages would count them.
  */
 /** Fields no calculation reads, left out of the items of the extra sets to keep a code short. */
@@ -161,7 +170,7 @@ export function unreadKeys(gear) {
       found.set(key, seen);
     }
   };
-  for (const e of [...(gear.items ?? []), ...(gear.extraSets?.sets ?? []).flatMap((s) => s.items)]) look(e.item, ITEM_KEYS);
+  for (const e of [...(gear.items ?? []), ...(gear.extraSets?.sets ?? []).flatMap((s) => [...s.items, ...(s.echoStones ?? [])])]) look(e.item, ITEM_KEYS);
   for (const e of gear.totems ?? []) look(e.item, TOTEM_KEYS);
   return [...found].map(([key, { items, values }]) => ({ key, items, values: [...values].slice(0, 3) })).sort((a, b) => (a.key < b.key ? -1 : 1));
 }

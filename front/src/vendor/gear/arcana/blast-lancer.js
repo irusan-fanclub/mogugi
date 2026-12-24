@@ -9,6 +9,7 @@ export default {
   support: 'trial',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'lance', column: 'var1' },
+  holds: ['lance'],
   rates: [
     { key: 'charge', name: '騎槍衝擊', skill: 20017, part: 'hit', code: 'SkillVar3:20017', darkErg: 17, weapon: 'lanceCharge', sets: { 57: 15, 123: 15, 202: 10, 206: 20 }, factors: ['target', 'distance', 'mount'] },
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross', brief: false },

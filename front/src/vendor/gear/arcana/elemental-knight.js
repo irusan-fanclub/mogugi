@@ -10,6 +10,7 @@ export default {
   support: 'trial',
   others: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'melee', hands: HANDS, column: 'var1', share: { column: 'var6', text: /魔法攻擊力的\{5\}%[\s\S]*?最多 *(\d+)/ } },
+  holds: HANDS,
   rates: [
     { key: 'bash', name: '猛擊（第 5 擊起）', short: '猛擊', skill: 20019, part: 'fifth', circle: 'circleBash', darkErg: [12, 14], bothHands: true, sets: { 50: 10, 145: 10, 194: 15, 195: 10 }, factors: ['bashDamage', 'stack'], leftOut: ['精靈武器的猛擊傷害增加'] },
     { key: 'smash', name: '重擊', skill: 20002, part: 'hit', code: 'SkillVar1:20002', circle: 'circleSmash', erg: { set: 12, column: 'add_var2' }, darkErg: [11, 15, 16], bothHands: true, sets: SMASH_SETS, weaponSetsOnly: true, factors: ['smashDamage', 'twoHand', 'smashFinal', 'stack'] },

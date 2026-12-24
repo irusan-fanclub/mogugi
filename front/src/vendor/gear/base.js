@@ -23,10 +23,21 @@ export function growthRows(gear, data) {
     ...(missing.length ? [{ label: '', name: `沒讀到${missing.join('、')}，無法計算等級成長`, stats: {} }] : [])];
 }
 
+const summedRanks = new WeakMap();
+/** The ranks stay the same with every extra equipment set, and adding them up is most of the work of a source table: kept by the ranks. */
 export function skillRows(gear, data) {
   const race = raceOf(gear);
+  if (!gear.skillRanks) return [];
+  const last = summedRanks.get(gear.skillRanks);
+  if (last?.data === data && last.race === race) return last.rows.map((r) => ({ ...r }));
+  const rows = sumRanks(gear, data, race);
+  summedRanks.set(gear.skillRanks, { data, race, rows });
+  return rows.map((r) => ({ ...r }));
+}
+
+function sumRanks(gear, data, race) {
   const rows = [];
-  for (const [id, rank] of Object.entries(gear.skillRanks ?? {})) {
+  for (const [id, rank] of Object.entries(gear.skillRanks)) {
     const sum = {};
     for (let level = 1; level <= rank; level++) {
       const r = data.rank(id, level, race);

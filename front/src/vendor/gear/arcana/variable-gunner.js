@@ -8,6 +8,7 @@ export default {
   support: 'ready',
   others: ['magicAttack', 'alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
   sync: { kind: 'dualGun', column: 'var1' },
+  holds: ['dualGun'],
   rates: [
     { key: 'cross', name: '十字槍擊', skill: 54303, part: 'hit', code: 'SkillVar2:54303', circle: 'circleCross' },
     { key: 'bulletHit', name: '彈雨（每發）', short: '彈雨 每發', skill: 54307, part: 'hit', code: 'SkillVar2:54307', darkErg: 1, weapon: 'bullet', fromClient: true },

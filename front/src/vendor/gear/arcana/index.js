@@ -11,7 +11,7 @@ import furyFighter from './fury-fighter.js';
 
 /**
  * What an arcana has of its own, a file for each named after class_name of the arcana table. The definitions are plain data and import nothing.
- * name: as in the arcana table. support: 'ready' (rates, and the panel was compared with real codes), 'trial' (rates or styles, nothing compared) or 'panel' (stats only).
+ * name: as in the arcana table. support: 'ready' (rates, and the panel was compared with real codes), 'trial' (rates or parts, nothing compared) or 'panel' (stats only).
  * unsure: names of what that calculator does not have. differs: where it says something else than the tw text or files. Both are told below the table.
  * headline: the stats that come first, and the attack of the overview. others: stats of no use to the arcana, folded away at the end; leave out the ones in doubt.
  * rates: skill rates, or null. code: the ability shared by reforges, echo stones and ogham; circle: field of the
@@ -34,14 +34,15 @@ import furyFighter from './fury-fighter.js';
  * sync: what the client adds for the arcana sync: { kind: weapon kind, 'alchemy' or 'magic', column of arcana_level, hands: of weaponHand(), share: { column, text } the magic attack turned into damage }, or null.
  * derived: names of the numbers in derived.js that belong to the arcana.
  * highlights: more cells of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name are hits of one use and are added up.
- * styles: { [weaponUse() of the main hand]: name in styles.js }, for an arcana played in several ways that has numbers for its party instead of rates, or null.
+ * holds: weapon kinds the rates need in the main hand, as in ranking; a rate of another weapon has holds of its own.
+ * party: { [name in party.js]: keys of the rankings its numbers take their extra equipment sets by }, for an arcana that has numbers for its party instead of rates, or null.
  * ranking: the main skills the extra equipment sets are ranked by (ranking.js), or null: { name, skill, holds: weapon kinds the skill needs, what: a word on the number }, with
  *   rows: keys of rates that make one use, attack: what they are rates of, 'physical', 'magic', 'alchemy' or 'puppet'; without it the rate itself is ranked; note: told below;
- *   or key, style: keys of rows of styles.js, the first with a number, at: which of its values, unit.
+ *   or key, part: a name in party.js, keys: of rows there, the first with a number, at: which of its values, unit.
  * color, emblem: of the title bar of the overview: a #rrggbb the user agreed to, and the skill whose picture stands for the arcana (gamedata has no picture of an arcana).
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
-const NOTHING = { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, styles: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
+const NOTHING = { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, party: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
 const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, sacredGuard, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer, furyFighter]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

@@ -18,6 +18,7 @@ export default {
   support: 'trial',
   headline: ['magicAttack'],
   others: ['alchemyFire', 'alchemyWater', 'alchemyWind', 'alchemyEarth'],
+  holds: ['wand', 'staff'],
   rates: [
     ...pair('fireball', '火球', { skill: 30202, ...MIDDLE, factors: ['middle', 'fire', 'talent'], leftOut: LEFT_OUT }, { code: 'SkillVar2:30202', circle: 'circleFireball' }, { code: 'SkillVar1:30202' }),
     ...pair('iceSpear', '冰刃', { skill: 30302, ...MIDDLE, factors: ['middle', 'ice', 'talent'] }, { code: 'SkillVar2:30302' }, { code: 'SkillVar1:30302' }),
@@ -27,7 +28,7 @@ export default {
     // Both bolts at their fullest, then 85% of 130% and what raises the combination.
     { key: 'compose', name: '火雷（箭系組合魔法）', short: '火雷', source: '箭系組合魔法', skill: 30453, part: 'hit', code: 'SkillVar1:30453', circle: 'circleCompose', weapon: 'bolt', sets: { 126: 15, 151: 8, 201: 10 }, factors: ['composed', 'composeErg'],
       borrows: { from: ['firebolt', 'bolt'], name: '火焰＋雷矢', how: 'share' }, leftOut: ['稱號的箭系組合魔法傷害', '強化火焰套裝', '屬性相符魔杖的 0.2%'] },
-    { key: 'release', name: '信念解放', skill: 27012, part: 'hit', code: 'SkillVar1:27012', circle: 'circleRelease', brief: false },
+    { key: 'release', name: '信念解放', skill: 27012, part: 'hit', code: 'SkillVar1:27012', circle: 'circleRelease', holds: ['chainBlade'], brief: false },
     ...pair('flame', '龍焰', { skill: 59040, relicTimes: true, factors: ['fire', 'arcana', 'linked', 'flameRelic'] }, { code: 'SkillVar3:59040', borrows: { from: ['fireball'], name: '火球', factors: ['linked', 'flameRelic'] } },
       { borrows: { from: ['fireballMin'], name: '火球', factors: ['linked', 'flameRelic'] } }),
     ...pair('chain', '暗雷連結', { skill: 59041, relicTimes: true, factors: ['lightning', 'arcana', 'chainRelic'] }, { code: 'SkillVar4:59041', borrows: { from: ['bolt'], name: '雷矢', factors: ['boltLinked', 'chainRelic'] } }, { borrows: { from: ['boltMin'], name: '雷矢', factors: ['boltLinked', 'chainRelic'] } }),

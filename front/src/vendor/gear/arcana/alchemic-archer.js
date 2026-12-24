@@ -9,6 +9,7 @@ export default {
   name: '秘術遊俠',
   support: 'ready',
   sync: { kind: 'range', column: 'var13' },
+  holds: ['bow', 'crossbow'],
   rates: [
     { key: 'magnum', name: '穿心箭', skill: 21002, part: 'hit', code: 'SkillVar1:21002', circle: 'circleMagnum', darkErg: [5, 6], weapon: 'magnum', weaponAdd: 'magnumAdd', sets: { 20: 15 }, leftOut: ['瞄準率與箭矢倍率'] },
     { key: 'crash', name: '爆裂箭（碎片）', short: '爆裂箭 碎片', skill: 22011, part: 'shard', code: 'SkillVar2:22011', weapon: 'crash', weaponAdd: 'crashAdd', sets: { 124: 15, 155: 8, 196: 10 } },
