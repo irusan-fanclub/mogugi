@@ -40,6 +40,10 @@ export default {
     circleRage: 'SkillVar3:20018', // 憤怒衝擊, only for the command
   },
   highlights: ['balance', 'armorPierce'],
+  ranking: [
+    { rows: ['rush'], name: '破陣突圍', skill: 59028, attack: 'physical', holds: HANDS },
+    { rows: ['lightning', 'lightningInfused', 'lightningFrozen'], name: '閃電雷擊', skill: 59026, attack: 'physical', holds: HANDS },
+  ],
   unsure: ['旋風擺蓮腿的聚能效果', '高級防禦'],
   conditions: '猛擊疊加到第 5 次、秘法技能都有注魔、閃電雷擊打中冰凍的敵人、寒冰旋風的持續傷害算 3 次',
   color: '#8a9bb0', emblem: 59026,

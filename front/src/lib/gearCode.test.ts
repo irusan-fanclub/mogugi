@@ -123,7 +123,7 @@ describe('buildGear', () => {
     it('writes the raw values in order', () => {
         const gear = buildGear(input());
         expect(Object.keys(gear)).toEqual([
-            'v', 'capturedAt', 'mogugi', 'name', 'panel', 'profile', 'items', 'farm', 'ogham', 'totems', 'skillRanks',
+            'v', 'capturedAt', 'mogugi', 'metaRule', 'name', 'panel', 'profile', 'items', 'farm', 'ogham', 'totems', 'skillRanks',
             'egoWeapons',
         ]);
         expect(gear).toMatchObject({ v: 1, mogugi: 'v9.9.9', name: NAME, panel });
@@ -234,12 +234,15 @@ describe('buildGear', () => {
         expect(buildGear(input({ equipment: [worn(5)] })).egoWeapons).toEqual([]);
     });
 
-    it('keeps only the listed metadata keys of items and totems', () => {
-        const meta = 'OWNER:s:甲;MDEF:f:10;EHLV:4:7;EHTOPT1:2:10;FUTURE_KEY:4:5;XMDEF:f:1;MDEFX:f:1;TITLE:s:曲名;';
-        const gear = buildGear(input({ name: '甲', equipment: [worn(10, meta)], totems: [worn(70, meta)] }));
-        expect(gear.items).toMatchObject([{ item: { metadata: 'MDEF:f:10;EHLV:4:7;' } }]);
-        expect(gear.totems).toMatchObject([{ item: { metadata: 'MDEF:f:10;EHTOPT1:2:10;' } }]);
+    it('lets the numbers of items and totems in, but no names or entity ids', () => {
+        const meta = 'OWNER:s:甲;MDEF:f:10;EHLV:4:7;FUTURE_KEY:4:5;FUTURE_TEXT:s:乙;IMBM:8:4503599627370501;BIG:4:4503599627370501;TITLE:s:曲名;';
+        const metadata = 'MDEF:f:10;EHLV:4:7;FUTURE_KEY:4:5;';
+        const extraSets = { active: 0, sets: [{ index: 0, items: [{ slot: 5, eid: 'x', item: worn(10, meta).item }] }] };
+        const gear = buildGear(input({ name: '甲', equipment: [worn(10, meta)], totems: [worn(70, meta)], extraSets })) as any;
+        for (const e of [gear.items[0], gear.totems[0], gear.extraSets.sets[0].items[0]]) expect(e.item.metadata).toBe(metadata);
         expect(gear.name).toBe('甲');
+        expect(gear.metaRule).toBe(2);
+        expect(normalizeGear(gear)).toMatchObject({ metaRule: 2 });
     });
 
     it('drops a listed key whose value is not a number', () => {

@@ -138,7 +138,7 @@ const stardust = object((v) => {
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
-    v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
+    v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, mogugi: text, name: text,
     panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);

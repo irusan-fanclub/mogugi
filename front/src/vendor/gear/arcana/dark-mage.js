@@ -23,6 +23,10 @@ export default {
     ...pair('iceSpear', '冰刃', { skill: 30302, ...MIDDLE, factors: ['middle', 'ice', 'talent'] }, { code: 'SkillVar2:30302' }, { code: 'SkillVar1:30302' }),
     ...pair('thunder', '雷擊', { skill: 30102, ...MIDDLE, weapon: ['intermediate', 'thunder'], factors: ['strikes', 'middle', 'lightning', 'talent'] }, { code: 'SkillVar2:30102', circle: 'circleThunder' }, { code: 'SkillVar1:30102' }),
     ...pair('bolt', '雷矢', { skill: 30101, factors: ['boltDamage', 'talent'], also: { 'SkillVar3:30101': '雷矢魔杖影響力' }, brief: false }, { code: 'SkillVar2:30101', circle: 'circleBolt' }, { code: 'SkillVar1:30101' }),
+    { key: 'firebolt', name: '火焰（最大）', source: '火焰（最大）', skill: 30201, part: 'max', code: 'SkillVar2:30201', circle: 'circleFirebolt', factors: ['charges', 'fireboltDamage', 'talent'], brief: false },
+    // Both bolts at their fullest, then 85% of 130% and what raises the combination.
+    { key: 'compose', name: '火雷（箭系組合魔法）', short: '火雷', source: '箭系組合魔法', skill: 30453, part: 'hit', code: 'SkillVar1:30453', circle: 'circleCompose', weapon: 'bolt', sets: { 126: 15, 151: 8, 201: 10 }, factors: ['composed', 'composeErg'],
+      borrows: { from: ['firebolt', 'bolt'], name: '火焰＋雷矢', how: 'share' }, leftOut: ['稱號的箭系組合魔法傷害', '強化火焰套裝', '屬性相符魔杖的 0.2%'] },
     { key: 'release', name: '信念解放', skill: 27012, part: 'hit', code: 'SkillVar1:27012', circle: 'circleRelease', brief: false },
     ...pair('flame', '龍焰', { skill: 59040, relicTimes: true, factors: ['fire', 'arcana', 'linked', 'flameRelic'] }, { code: 'SkillVar3:59040', borrows: { from: ['fireball'], name: '火球', factors: ['linked', 'flameRelic'] } },
       { borrows: { from: ['fireballMin'], name: '火球', factors: ['linked', 'flameRelic'] } }),
@@ -40,6 +44,11 @@ export default {
     // The mastery of the element and of bolts, the 28% of the fullest cast, and 150% that only the calculator tells.
     boltDamage: { name: '雷矢傷害', skill: 30101, var: 'var4', fixed: { 蓄力: 150 }, plus: ['lightning', 'boltMastery'] },
     boltMastery: { name: '精通箭系魔法', skill: 30019, var: 'var1', code: 'SkillVar1:30019' },
+    // Five charges, and 1.25 times with all five.
+    charges: { name: '5 次蓄力', times: 6.25 },
+    fireboltDamage: { name: '火焰傷害', fixed: { 蓄力: 150 }, plus: ['fire', 'boltMastery'] },
+    composed: { name: '兩種箭合計', skill: 30453, var: 'var2', scale: 100, whole: true },
+    composeErg: { name: '聚能箭系組合魔法', erg: { set: 8, column: 'add_var3' } },
     linked: { name: '暗雷連結中', skill: 59041, var: 'var11', scale: 100 },
     boltLinked: { name: '暗雷連結中', skill: 59041, var: 'var8', scale: 100 },
     talent: { name: '秘法同步與黑暗聚能', darkErg: [8, 9], sync: wandOr(TALENT) },
@@ -51,10 +60,15 @@ export default {
     circleFireball: 'SkillVar2:30202', circleThunder: 'SkillVar2:30102', circleRelease: 'SkillVar1:27012', circleBolt: 'SkillVar2:30101',
     circleCompose: 'SkillVar1:30453', circleFirebolt: 'SkillVar2:30201', // only for the command
   },
+  ranking: [
+    { rows: ['compose'], name: '火雷', skill: 30453, attack: 'magic', holds: ['wand', 'staff'] },
+    { rows: ['thunder'], name: '雷擊', skill: 30102, attack: 'magic', holds: ['wand', 'staff'] },
+    { rows: ['flame'], name: '龍焰', skill: 59040, attack: 'magic', holds: ['wand', 'staff'] },
+  ],
   sync: { kind: 'magic', column: 'var19' },
   unsure: ['所有技能的最小倍率'],
-  differs: ['雷矢最大蓄力另加 150%，台服說明沒有寫'],
-  conditions: '火球、雷擊、雷矢以最大蓄力計算（雷擊是五道落雷，最後一道 2 倍），龍焰在暗雷連結使用中施放，暗雷連結與寒冰送葬為每次傷害',
+  differs: ['雷矢與火焰最大蓄力另加 150%，台服說明沒有寫'],
+  conditions: '火球、雷擊、雷矢、火焰以最大蓄力計算（雷擊是五道落雷，最後一道 2 倍），龍焰在暗雷連結使用中施放，暗雷連結與寒冰送葬為每次傷害',
   color: '#8456cf', emblem: 59040,
   command: 'mage',
 };

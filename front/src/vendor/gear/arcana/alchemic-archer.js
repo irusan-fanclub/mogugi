@@ -25,6 +25,7 @@ export default {
     { column: 'var9', text: /弓術才能及秘術遊俠技能傷害增加\{8\}%/ },
   ],
   circles: { circleMagnum: 'SkillVar1:21002' },
+  ranking: [{ rows: ['stream'], name: '流水射擊', skill: 59061, attack: 'physical', holds: ['bow', 'crossbow'] }],
   highlights: ['balance', 'armorPierce'],
   color: '#e8772e', emblem: 59061,
   command: 'archer',

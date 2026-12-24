@@ -39,6 +39,8 @@ export default {
     circleCross: 'SkillVar2:54303', circlePull: 'SkillVar2:54304',
     circleRage: 'SkillVar3:20018', // 憤怒衝擊, only for the command
   },
+  // The text has a stab and an explosion of one use, and the main target takes both.
+  ranking: [{ rows: ['overStab', 'overBurst'], name: '超載爆發', skill: 59105, attack: 'physical', holds: ['lance'], note: '超載爆發是刺擊與爆炸的合計，主要目標兩段都會受到。' }],
   unsure: ['騎槍衝擊的套裝效果'],
   conditions: '主要目標、騎槍衝擊的搭乘效果與最遠的距離加成、湮滅一槍施放時魔法護盾與過熱精力全滿',
   highlights: ['balance', 'armorPierce'],

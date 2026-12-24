@@ -1,7 +1,7 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
 import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerExtraSets, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
-import { CONDITION_KEYS, EXTRA_ITEM_UNUSED, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
+import { CONDITION_KEYS, EXTRA_ITEM_UNUSED, FARM_KEYS, META_RULE, trimItemMeta, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
 import { SWITCHED } from '@/vendor/gear/stardust.js';
 import { deflateToBase64Url } from './deflateText';
@@ -47,15 +47,15 @@ export interface GearStardust {
 
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
-/** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
-function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
-    return { pocket, item: itemFields(item, keys, UNUSED_ITEM_FIELDS) };
+/** What metadata goes in is up to the vendored keys.js: no names, no entity ids. */
+function gearItem({ pocket, item }: ownerEquipmentItem) {
+    return { pocket, item: itemFields(item, UNUSED_ITEM_FIELDS) };
 }
 
-function itemFields(item: ownerEquipmentItem['item'], keys: RegExp, unused: readonly string[]) {
+function itemFields(item: ownerEquipmentItem['item'], unused: readonly string[]) {
     const out: Record<string, unknown> = { ...item };
     for (const field of unused) delete out[field];
-    const metadata = trimMeta(item.metadata ?? '', keys);
+    const metadata = trimItemMeta(item.metadata ?? '');
     if (metadata) out.metadata = metadata;
     else delete out.metadata;
     return out;
@@ -116,7 +116,7 @@ function gearExtraSets(extra: ownerExtraSets, skipped: number[], egoWeapons: own
             .map(({ type, options }) => ({ slot, type, options })));
         return {
             index,
-            items: items.map(({ slot, item }) => ({ slot, item: itemFields(item, ITEM_KEYS, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) })),
+            items: items.map(({ slot, item }) => ({ slot, item: itemFields(item, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) })),
             ...(egos.length && { egoWeapons: egos }),
         };
     });
@@ -130,15 +130,16 @@ export function buildGear(i: GearInput): Record<string, unknown> {
         v: 1,
         capturedAt: localIso(i.now),
         mogugi: i.version,
+        metaRule: META_RULE,
     };
     if (i.name) gear.name = i.name;
     gear.panel = i.panel;
     gear.profile = i.profile && profile;
-    gear.items = i.equipment.map(e => gearItem(e, ITEM_KEYS));
+    gear.items = i.equipment.map(gearItem);
     if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: trimMeta(f.metadata, FARM_KEYS) }));
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
-    if (i.profile && i.totems) gear.totems = i.totems.map(e => gearItem(e, TOTEM_KEYS));
+    if (i.profile && i.totems) gear.totems = i.totems.map(gearItem);
     if (i.profile && i.magicCircles) gear.magicCircles = gearMagicCircles(i.magicCircles);
     if (skillRanks) gear.skillRanks = packRanks(skillRanks);
     // Matched here, not in the backend, so that moved gear keeps its weapon.

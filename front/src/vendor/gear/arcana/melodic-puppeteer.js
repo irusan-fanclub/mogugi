@@ -26,6 +26,7 @@ export default {
       sync: { column: 'var13', text: /壯麗終曲回聲人偶攻擊時(?:\\n|\s)*追加角色傷害\{12\}%/ }, borrows: { from: ['act7First'], hits: 3, unit: '下' } },
   ],
   circles: { circleAct1: 'SkillVar1:54102', circleAct2: 'SkillVar1:54101', circleAct4: 'SkillVar1:54103', circleAct7: 'SkillVar1:54105', circleShock: 'SkillVar4:53001' },
+  ranking: [{ rows: ['strong'], name: '重拍強音', skill: 59161, attack: 'puppet', holds: ['handle'] }],
   derived: ['puppetAttack', 'puppetCrit'],
   highlights: ['derived', 'balance'],
   color: '#d6559a', emblem: 59163,

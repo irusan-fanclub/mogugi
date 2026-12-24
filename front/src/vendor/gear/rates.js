@@ -13,7 +13,7 @@ const BASE = {
   54307: { hit: ['var2', 1], cap: ['var8', 1], chain: ['var9', 1] },
   54306: { hit: ['var2', 'var3'] },
   54305: { hit: ['var2', 'var1'] },
-  59121: { hit: ['var3', 100] }, 59122: { hit: ['var3', 100] }, 59123: { hit: ['var3', 100] },
+  59121: { hit: ['var3', 100] }, 59122: { hit: ['var3', 100] }, 59123: { hit: ['var3', 100] }, 59124: { raise: ['var4', 100] },
   53001: { hit: ['var4', 1] },
   54102: { hit: ['var1', 1] }, 54103: { hit: ['var1', 1] }, 54104: { hit: ['var1', 1] },
   54101: { hit1: ['var1', 1], hit2: ['var4', 1], hit3: ['var5', 1] },
@@ -33,7 +33,8 @@ const BASE = {
   59180: { hit: ['var10', 100], last: ['var11', 100] }, 59181: { hit: ['var7', 100] }, 59182: { hit: ['var5', 100] }, 59185: { hit: ['var7', 100] }, 59186: { hit: ['var6', 100] },
   59187: { hit: ['var10', 100], last: ['var11', 100] },
   30202: { min: ['var1', 0.01], max: ['var2', 0.01] }, 30302: { min: ['var1', 0.01], max: ['var2', 0.01] }, 30102: { min: ['var1', 0.01], max: ['var2', 0.01] }, 27012: { hit: ['var1', 1] },
-  30101: { min: ['var1', 0.01], max: ['var2', 0.01] },
+  30101: { min: ['var1', 0.01], max: ['var2', 0.01] }, 30201: { max: ['var2', 0.01] },
+  30453: { hit: (row) => row.var1 }, // the text has only the 30% on top
   59040: { min: ['var2', 0.01], max: ['var3', 0.01] }, 59041: { min: ['var3', 0.01], max: ['var4', 0.01] }, 59042: { min: ['var2', 0.01], max: ['var3', 0.01] }, 59047: { min: ['var2', 0.01], max: ['var3', 0.01] },
   35004: { max: ['var2', 0.1] }, 35008: { max: ['var2', 0.1] }, 35014: { max: ['var2', 0.1] }, 59143: { four: ['var7', 100] }, 59144: { max: ['var15', 0.1] }, 59145: { max: ['var16', 0.1] },
 };
@@ -348,14 +349,15 @@ export function rateRows(gear, data, { weaponSet = 'I', ranks = {}, manual = {},
  * An arcana skill also deals the damage of a talent skill: { from: row keys, name, hits: how many times it counts, how: 'add' or 'share' }.
  * Both parts are of the same attack (owner or puppet), so the rates add up; 'share' takes the rate of the row as a percentage of the other.
  * part: [variable of the arcana skill, factor] of the share, in %, of the talent skill that counts. factors: names of factors that raise the borrowed part too.
+ * ownWeapon: false takes the talent skill without what the weapon itself multiplies it by.
  * borrowed.sync: what the arcana sync adds to the borrowed part, in its total but not in each.
  * borrowed.total and combined are null while a number is unknown.
  */
 function borrow(row, borrows, rows, data) {
   if (!borrows) return { borrowed: null, combined: null };
-  const { from, how = 'add', hits = 1, unit = '發' } = borrows;
+  const { from, how = 'add', hits = 1, unit = '發', ownWeapon = true } = borrows;
   const used = from.map((key) => rows.find((r) => r.key === key));
-  const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total, 0));
+  const each = used.some((r) => r.total === null) ? null : round(used.reduce((n, r) => n + r.total / (ownWeapon ? 1 : 1 + r.weapon / 100), 0));
   const share = borrows.part ? round(data.rank(row.skill, row.rank, 'base')?.[borrows.part[0]] * borrows.part[1]) : 100;
   const times = timesAll(row.borrowedFactors);
   const total = each === null || times === null || !Number.isFinite(share) ? null : round(each * hits * (share / 100) * raise(row.syncBorrowed) * times);

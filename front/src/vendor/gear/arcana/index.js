@@ -35,10 +35,13 @@ import furyFighter from './fury-fighter.js';
  * derived: names of the numbers in derived.js that belong to the arcana.
  * highlights: more cells of the overview, names of HIGHLIGHTS in overview.js. short: the name of a rate there; rates of the same short name are hits of one use and are added up.
  * styles: { [weaponUse() of the main hand]: name in styles.js }, for an arcana played in several ways that has numbers for its party instead of rates, or null.
+ * ranking: the main skills the extra equipment sets are ranked by (ranking.js), or null: { name, skill, holds: weapon kinds the skill needs, what: a word on the number }, with
+ *   rows: keys of rates that make one use, attack: what they are rates of, 'physical', 'magic', 'alchemy' or 'puppet'; without it the rate itself is ranked; note: told below;
+ *   or key, style: keys of rows of styles.js, the first with a number, at: which of its values, unit.
  * color, emblem: of the title bar of the overview: a #rrggbb the user agreed to, and the skill whose picture stands for the arcana (gamedata has no picture of an arcana).
  * command: the command of 普洛貓 for the arcana, a name in commands.js, or null.
  */
-const NOTHING = { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, styles: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
+const NOTHING = { name: null, support: 'panel', unsure: [], differs: [], headline: ['attackMax', 'attackMin'], others: [], rates: null, styles: null, ranking: null, circles: null, sync: null, derived: [], command: null, highlights: ['balance'], color: null, emblem: null };
 const ARCANA = Object.fromEntries([elementalKnight, bishop, darkMage, alchemicArcher, sacredGuard, blastLancer, variableGunner, forbiddenAlchemist, melodicPuppeteer, furyFighter]
   .map((a) => [a.id, { ...NOTHING, ...a }]));
 

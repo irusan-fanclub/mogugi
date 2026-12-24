@@ -17,13 +17,19 @@ export default {
     { key: 'artillery', name: '重裝武力', skill: 59121, part: 'hit', code: 'SkillVar3:59121', borrows: { from: ['cross'] } },
     { key: 'cannon', name: '毀滅砲擊', skill: 59122, part: 'hit', code: 'SkillVar3:59122', borrows: { from: ['charge'], name: '衝射', hits: BULLETS } },
     { key: 'scope', name: '死亡準星', skill: 59123, part: 'hit', code: 'SkillVar3:59123', borrows: { from: ['retreat'], name: '退遠', hits: BULLETS } },
+    // No damage but what the target takes more. The cap is meant without the weapon, whose bonus comes after it; the Korean calculator has it so too, times 1.1 that no tw text tells.
+    { key: 'eye', name: '槍手之眼（增傷率）', skill: 59124, part: 'raise', brief: false, borrows: { from: ['bulletCap'], name: '彈雨上限（不含武器加成）', how: 'share', ownWeapon: false } },
   ],
   // borrowed: arcana skills only, with the talent skill in them. Assumed from the text; no damage was measured.
-  boosts: [{ column: 'var4', borrowed: true, text: /幻變槍手技能傷害增加\{3\}%/ }],
+  boosts: [{ column: 'var4', keys: ['artillery', 'cannon', 'scope'], borrowed: true, text: /幻變槍手技能傷害增加\{3\}%/ }],
   circles: {
     circleCross: 'SkillVar2:54303', circleBulletCap: 'SkillVar8:54307', circleCharge: 'SkillVar2:54306', circleRetreat: 'SkillVar2:54305',
     circleFrenzy: 'SkillVar1:54402', // seconds of 雙槍射擊, only for the command
   },
+  ranking: [
+    { rows: ['cannon'], name: '毀滅砲擊', skill: 59122, attack: 'physical', holds: ['dualGun'] },
+    { rows: ['eye'], name: '槍手之眼', skill: 59124, what: '增傷率', holds: ['dualGun'] },
+  ],
   highlights: ['balance', 'armorPierce'],
   color: '#5b7cfa', emblem: 59121,
   command: 'gunslinger',

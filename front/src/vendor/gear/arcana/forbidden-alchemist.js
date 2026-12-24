@@ -48,6 +48,7 @@ export default {
     blastSync: { name: '秘法同步', sync: { column: 'var7', text: /化學狂歡後續爆炸傷害增加/ } },
   },
   circles: { circleWaterCannon: 'SkillVar2:35004', circleHeatBuster: 'SkillVar2:35014' },
+  ranking: [{ rows: ['nightmare'], name: '召喚噩夢', skill: 59143, attack: 'alchemy', holds: ['cylinder'] }],
   sync: { kind: 'alchemy', column: 'var1' },
   differs: ['召喚噩夢消耗 4 個能量的倍率，工具是 1260%，台服是 480%', '屬性精通另加 45%，台服資料只找得到鋼瓶本身的 10%', '高壓火爆壓力 100% 另加 100%，台服說明沒有寫',
     '化學狂歡的遺物在首次爆炸計入兩次，台服說明沒有寫', '歐甘的水、火、土鍊金術效果只加一次，台服資料是加在每個結晶上'],

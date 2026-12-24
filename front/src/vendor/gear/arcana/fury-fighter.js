@@ -37,6 +37,7 @@ export default {
   circles: {
     circlePunch: 'SkillVar1:24101', circleCharging: 'SkillVar1:24102', circleUppercut: 'SkillVar1:24201', circleSomersault: 'SkillVar1:24202', circleDropkick: 'SkillVar1:24301', circlePounding: 'SkillVar1:24302',
   },
+  ranking: [{ rows: ['crush'], name: '破敵猛擊', skill: 59182, attack: 'physical', holds: ['knuckle'] }],
   differs: ['極限：迴旋落擊本身的傷害算 3 次，台服說明沒有寫次數', '導電拳擊最大蓄力時 1.75 倍，台服說明沒有寫', '拳套本身的連續技傷害用台服的 25～50%，韓服工具是 45～80%'],
   conditions: '絕對狂怒發動中、導電拳擊以最大蓄力計算',
   highlights: ['balance', 'armorPierce'],
