@@ -34,7 +34,7 @@ function toggle(index: number, on: boolean) {
 function toggleAll(on: boolean) {
     skipped.value = on ? [] : sets.value.map(s => s.index);
 }
-/** Named after its weapon, as the packets do not carry the names the player gave. */
+/** Named after its weapon; the names the player gave are in the login settings (0x5BEB), not read yet. */
 function setLabel({ index, items }: ownerExtraSet) {
     const { item } = items.find(i => i.slot === MAIN_HAND) ?? items[0];
     return `第 ${index + 1} 組：${stripId(itemNameMap.value[item.id], `#${item.id}`)}`;
