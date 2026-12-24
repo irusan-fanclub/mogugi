@@ -87,6 +87,7 @@ func (t *eventPublisher) handlePrivateFarm(p *packet.GamePacket) {
 	farm, err := packet.ParsePrivateFarm(p.Msg)
 	if err != nil {
 		itemLogger.Printf("farm: %v", err)
+		t.noteFarmFailure(p, farm.OwnerId)
 		return
 	}
 	if p.Id == 0 || farm.OwnerId != p.Id {
@@ -97,7 +98,13 @@ func (t *eventPublisher) handlePrivateFarm(p *packet.GamePacket) {
 		return
 	}
 	itemLogger.Printf("farm: recorded %d facilities", len(farm.Items))
+	t.Lock()
+	if p.Id == t.ownerId {
+		t.farmFailed = false
+	}
+	t.Unlock()
 	t.publishOwnerFarm(p.Id, p.At.Unix())
+	t.publishOwnerReads(p.At.Unix())
 }
 
 // publishOwnerFarm sends the local character's farm record to clients, unless

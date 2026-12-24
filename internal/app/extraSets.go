@@ -93,15 +93,12 @@ func (t *eventPublisher) extraSetsEventLocked(at int64) *event.EventOwnerExtraSe
 		Sets: []event.ExtraSet{},
 	}
 	settings := t.clientOptions[t.ownerId]
-	if settings.extraSets != nil {
-		e.SettingsAt = settings.at
-	}
 	byFirst := map[uint32]int{}
 	for i, first := range t.extraSetPocketsLocked() {
 		byFirst[first] = i
 		o := settings.extraSets[i]
 		e.Sets = append(e.Sets, event.ExtraSet{
-			Index: i, Name: o.Name, Swap: o.Slots, Items: []event.ExtraSetItem{},
+			Index: i, Swap: o.Slots, Items: []event.ExtraSetItem{},
 			EchoSwap: o.EchoSlots, EchoStones: []event.ExtraSetItem{},
 		})
 	}
@@ -219,7 +216,7 @@ func (t *eventPublisher) publishExtraSets(at int64) {
 	}
 	e := t.extraSetsEventLocked(at)
 	last := t.lastExtraSets
-	if last != nil && last.SettingsAt == e.SettingsAt && reflect.DeepEqual(last.Active, e.Active) &&
+	if last != nil && reflect.DeepEqual(last.Active, e.Active) &&
 		reflect.DeepEqual(last.OwnTitles, e.OwnTitles) && reflect.DeepEqual(last.Sets, e.Sets) {
 		t.Unlock()
 		return
@@ -308,5 +305,6 @@ func (t *eventPublisher) handleExtraSetSwitch(p *packet.GamePacket) {
 	t.Unlock()
 	if isOwner {
 		t.publishExtraSets(p.At.Unix())
+		t.publishOwnerReads(p.At.Unix())
 	}
 }

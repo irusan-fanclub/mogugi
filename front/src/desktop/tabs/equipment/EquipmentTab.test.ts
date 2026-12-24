@@ -7,12 +7,13 @@ import DContextMenu from '../../ui/DContextMenu.vue';
 import { useContextMenu } from '../../ui/useContextMenu';
 import { useToast } from '../../ui/useToast';
 import {
-    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerExtraSets, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems, skillNameMap,
+    db, itemNameMap, ownerCharacterName, ownerConditions, ownerEquipment, ownerExtraSets, ownerFarm, ownerMagicCircles, ownerProfile, ownerReads, ownerStats, ownerTotems, skillNameMap,
 } from '@/store';
 import { encodeGear } from '@/lib/gearCode';
 import { gearModel } from '@/lib/gearModel';
 import { resetSettingsForTest, saveSetting, settingsStorage } from '@/lib/settingsStorage';
 import { TABLES } from '@/vendor/gear/data.js';
+import type { ownerReads as ReadsOf } from '@/protocols';
 import fixtureTables from '@/vendor/gear/fixture/tables.json?raw';
 
 // The tab's database is a computed of the store, so the tables come from a source the test sets.
@@ -67,7 +68,7 @@ beforeEach(() => {
 });
 afterEach(() => {
     useContextMenu().close(); w?.unmount(); w = null; document.body.innerHTML = '';
-    ownerExtraSets.value = null; ownerMagicCircles.value = null; ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
+    ownerReads.value = null; ownerExtraSets.value = null; ownerMagicCircles.value = null; ownerEquipment.value = []; ownerTotems.value = []; ownerStats.value = null; ownerProfile.value = null;
     ownerFarm.value = null; ownerCharacterName.value = ''; skillNameMap.value = {}; ownerConditions.value = null;
     vi.unstubAllGlobals(); vi.restoreAllMocks();
 });
@@ -123,7 +124,7 @@ describe('EquipmentTab', () => {
             await mountTab();
             expect(copyButton().disabled).toBe(true);
             expect(code().disabled).toBe(true);
-            expect(code().placeholder).toBe('換頻後會出現');
+            expect(code().placeholder).toBe('讀到角色與裝備後會出現');
             expect(encodeGear).not.toHaveBeenCalled();
             ownerProfile.value = profile();
             await hasCode();
@@ -180,11 +181,8 @@ describe('EquipmentTab', () => {
             const set = (index: number, ...cells: [number, number][]) => ({
                 index, items: cells.map(([slot, id]) => ({ slot, eid: `x${index}${slot}`, item: { id } as never })),
             });
-            const extra = (active: number | null) => ({ active, sets: [{ ...set(0, [5, 2]), name: '雙刀' }, set(1, [0, 1]), set(2), set(3, [0, 1], [5, 3])] });
+            const extra = (active: number | null) => ({ active, sets: [set(0, [5, 2]), set(1, [0, 1]), set(2), set(3, [0, 1], [5, 3])] });
             const note = () => q('[data-extra-note]')?.textContent;
-            const labels = () => qa('[data-extra-sets] [role="checkbox"]').map(e => e.textContent!.trim());
-            const skipped = () => vi.mocked(encodeGear).mock.lastCall![0].skippedSets;
-            const click = async (s: string) => { q(s).click(); await nextTick(); };
 
             it('puts all of them in, and says so', async () => {
                 ownerProfile.value = profile();
@@ -193,47 +191,11 @@ describe('EquipmentTab', () => {
                 expect(note()).toBeUndefined();
                 ownerExtraSets.value = extra(-1); await nextTick();
                 expect(note()).toBe('包含額外裝備欄 3 組');
-                expect(vi.mocked(encodeGear).mock.lastCall![0]).toMatchObject({ extraSets: extra(-1), skippedSets: [] });
+                expect(vi.mocked(encodeGear).mock.lastCall![0]).toMatchObject({ extraSets: extra(-1) });
                 expect(q('[data-gear-long]')).toBeNull();
-            });
-            it('lets the player leave sets out, but not the one in use', async () => {
-                ownerProfile.value = profile();
-                ownerExtraSets.value = extra(2);
-                await mountTab();
-                await hasCode();
+                ownerExtraSets.value = extra(2); await nextTick();
                 expect(note()).toBe('包含額外裝備欄 4 組');
-                await click('[data-extra-pick]');
-                expect(labels()).toEqual(['全部', '3號（使用中，一定會放）', '雙刀', '2號', '4號']);
-                expect(q('[data-extra-hint]').textContent).toContain('改過勾選的話，要關掉遊戲再登入，或先登入別的角色再換回來');
-                await click('[data-extra-set="3"]');
-                expect(skipped()).toEqual([3]);
-                expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');
-                await click('[data-extra-sets] [role="checkbox"]');
-                expect(skipped()).toEqual([]);
-                await click('[data-extra-sets] [role="checkbox"]');
-                expect(skipped()).toEqual([0, 1, 3]);
-                expect(note()).toBe('包含額外裝備欄 1 組（共 4 組）');
-                expect((q('[data-extra-in-use]') as HTMLButtonElement).disabled).toBe(true);
-                ownerExtraSets.value = extra(-1); await nextTick();
-                expect(note()).toBe('不包含額外裝備欄');
-                ownerCharacterName.value = '別人'; await nextTick(); await nextTick();
-                expect(skipped()).toEqual([]);
-            });
-            it('says when the ticks were not read, and else since when they are known', async () => {
-                ownerProfile.value = profile();
-                ownerExtraSets.value = extra(-1);
-                await mountTab();
-                await hasCode();
-                expect(q('[data-extra-unread]').textContent).toContain('請開著 mogugi，關掉遊戲再登入');
-                await click('[data-extra-pick]');
-                expect(q('[data-extra-hint]').textContent).not.toContain('讀取時間');
-                const settingsAt = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
-                ownerExtraSets.value = { active: -1, settingsAt, sets: extra(-1).sets.map((s, i) => i ? s : { ...s, swap: 0 }) };
-                await nextTick();
-                expect(q('[data-extra-unread]')).toBeNull();
-                expect(q('[data-extra-hint]').textContent).toContain('勾選讀取時間 2026-01-02 03:04。');
-                ownerExtraSets.value = null; await nextTick();
-                expect(q('[data-extra-unread]')).toBeNull();
+                expect(qa('[data-gear-code] [role="checkbox"]')).toHaveLength(0);
             });
             it('counts a set that only changes titles or echo stones', async () => {
                 ownerProfile.value = profile();
@@ -244,8 +206,6 @@ describe('EquipmentTab', () => {
                 await mountTab();
                 await hasCode();
                 expect(note()).toBe('包含額外裝備欄 2 組');
-                await click('[data-extra-pick]');
-                expect(labels()).toEqual(['全部', '1號', '2號']);
             });
             it('warns when the code is too long for a link', async () => {
                 vi.mocked(encodeGear).mockResolvedValue(`mogugi-gear:1:${'a'.repeat(30_000)}`);
@@ -253,7 +213,7 @@ describe('EquipmentTab', () => {
                 ownerExtraSets.value = extra(-1);
                 await mountTab();
                 await hasCode();
-                expect(q('[data-gear-long]').textContent).toContain('可以少放幾組');
+                expect(q('[data-gear-long]').textContent!.trim()).toBe('代碼太長，「在網頁開啟」可能打不開。請按「複製」後到網頁貼上。');
                 expect(copyButton().disabled).toBe(false);
             });
         });
@@ -410,11 +370,10 @@ describe('EquipmentTab', () => {
             const before = totals();
             await select('circles');
             expect(source('circles').textContent).toContain('沒有資料');
-            expect(detail()).toContain('沒有魔法陣資料。請開著 mogugi，關掉遊戲再登入，或先登入別的角色再換回來');
-            const at = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
+            expect(detail()).toContain('沒有資料');
             const cell = (id: number, level = 10) => ({ ability: id, level });
             ownerMagicCircles.value = {
-                at, sets: [[cell(1), null, null], [cell(274), cell(0, 0), cell(999)], [null, null, null], [null, null, null]],
+                at: 1, sets: [[cell(1), null, null], [cell(274), cell(0, 0), cell(999)], [null, null, null], [null, null, null]],
             } as never;
             await nextTick();
             expect(title()).toBe('魔法陣');
@@ -424,7 +383,6 @@ describe('EquipmentTab', () => {
                     ['第 2 組', '第一幕增加40%等級10', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
                     ['第 1 組', '毒雲增加40%等級10'],
                 ]);
-            expect(detail()).toContain('組合讀取時間 2026-01-02 03:04。在遊戲改過的話，要關掉遊戲再登入，或先登入別的角色再換回來');
             expect(totals()).toEqual(before);
         });
         it('magic circles: says why no set is chosen', async () => {
@@ -445,14 +403,12 @@ describe('EquipmentTab', () => {
             await select('circles');
             expect(qa('[data-circle-set]')).toHaveLength(0);
         });
-        it('farm: not recorded, with how to record it', async () => {
+        it('farm: not recorded', async () => {
             ownerFarm.value = { recorded: false, count: 0, at: 0, items: [] };
             await mountTab();
             await select('farm');
-            for (const text of ['未記錄', '進一次自己的農場就會記錄']) {
-                expect(source('farm').textContent).toContain(text);
-                expect(detail()).toContain(text);
-            }
+            expect(source('farm').textContent).toContain('未記錄');
+            expect(detail()).toContain('未記錄');
         });
         it('farm: unread is a dash; recorded lists each model with its stats', async () => {
             openLists('farm');
@@ -1061,46 +1017,74 @@ describe('EquipmentTab', () => {
         });
     });
 
-    describe('unread sources', () => {
-        const unread = () => qa('[data-gear-unread]').map(e => e.textContent!.trim());
+    describe('reading steps', () => {
         const all = profile({
             titles: { titleId: 0, optionTitleId: 0 }, talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
             multiClass: arcana(0), ogham: [], skillRanks: {}, egoWeapons: [], blessing: 0,
-        }) as Record<string, unknown>;
-        function readAll() {
-            ownerProfile.value = all as never;
+        });
+        const at = new Date(2026, 11, 24, 16, 6).getTime() / 1000;
+        const reads = (over: Partial<ReadsOf> = {}): ReadsOf =>
+            ({ replay: false, character: { at }, extraSets: { at }, ticks: null, circles: null, farm: null, ...over });
+        const head = () => q('[data-read-guide] button');
+        const summary = () => q('[data-read-summary]').textContent;
+        const state = () => qa('[data-read-item]').map(e => `${e.dataset.readItem} ${e.dataset.state}`);
+        const lacking = () => q('[data-gear-lacking]')?.textContent!.trim();
+        function changeChannel() {
+            ownerProfile.value = all;
             ownerTotems.value = [];
             ownerConditions.value = [];
-            ownerFarm.value = { recorded: true, count: 0, at: 0, items: [] };
+            ownerExtraSets.value = { active: -1, sets: [{ index: 0, items: [{ slot: 5, eid: 'x', item: { id: 2 } as never }] }] };
+            ownerReads.value = reads();
         }
 
-        it('says which are missing from the numbers, once a snapshot exists', async () => {
+        it('says what is missing, and folds once all of it is read', async () => {
             await mountTab();
-            expect(unread()).toEqual([]);
-            readAll(); await nextTick();
-            expect(unread()).toEqual([]);
-            ownerProfile.value = { ...all, talent: null } as never;
-            ownerFarm.value = null; await nextTick();
-            expect(unread()).toEqual(['未讀到：農場物品、才能，素質會少算']);
+            expect(summary()).toBe('讀到 0／5 項');
+            expect(new Set(state().map(s => s.split(' ')[1]))).toEqual(new Set(['missing']));
+            expect(lacking()).toBeUndefined();
+
+            changeChannel(); await nextTick();
+            expect(state()).toEqual(['character read', 'extraSets read', 'ticks missing', 'circles missing', 'farm missing']);
+            expect(q('[data-read-item="character"]').textContent).toContain('已讀到（12/24 16:06）');
+            expect(summary()).toBe('讀到 2／5 項');
+            expect(q('[data-read-step="1"]').textContent).toContain('關掉遊戲再登入，或先登入別的角色再換回來');
+            await hasCode();
+            expect(lacking()).toBe('還缺：替換勾選、魔法陣、農場物品。這些不會放進代碼，也不會算進素質。');
+            expect(copyButton().disabled).toBe(false);
+
+            ownerExtraSets.value = { active: -1, sets: [{ ...ownerExtraSets.value!.sets[0]!, swap: 32 }] };
+            ownerMagicCircles.value = { at, sets: [[null, null, null]] };
+            ownerFarm.value = { recorded: true, count: 0, at, items: [] };
+            ownerReads.value = reads({ ticks: { at }, circles: { at }, farm: { at } }); await nextTick();
+            expect(summary()).toBe('全部讀到了');
+            expect(head().getAttribute('aria-expanded')).toBe('false');
+            expect(state()).toEqual([]);
+            expect(lacking()).toBeUndefined();
+            head().click(); await nextTick();
+            expect(state()).toEqual(['character read', 'extraSets read', 'ticks read', 'circles none', 'farm none']);
+
+            // Another character, only read by a channel change.
+            ownerFarm.value = null; ownerMagicCircles.value = null;
+            changeChannel(); await nextTick();
+            expect(head().getAttribute('aria-expanded')).toBe('true');
+            expect(summary()).toBe('讀到 2／5 項');
         });
-        it('says nothing while the tables load', async () => {
-            ownerProfile.value = profile();
-            mountNow();
-            expect(unread()).toEqual([]);
-            await flushPromises();
-            expect(unread()).toHaveLength(1);
+        it('asks for nothing in a replay', async () => {
+            changeChannel();
+            ownerReads.value = reads({ replay: true });
+            await mountTab();
+            expect(head().getAttribute('aria-expanded')).toBe('false');
+            head().click(); await nextTick();
+            expect(q('[data-read-replay]')).not.toBeNull();
+            expect(q('[data-read-guide]').textContent).not.toContain('登入');
         });
-        it('judges the frozen input while auto-update is off', async () => {
+        it('stays with the frozen data while auto-update is off', async () => {
             settingsStorage.setItem('equipmentAutoFetch', 'false');
-            readAll();
-            ownerFarm.value = null;
             await mountTab();
+            changeChannel(); await nextTick();
+            expect(summary()).toBe('讀到 0／5 項');
             q('[data-refresh]').click(); await nextTick();
-            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
-            readAll(); await nextTick();
-            expect(unread()).toEqual(['未讀到：農場物品，素質會少算']);
-            q('[data-refresh]').click(); await nextTick();
-            expect(unread()).toEqual([]);
+            expect(summary()).toBe('讀到 2／5 項');
         });
     });
 

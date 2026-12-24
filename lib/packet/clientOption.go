@@ -6,7 +6,6 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
-	"html"
 	"io"
 	"regexp"
 	"strconv"
@@ -28,7 +27,6 @@ var (
 	mcSetRe     = regexp.MustCompile(`\bid([0-3])="([^"]*)"`)
 	aesTabRe    = regexp.MustCompile(`<aesTab\b((?:[^>"]|"[^"]*")*)>`)
 	aesIndexRe  = regexp.MustCompile(`\bindex="(\d+)"`)
-	aesNameRe   = regexp.MustCompile(`\bname="([^"]*)"`)
 	aesLockRe   = regexp.MustCompile(`\block="(\d+)"`)
 	aesEchoRe   = regexp.MustCompile(`\becho="(\d+)"`)
 )
@@ -66,7 +64,6 @@ func readClientOption(msg Message) (uint64, string, error) {
 // ExtraSetOption is what the player chose for one extra equipment set. In the
 // ticks bit n is slot n, 1 = switching replaces it; nil = not in the packet.
 type ExtraSetOption struct {
-	Name      string
 	Slots     *int // 9 bits
 	EchoSlots *int // 3 bits
 }
@@ -102,11 +99,7 @@ func ParseExtraSetOptions(msg Message) (uint64, map[int]ExtraSetOption, error) {
 		if err != nil || n >= MaxExtraSets {
 			continue
 		}
-		o := ExtraSetOption{Slots: slotTicks(aesLockRe, tab[1], 9), EchoSlots: slotTicks(aesEchoRe, tab[1], 3)}
-		if name := aesNameRe.FindStringSubmatch(tab[1]); name != nil {
-			o.Name = strings.TrimSpace(html.UnescapeString(name[1]))
-		}
-		options[n] = o
+		options[n] = ExtraSetOption{Slots: slotTicks(aesLockRe, tab[1], 9), EchoSlots: slotTicks(aesEchoRe, tab[1], 3)}
 	}
 	return id, options, nil
 }

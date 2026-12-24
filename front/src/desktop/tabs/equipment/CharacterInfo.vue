@@ -9,7 +9,7 @@ const rows = computed(() => buildCharacterInfo(props));
 
 <template>
   <div class="info" data-character-info>
-    <div v-if="!rows" class="empty">換頻後會出現</div>
+    <div v-if="!rows" class="empty">還沒讀到</div>
     <table v-else>
       <tbody>
         <template v-for="r in rows" :key="r.label">

@@ -29,13 +29,12 @@ const rows = (i: CharacterInfoInput) => buildCharacterInfo(i)!;
 const row = (i: CharacterInfoInput, label: string) => rows(i).find(r => r.label === label)!;
 
 describe('farmText', () => {
-    const at = new Date(2026, 11, 22, 13, 5).getTime() / 1000;
-    it('shows the count and when it was recorded', () => {
-        expect(farmText({ recorded: true, count: 44, at, items: [] })).toEqual({ value: '已記錄 44 件（12/22 13:05）', state: 'ok' });
+    it('shows the count', () => {
+        expect(farmText({ recorded: true, count: 44, at: 1, items: [] })).toEqual({ value: '已記錄 44 件', state: 'ok' });
     });
-    it('says how to get a missing record', () => {
+    it('says when there is no record', () => {
         expect(farmText({ recorded: false, count: 0, at: 0, items: [] }))
-            .toEqual({ value: '未記錄', hint: '進一次自己的農場就會記錄', state: 'short' });
+            .toEqual({ value: '未記錄', state: 'short' });
     });
     it('is a dash while unknown', () => {
         expect(farmText(null)).toEqual({ value: '—', state: 'plain' });

@@ -48,6 +48,7 @@ export const eventIdZone = -7;
 export const eventIdOwnerFarm = -8;
 export const eventIdOwnerConditions = -9;
 export const eventIdOwnerExtraSets = -10;
+export const eventIdOwnerReads = -11;
 
 export type eventBase = {
     EventId: eventId;
@@ -268,11 +269,10 @@ export type extraSetItem = { slot: number; eid: string; item: IndexItem };
 /** 0 takes that title off; {} = the set has none and keeps the worn titles. */
 export type extraSetTitles = { titleId?: number; optionTitleId?: number };
 
-/** One unlocked extra equipment set; index and slot are the numbers of the game, name is the player's own.
+/** One unlocked extra equipment set; index and slot are the numbers of the game.
  *  Bit n of swap and echoSwap: switching exchanges slot n. An optional field is missing when it was not read. */
 export type ownerExtraSet = {
     index: number;
-    name?: string;
     swap?: number;
     items: extraSetItem[];
     titles?: extraSetTitles;
@@ -285,8 +285,6 @@ export type ownerExtraSets = {
     active: number | null;
     ownTitles?: extraSetTitles;
     sets: ownerExtraSet[];
-    /** When the names and ticks were read, in unix seconds; missing when they were not. */
-    settingsAt?: number;
 };
 
 export type eventOwnerExtraSets = eventBase & {
@@ -294,7 +292,29 @@ export type eventOwnerExtraSets = eventBase & {
     Active: number | null;
     OwnTitles?: extraSetTitles;
     Sets: ownerExtraSet[];
-    SettingsAt?: number;
+}
+
+/** One record the game has sent: when, in unix seconds (0 when only an unreadable one came), and whether this version failed to read it. */
+export type readState = { at: number; failed?: boolean };
+
+/** What was read of the local character; null = not yet. In a replay what is missing cannot be read later. */
+export type ownerReads = {
+    replay: boolean;
+    character: readState | null;
+    extraSets: readState | null;
+    ticks: readState | null;
+    circles: readState | null;
+    farm: readState | null;
+};
+
+export type eventOwnerReads = eventBase & {
+    EventId: -11;
+    Replay: boolean;
+    Character: readState | null;
+    ExtraSets: readState | null;
+    Ticks: readState | null;
+    Circles: readState | null;
+    Farm: readState | null;
 }
 
 export type magicCircle = { ability: number; level: number }

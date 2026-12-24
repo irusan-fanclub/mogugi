@@ -96,8 +96,11 @@ type eventPublisher struct {
 	wornRemovedAt    map[uint64]time.Time            // worn items that left their pocket and did not come back yet
 	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
-	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
-	preparingSkill   uint16                          // skillId from the last 0x6984; consumed and cleared by 0x698B
+	snapshot         snapshotRead
+	farmFailed       bool                   // the last farm of the owner could not be read
+	lastReads        *event.EventOwnerReads // last one published, for dedupe
+	lastTuairim      *event.EventTuairim    // last published 信念值; nil until the owner's stat 198 is seen
+	preparingSkill   uint16                 // skillId from the last 0x6984; consumed and cleared by 0x698B
 	// Last published skill use, for collapsing the server's double-send of
 	// one cast (two combat packs 0-3ms apart) into a single event.
 	lastSkillUseBy uint64
@@ -440,6 +443,7 @@ drainLoop:
 	t.dropExtraSetsLocked()
 	t.ownerProfile = nil
 	t.ownerFarm = nil
+	t.dropOwnerReadsLocked()
 	t.dropOwnerConditionsLocked()
 	t.lastTuairim = nil
 	t.clock = serverClock{}
@@ -1029,6 +1033,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 	// Own-character snapshots must update the owner even when the entity
 	// is filtered from storage below (world-id copies can't reach this id
 	// block, so checking it unconditionally here is safe).
+	defer t.noteSnapshot(snap, p.At.Unix())
 	if snap.Name != "" && isOwnCharacterId(snap.Id) {
 		t.setOwnerCharacter(snap.Id, snap.Name)
 		t.forgetParty(snap.Id, p.At)
@@ -1238,6 +1243,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.extraTitled = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
+		t.dropOwnerReadsLocked()
 		t.dropOwnerConditionsLocked()
 		t.lastTuairim = nil
 	}
@@ -2883,6 +2889,9 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	}
 	if t.ownerFarm != nil {
 		initial = append(initial, t.ownerFarm)
+	}
+	if t.snapshot.at != 0 {
+		initial = append(initial, t.ownerReadsLocked(now))
 	}
 	if t.ownerConds != nil {
 		initial = append(initial, t.ownerConditionsEventLocked(now))

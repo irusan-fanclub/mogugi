@@ -43,6 +43,7 @@ func (t *eventPublisher) handleClientOption(p *packet.GamePacket) {
 	if publish {
 		t.publishOwnerEquipment(at)
 		t.publishExtraSets(at)
+		t.publishOwnerReads(at)
 	}
 }
 

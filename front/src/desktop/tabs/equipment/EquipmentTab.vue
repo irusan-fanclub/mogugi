@@ -2,16 +2,17 @@
 import { computed, onActivated, ref, shallowRef, watch } from 'vue';
 import {
     db, enchantInfoMap, enchantNameMap, itemNameMap, itemUpgradeMap, manualFormMap, metalwareMap, skillNameMap,
-    ownerCharacterName, ownerConditions, ownerEquipment, ownerExtraSets, ownerFarm, ownerMagicCircles, ownerProfile, ownerStats, ownerTotems,
+    ownerCharacterName, ownerConditions, ownerEquipment, ownerExtraSets, ownerFarm, ownerMagicCircles, ownerProfile, ownerReads, ownerStats, ownerTotems,
 } from '@/store';
 import { buildTip, displayName, isRelicPocket } from '@/lib/itemTooltip';
 import { loadSetting, saveSetting } from '@/lib/settingsStorage';
 import { asHolder, makeTooltipDeps } from '@/lib/tooltipDeps';
 import { WEAPON_POCKETS, buildBoard, entryByPocket, tipText, type BoardCell } from '@/lib/equipBoard';
 import {
-    OTHER_SOURCES, blankModel, gearModel, loadGearTables, unreadSources, type GearRow, type GearTables,
+    OTHER_SOURCES, blankModel, gearModel, loadGearTables, type GearRow, type GearTables,
 } from '@/lib/gearModel';
 import { gearStardust } from '@/lib/gearCode';
+import { readItems } from '@/lib/gearReads';
 import { circleInfo } from '@/lib/magicCircles';
 import { ARCANA_BY_SKILL } from '@/lib/arcanaTable';
 import { TABLES, buildGearData } from '@/vendor/gear/data.js';
@@ -23,6 +24,7 @@ import { useToast } from '../../ui/useToast';
 import CircleDetail from './CircleDetail.vue';
 import CharacterInfo from './CharacterInfo.vue';
 import GearCodeBar from './GearCodeBar.vue';
+import ReadGuide from './ReadGuide.vue';
 import SourceBoard from './SourceBoard.vue';
 import SourceDetail, { type ArcanaSkill } from './SourceDetail.vue';
 import StardustDetail from './StardustDetail.vue';
@@ -37,6 +39,7 @@ const live = computed(() => ({
     totems: ownerTotems.value,
     magicCircles: ownerMagicCircles.value,
     extraSets: ownerExtraSets.value,
+    reads: ownerReads.value,
     panel: ownerStats.value,
     profile: ownerProfile.value,
     farm: ownerFarm.value,
@@ -45,7 +48,7 @@ const live = computed(() => ({
 // With auto-update off the page freezes on the last refresh.
 const autoFetch = ref(loadSetting('equipmentAutoFetch', true, (v): v is boolean => typeof v === 'boolean'));
 const frozen = shallowRef<typeof live.value>({
-    equipment: [], totems: null, magicCircles: null, extraSets: null, panel: null, profile: null, farm: null, name: '',
+    equipment: [], totems: null, magicCircles: null, extraSets: null, reads: null, panel: null, profile: null, farm: null, name: '',
 });
 // Conditions change far more often, so they are kept apart from the rest: only the model and the code read them.
 const frozenConditions = shallowRef<typeof ownerConditions.value>(null);
@@ -104,7 +107,8 @@ const warning = computed(() => {
         : `遊戲資料不完整，素質會少算：${failed.join('、')}`;
 });
 
-const unread = computed(() => unreadSources(gearInput.value));
+const reads = computed(() => readItems(gearInput.value));
+const lacking = computed(() => reads.value.flatMap(i => i.lacking));
 
 // Picks both hands for the board, the table and the stats; not remembered.
 const weaponSet = ref<0 | 1>(0);
@@ -202,7 +206,8 @@ function rowMenu(e: MouseEvent, row: GearRow) {
       <DButton size="sm" data-refresh :disabled="autoFetch" @click="refresh">重新整理</DButton>
     </div>
 
-    <GearCodeBar :input="gearInput" @copy="copy" />
+    <ReadGuide :items="reads" :replay="data.reads?.replay ?? false" />
+    <GearCodeBar :input="gearInput" :lacking="lacking" @copy="copy" />
 
     <div class="cols">
       <section class="block">
@@ -220,7 +225,6 @@ function rowMenu(e: MouseEvent, row: GearRow) {
           :loading="!tables"
           :version="tables?.version ?? null"
           :warning="warning"
-          :unread="unread"
           @copy="copy"
         />
       </section>

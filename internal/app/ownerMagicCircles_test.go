@@ -112,7 +112,7 @@ func TestClientOptionsKeptForEachCharacter(t *testing.T) {
 	}
 	options := func(id uint64, at int64, eid string, lock int) {
 		p.handleClientOption(clientOptionPacket(id, at,
-			fmt.Sprintf(`<mcsetlist id0="%s|0|0"/><aess><aesTab index="0" name="n%d" lock="%d" echo="1"/></aess>`, eid, at, lock)))
+			fmt.Sprintf(`<mcsetlist id0="%s|0|0"/><aess><aesTab index="0" lock="%d" echo="1"/></aess>`, eid, lock)))
 	}
 	check := func(when, circles string, at int64, lock int) {
 		t.Helper()
@@ -124,8 +124,13 @@ func TestClientOptionsKeptForEachCharacter(t *testing.T) {
 		if s := e.Sets[0].Swap; s != nil {
 			got = *s
 		}
-		if e.SettingsAt != at || got != lock {
-			t.Errorf("%s: at %d, ticks %d", when, e.SettingsAt, got)
+		p.snapshot.at = 1
+		readAt := int64(0)
+		if ticks := p.ownerReadsLocked(1).Ticks; ticks != nil {
+			readAt = ticks.At
+		}
+		if readAt != at || got != lock {
+			t.Errorf("%s: at %d, ticks %d", when, readAt, got)
 		}
 	}
 	first := func(at int64, ability int) string {

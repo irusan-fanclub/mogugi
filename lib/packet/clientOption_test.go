@@ -58,7 +58,7 @@ func TestParseExtraSetOptions(t *testing.T) {
 			`<aesTab index="20" name="多"/><aesTab name="無"/></aess></client_options>`))
 	bits := func(n int) *int { return &n }
 	want := map[int]ExtraSetOption{
-		0: {Name: "音樂", Slots: bits(96), EchoSlots: bits(5)}, 19: {Name: "A&B>C"},
+		0: {Slots: bits(96), EchoSlots: bits(5)}, 19: {},
 		3: {Slots: bits(511), EchoSlots: bits(7)}, 4: {Slots: bits(0)},
 	}
 	if err != nil || id != 7 || !reflect.DeepEqual(sets, want) {

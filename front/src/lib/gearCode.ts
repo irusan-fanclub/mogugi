@@ -25,8 +25,6 @@ export interface GearInput {
     farm: FarmRecord | null;
     conditions: ownerCondition[] | null;
     extraSets?: ownerExtraSets | null;
-    /** Numbers of the extra sets the player leaves out. */
-    skippedSets?: number[];
     version: string;
     now: Date;
 }
@@ -94,9 +92,6 @@ export function gearMagicCircles({ at, sets }: ownerMagicCircles) {
     return { setsAt: localIso(new Date(at * 1000)), sets: sets.map(set => set.map(cell)) };
 }
 
-/** Unix seconds as local time, to the minute. */
-export const minuteOf = (at: number) => localIso(new Date(at * 1000)).slice(0, 16).replace('T', ' ');
-
 function localIso(d: Date): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     const offset = -d.getTimezoneOffset();
@@ -110,16 +105,15 @@ function localIso(d: Date): string {
 const isFilled = (s: ownerExtraSet) =>
     s.items.length > 0 || !!s.echoStones?.length || Object.keys(s.titles ?? {}).length > 0;
 
-/** The sets a player can leave out. The one in use stays: it holds the own gear. */
-export const optionalSets = (extra: ownerExtraSets | null | undefined) =>
-    (extra?.sets ?? []).filter(s => isFilled(s) && s.index !== extra!.active);
+/** The sets that go into the code. The one in use always does: it holds the own gear. */
+export const codeSets = (extra: ownerExtraSets | null | undefined) =>
+    (extra?.sets ?? []).filter(s => s.index === extra!.active || isFilled(s));
 
 /** The format is described in the vendored keys.js. */
-function gearExtraSets(extra: ownerExtraSets, skipped: number[], egoWeapons: ownerProfile['egoWeapons']) {
-    const chosen = optionalSets(extra).filter(s => !skipped.includes(s.index));
+function gearExtraSets(extra: ownerExtraSets, egoWeapons: ownerProfile['egoWeapons']) {
     const cells = (items: extraSetItem[]) =>
         items.map(({ slot, item }) => ({ slot, item: itemFields(item, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) }));
-    const sets = extra.sets.filter(s => s.index === extra.active || chosen.includes(s)).map(({ index, swap, items, titles, echoSwap, echoStones }) => {
+    const sets = codeSets(extra).map(({ index, swap, items, titles, echoSwap, echoStones }) => {
         const egos = items.flatMap(({ slot, eid }) => (egoWeapons ?? [])
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ slot, type, options })));
@@ -161,7 +155,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ pocket, type, options })));
     }
-    if (i.extraSets?.sets.length) gear.extraSets = gearExtraSets(i.extraSets, i.skippedSets ?? [], egoWeapons ?? null);
+    if (i.extraSets?.sets.length) gear.extraSets = gearExtraSets(i.extraSets, egoWeapons ?? null);
     if (blessing != null) gear.blessing = blessing;
     if (stardust) gear.stardust = gearStardust(stardust, i.equipment);
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);

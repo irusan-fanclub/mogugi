@@ -8,6 +8,7 @@ export interface EventSink {
     captureStatus(e: p.eventCaptureStatus): void;
     ownerEquipment(items: p.ownerEquipmentItem[], totems: p.ownerEquipmentItem[] | null, magicCircles: p.ownerMagicCircles | null): void;
     ownerExtraSets(extraSets: p.ownerExtraSets): void;
+    ownerReads(reads: p.ownerReads): void;
     ownerStats(panel: p.eventOwnerStats['Panel']): void;
     ownerProfile(profile: p.ownerProfile): void;
     ownerConditions(conditions: p.ownerCondition[] | null): void;
@@ -77,7 +78,12 @@ export function dispatchEvents(events: p.eventBase[], sink: EventSink): void {
             }
             case p.eventIdOwnerExtraSets: {
                 const e = event as p.eventOwnerExtraSets;
-                sink.ownerExtraSets({ active: e.Active, ...(e.OwnTitles && { ownTitles: e.OwnTitles }), sets: e.Sets, ...(e.SettingsAt && { settingsAt: e.SettingsAt }) });
+                sink.ownerExtraSets({ active: e.Active, ...(e.OwnTitles && { ownTitles: e.OwnTitles }), sets: e.Sets });
+                continue;
+            }
+            case p.eventIdOwnerReads: {
+                const { Replay, Character, ExtraSets, Ticks, Circles, Farm } = event as p.eventOwnerReads;
+                sink.ownerReads({ replay: Replay, character: Character, extraSets: ExtraSets, ticks: Ticks, circles: Circles, farm: Farm });
                 continue;
             }
             case p.eventIdOwnerStats:

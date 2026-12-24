@@ -33,6 +33,7 @@ func ParsePrivateFarm(msg Message) (PrivateFarm, error) {
 	if !ok {
 		return f, fmt.Errorf("0xAA99: owner is not a Long")
 	}
+	f.OwnerId = owner
 	count, ok := msg[18].Data().(uint32)
 	if !ok {
 		return f, fmt.Errorf("0xAA99: facility count is not an Int")
@@ -40,13 +41,12 @@ func ParsePrivateFarm(msg Message) (PrivateFarm, error) {
 	if want := farmHeaderLen + int64(count)*farmItemLen + farmTailLen; int64(len(msg)) != want {
 		return f, fmt.Errorf("0xAA99: %d elements for %d facilities, want %d", len(msg), count, want)
 	}
-	f.OwnerId = owner
 	f.Items = make([]FarmItem, 0, count)
 	for i := farmHeaderLen; i < len(msg)-farmTailLen; i += farmItemLen {
 		id, okId := msg[i+2].Data().(uint32)
 		meta, okMeta := msg[i+19].Data().(string)
 		if !okId || !okMeta {
-			return PrivateFarm{}, fmt.Errorf("0xAA99: unexpected facility record at element %d", i)
+			return PrivateFarm{OwnerId: owner}, fmt.Errorf("0xAA99: unexpected facility record at element %d", i)
 		}
 		f.Items = append(f.Items, FarmItem{FacilityId: id, Metadata: meta})
 	}

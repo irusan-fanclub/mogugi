@@ -102,10 +102,10 @@ describe('buildGear extra sets', () => {
         expect(JSON.stringify(gear)).not.toMatch(/eid|8000|someone|自取名/);
         expect(normalizeGear(gear).extraSets).toEqual(gear.extraSets);
     });
-    it('keeps the set in use when it is left out, and no other', () => {
-        expect(indices({ extraSets: extraSets(1), skippedSets: [1, 3] })).toEqual([1]);
-        expect(indices({ extraSets: extraSets(-1), skippedSets: [1] })).toEqual([3]);
-        expect(built({ extraSets: extraSets(-1), skippedSets: [1, 3] }).extraSets).toEqual({ active: -1, sets: [] });
+    it('has the filled sets and the one in use', () => {
+        expect(indices({ extraSets: extraSets(1) })).toEqual([1, 3]);
+        expect(indices({ extraSets: extraSets(0) })).toEqual([0, 1, 3]);
+        expect(indices({ extraSets: extraSets(-1) })).toEqual([1, 3]);
     });
     it('carries the ticks, the titles and the echo stones', () => {
         const stone = { ...cell(2, 53935, 'MIESBG:4:30;OWNER:s:someone;'), slot: 2 };

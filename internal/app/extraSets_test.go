@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/binary"
 	"fmt"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -230,37 +231,41 @@ func TestExtraSets_NewClientGetsThem(t *testing.T) {
 	t.Error("not in the initial batch")
 }
 
-func TestExtraSets_CarryTheNamesOfTheLogin(t *testing.T) {
+func TestExtraSets_CarryTheTicksOfTheLogin(t *testing.T) {
 	p := extraPublisher(setNo(-1))
 	p.ctx = t.Context()
-	names := func() string {
+	ticks := func() string {
 		var out []string
 		for _, s := range p.extraSetsEventLocked(1).Sets {
-			out = append(out, s.Name)
+			if s.Swap == nil {
+				out = append(out, "")
+				continue
+			}
+			out = append(out, strconv.Itoa(*s.Swap))
 		}
 		return strings.Join(out, ",")
 	}
-	const xml = `<aess><aesTab index="0" name="雙刀"/><aesTab index="2" name="神劍"/></aess>`
+	const xml = `<aess><aesTab index="0" lock="96"/><aesTab index="2" lock="1"/></aess>`
 	p.handleClientOption(clientOptionPacket(extraOwner+1, 50, xml))
-	if got := names(); got != ",," {
-		t.Fatalf("another character's names were used: %s", got)
+	if got := ticks(); got != ",," {
+		t.Fatalf("another character's ticks were used: %s", got)
 	}
-	// No mcsetlist here: the names do not depend on it.
+	// No mcsetlist here: the ticks do not depend on it.
 	p.pendingEvents = nil
 	p.handleClientOption(clientOptionPacket(extraOwner, 60, xml))
-	if got := names(); got != "雙刀,,神劍" {
-		t.Fatalf("names=%s", got)
+	if got := ticks(); got != "96,,1" {
+		t.Fatalf("ticks=%s", got)
 	}
 	if n := len(extraSetsEvents(p)); n != 1 {
 		t.Fatalf("%d events, want 1", n)
 	}
 	p.switchReader(nil, "channel_switch", true)
 	if p.clientOptions[extraOwner].extraSets == nil {
-		t.Fatal("a channel change dropped the names")
+		t.Fatal("a channel change dropped the ticks")
 	}
 	p.switchReader(nil, "replay", true)
 	if len(p.clientOptions) != 0 {
-		t.Fatal("a replay kept the live names")
+		t.Fatal("a replay kept the live ticks")
 	}
 }
 

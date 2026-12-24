@@ -63,6 +63,7 @@ const (
 	EventIdOwnerFarm
 	EventIdOwnerConditions
 	EventIdOwnerExtraSets
+	EventIdOwnerReads
 )
 
 type IEvent interface {
@@ -435,7 +436,6 @@ type ExtraSetTitles struct {
 // slots with the worn ones, so in the set in use those hold the own gear.
 type ExtraSet struct {
 	Index      int             `json:"index"`
-	Name       string          `json:"name,omitempty"` // given by the player; read at login
 	Swap       *int            `json:"swap,omitempty"` // bit n = slot n is exchanged; read at login
 	Items      []ExtraSetItem  `json:"items"`
 	Titles     *ExtraSetTitles `json:"titles,omitempty"`   // omitted when not known
@@ -449,8 +449,24 @@ type EventOwnerExtraSets struct {
 	Active    *int32          // set in use, -1 = off; null when not read
 	OwnTitles *ExtraSetTitles `json:",omitempty"` // the titles from before the set in use; omitted when not known
 	Sets      []ExtraSet
-	// SettingsAt is when the names and ticks were read, in unix seconds; 0 = not read.
-	SettingsAt int64 `json:",omitempty"`
+}
+
+// ReadState is one record of the character that the game has sent. At is unix
+// seconds, 0 when only a failed one came; Failed = this version cannot read it.
+type ReadState struct {
+	At     int64 `json:"at"`
+	Failed bool  `json:"failed,omitempty"`
+}
+
+// EventOwnerReads tells what was read of the local character; null = not yet.
+type EventOwnerReads struct {
+	EventBase
+	Replay    bool // what is missing cannot be read later
+	Character *ReadState
+	ExtraSets *ReadState
+	Ticks     *ReadState // which slots each extra set replaces
+	Circles   *ReadState
+	Farm      *ReadState
 }
 
 // MagicCircle is one drawn magic circle: its ability id and level.

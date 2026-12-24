@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import { READ_SETTINGS_AGAIN } from '@/lib/loginSettings';
 import { splitEffect } from '@/lib/effectText';
 import type { CircleInfo } from '@/lib/magicCircles';
 import StatLines from './StatLines.vue';
@@ -14,7 +13,7 @@ const head = (text: string) => splitEffect(text) ?? { label: text, value: '' };
 <template>
   <div data-detail>
     <div class="title" data-detail-title>魔法陣</div>
-    <div v-if="!circles" class="dim">沒有魔法陣資料。請開著 mogugi，{{ READ_SETTINGS_AGAIN }}</div>
+    <div v-if="!circles" class="dim">沒有資料</div>
     <div v-else-if="loading" class="dim">讀取遊戲資料中</div>
     <template v-else>
       <div v-if="!circles.sets.length" class="dim">無</div>
@@ -29,9 +28,6 @@ const head = (text: string) => splitEffect(text) ?? { label: text, value: '' };
           </template>
         </div>
       </div>
-      <div class="dim note" data-circle-note>
-        組合讀取時間 {{ circles.at }}。在遊戲改過的話，要{{ READ_SETTINGS_AGAIN }}
-      </div>
     </template>
   </div>
 </template>
@@ -43,5 +39,4 @@ h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weig
 .num { flex: none; font-family: var(--font-num); }
 .dim { color: var(--c-text-dim); }
 .warn { color: var(--c-warn); }
-.note { margin-top: var(--space-4); font-size: var(--fs-sm); }
 </style>

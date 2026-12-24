@@ -247,13 +247,12 @@ function addFinalNote(row: GearRow, gear: Gear, main: number) {
         : { label: ARTISAN, value: `已過期（${artisan.until.slice(0, 10)}）` };
 }
 
-/** What a snapshot did not read, so the numbers lack it. An empty list or 0 is read. */
+/** What this version could not read of a snapshot, so the numbers lack it. An empty list or 0 is read. */
 export function unreadSources(
-    { profile, totems, farm, conditions }: Pick<GearInput, 'profile' | 'totems' | 'farm' | 'conditions'>,
+    { profile, totems, conditions }: Pick<GearInput, 'profile' | 'totems' | 'conditions'>,
 ): string[] {
     if (!profile) return [];
     const sources: [string, unknown][] = [
-        ['農場物品', farm?.recorded ? farm : null],
         ['稱號', profile.titles],
         ['才能', profile.talent],
         ['秘法', profile.multiClass],

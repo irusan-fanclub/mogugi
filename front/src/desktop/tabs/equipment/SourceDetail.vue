@@ -122,7 +122,6 @@ const folded = computed(() => {
     <template v-else>
       <template v-if="kind === 'farm'">
         <div>{{ farmLine.value }}</div>
-        <div v-if="farmLine.hint" class="dim">{{ farmLine.hint }}</div>
       </template>
       <component :is="folded ? FoldedList : 'div'" v-bind="folded">
         <template v-for="s in sections" :key="s.heading">
