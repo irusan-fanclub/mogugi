@@ -16,9 +16,8 @@ import { writeGearTables } from './gear-tables.mjs';
 const BUILD_VERSION = 17;
 
 const REGION = 'tw';
-const VER = 'v175';
-// The release tag has a revision suffix that the asset name does not.
-const TAG = `${REGION}-${VER}.2`;
+const VER = 'v176';
+const TAG = `${REGION}-${VER}`;
 const REPO = 'mickey9910326/mabitsequal-builds';
 const ASSET = `mabi_${REGION}_${VER}.sqlite`;
 const SHA_ASSET = `${ASSET}.sha256`;

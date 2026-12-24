@@ -31,7 +31,7 @@ var staticFiles embed.FS
 // Version is the build version. Override at link time via:
 //
 //	go build -ldflags "-X github.com/mickey9910326/mogugi/internal/app.Version=x.y.z"
-var Version = "0.7.3"
+var Version = "0.8.0"
 
 var logger = util.NewLogger("mogugi")
 var (
