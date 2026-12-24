@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { LONG_CODE, encodeGear, gearPageUrl, optionalSets, type GearInput } from '@/lib/gearCode';
+import { stripId } from '@/lib/entityView';
 import { openExternal } from '@/lib/openExternal';
 import type { ownerExtraSet } from '@/protocols';
 import { itemNameMap } from '@/store';
@@ -36,7 +37,7 @@ function toggleAll(on: boolean) {
 /** Named after its weapon, as the packets do not carry the names the player gave. */
 function setLabel({ index, items }: ownerExtraSet) {
     const { item } = items.find(i => i.slot === MAIN_HAND) ?? items[0];
-    return `第 ${index + 1} 組：${itemNameMap.value[item.id] ?? `#${item.id}`}`;
+    return `第 ${index + 1} 組：${stripId(itemNameMap.value[item.id], `#${item.id}`)}`;
 }
 
 // Current life, mana and stamina move all through combat, and a new code drops
@@ -114,6 +115,7 @@ watch([
 .lab { flex: none; font-size: var(--fs-md); color: var(--c-text-dim); }
 .field { flex: 1; min-width: 0; }
 .extra { display: flex; align-items: center; gap: var(--space-3); margin-top: var(--space-2); color: var(--c-text-dim); font-size: var(--fs-sm); }
-.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0 var(--space-4); margin-top: var(--space-2); }
+.sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--space-4); margin-top: var(--space-2); }
+.sets > * { text-align: left; }
 .long { margin: var(--space-2) 0 0; color: var(--c-warn); font-size: var(--fs-sm); }
 </style>

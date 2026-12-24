@@ -203,7 +203,7 @@ describe('EquipmentTab', () => {
                 await hasCode();
                 expect(note()).toBe('包含額外裝備欄 4 組');
                 await click('[data-extra-pick]');
-                expect(labels()).toEqual(['全部', '第 3 組（使用中，一定會放）', '第 1 組：長劍 2', '第 2 組：頭盔 1', '第 4 組：短劍 3']);
+                expect(labels()).toEqual(['全部', '第 3 組（使用中，一定會放）', '第 1 組：長劍', '第 2 組：頭盔', '第 4 組：短劍']);
                 await click('[data-extra-set="3"]');
                 expect(skipped()).toEqual([3]);
                 expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');
