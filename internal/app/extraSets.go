@@ -29,12 +29,6 @@ const extraSetsSettle = 500 * time.Millisecond
 // The titles of a switch arrive in the same burst as its 0xAC8F.
 const extraTitlesBurst = time.Second
 
-// extraSetOptions is of the last 0x5BEB; another character's login leaves it unused.
-type extraSetOptions struct {
-	owner uint64
-	sets  map[int]packet.ExtraSetOption
-}
-
 // extraSetTitled tells whether the set in use has titles of its own. The stored
 // ones do not when they are 0: worn titles may have been none before the switch.
 type extraSetTitled struct {
@@ -98,14 +92,14 @@ func (t *eventPublisher) extraSetsEventLocked(at int64) *event.EventOwnerExtraSe
 		},
 		Sets: []event.ExtraSet{},
 	}
-	var options map[int]packet.ExtraSetOption
-	if t.extraSetOptions != nil && t.extraSetOptions.owner == t.ownerId {
-		options = t.extraSetOptions.sets
+	settings := t.clientOptions[t.ownerId]
+	if settings.extraSets != nil {
+		e.SettingsAt = settings.at
 	}
 	byFirst := map[uint32]int{}
 	for i, first := range t.extraSetPocketsLocked() {
 		byFirst[first] = i
-		o := options[i]
+		o := settings.extraSets[i]
 		e.Sets = append(e.Sets, event.ExtraSet{
 			Index: i, Name: o.Name, Swap: o.Slots, Items: []event.ExtraSetItem{},
 			EchoSwap: o.EchoSlots, EchoStones: []event.ExtraSetItem{},
@@ -225,7 +219,7 @@ func (t *eventPublisher) publishExtraSets(at int64) {
 	}
 	e := t.extraSetsEventLocked(at)
 	last := t.lastExtraSets
-	if last != nil && reflect.DeepEqual(last.Active, e.Active) &&
+	if last != nil && last.SettingsAt == e.SettingsAt && reflect.DeepEqual(last.Active, e.Active) &&
 		reflect.DeepEqual(last.OwnTitles, e.OwnTitles) && reflect.DeepEqual(last.Sets, e.Sets) {
 		t.Unlock()
 		return

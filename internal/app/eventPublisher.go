@@ -84,9 +84,10 @@ type eventPublisher struct {
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
-	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
+	clientOptions    map[uint64]clientOption         // last 0x5BEB of each character seen
+	liveOptions      map[uint64]clientOption         // the live ones, while a replay has its own
+	replayOptions    bool                            // clientOptions are those of a replay
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
-	extraSetOptions  *extraSetOptions                // from the same 0x5BEB
 	ownerExtraSet    *int32                          // extra equipment set in use, -1 = off; nil = not read
 	extraTitles      map[int]packet.OwnerTitles      // stored titles by set number; nil = not read
 	extraTitlesAt    map[int]time.Time               // their last change since the snapshot
@@ -425,8 +426,6 @@ drainLoop:
 	}
 	t.Lock()
 	if resetHist {
-		t.magicSets = nil // else kept: a channel change does not resend them
-		t.extraSetOptions = nil
 		t.extraTitled = nil
 		t.purgeClientQueuesLocked()
 	}
@@ -447,15 +446,22 @@ drainLoop:
 	t.bardsongBuffs = nil
 	t.bardsongNow = 0
 	t.classicRun = nil
-	// A replay brings its own parties; the live ones come back with live.
+	// A replay brings its own parties and settings; the live ones come back with live.
 	switch reason {
 	case "replay":
 		if t.liveParties == nil {
 			t.liveParties = t.parties
 		}
 		t.parties = nil
+		if !t.replayOptions {
+			t.liveOptions, t.replayOptions = t.clientOptions, true
+		}
+		t.clientOptions = nil
 	case "live":
 		t.parties, t.liveParties = t.liveParties, nil
+		if t.replayOptions {
+			t.clientOptions, t.liveOptions, t.replayOptions = t.liveOptions, nil, false
+		}
 	}
 	if resetHist {
 		t.hist.reset()

@@ -94,6 +94,9 @@ export function gearMagicCircles({ at, sets }: ownerMagicCircles) {
     return { setsAt: localIso(new Date(at * 1000)), sets: sets.map(set => set.map(cell)) };
 }
 
+/** Unix seconds as local time, to the minute. */
+export const minuteOf = (at: number) => localIso(new Date(at * 1000)).slice(0, 16).replace('T', ' ');
+
 function localIso(d: Date): string {
     const pad = (n: number) => String(n).padStart(2, '0');
     const offset = -d.getTimezoneOffset();

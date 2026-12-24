@@ -61,8 +61,8 @@ describe('dispatchEvents', () => {
         expect(s.ownerEquipment).toHaveBeenCalledWith([], [], MagicCircles);
         dispatchEvents([{ EventId: protocols.eventIdOwnerExtraSets, At: 1, Id: '7', Active: 3, Sets: [] } as unknown as protocols.eventBase], s);
         expect(s.ownerExtraSets).toHaveBeenCalledWith({ active: 3, sets: [] });
-        dispatchEvents([{ EventId: protocols.eventIdOwnerExtraSets, At: 1, Id: '7', Active: 3, OwnTitles: { titleId: 1, optionTitleId: 0 }, Sets: [] } as unknown as protocols.eventBase], s);
-        expect(s.ownerExtraSets).toHaveBeenLastCalledWith({ active: 3, ownTitles: { titleId: 1, optionTitleId: 0 }, sets: [] });
+        dispatchEvents([{ EventId: protocols.eventIdOwnerExtraSets, At: 1, Id: '7', Active: 3, OwnTitles: { titleId: 1, optionTitleId: 0 }, Sets: [], SettingsAt: 9 } as unknown as protocols.eventBase], s);
+        expect(s.ownerExtraSets).toHaveBeenLastCalledWith({ active: 3, ownTitles: { titleId: 1, optionTitleId: 0 }, sets: [], settingsAt: 9 });
     });
 
     it('keeps a missing or null totem list unread', () => {

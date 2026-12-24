@@ -255,11 +255,11 @@ func TestExtraSets_CarryTheNamesOfTheLogin(t *testing.T) {
 		t.Fatalf("%d events, want 1", n)
 	}
 	p.switchReader(nil, "channel_switch", true)
-	if p.extraSetOptions == nil {
+	if p.clientOptions[extraOwner].extraSets == nil {
 		t.Fatal("a channel change dropped the names")
 	}
 	p.switchReader(nil, "replay", true)
-	if p.extraSetOptions != nil {
+	if len(p.clientOptions) != 0 {
 		t.Fatal("a replay kept the live names")
 	}
 }

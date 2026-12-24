@@ -281,13 +281,20 @@ export type ownerExtraSet = {
 };
 
 /** In the set in use (active; -1 = off, null = not read) the exchanged slots hold the own gear; ownTitles are the titles from before it. */
-export type ownerExtraSets = { active: number | null; ownTitles?: extraSetTitles; sets: ownerExtraSet[] };
+export type ownerExtraSets = {
+    active: number | null;
+    ownTitles?: extraSetTitles;
+    sets: ownerExtraSet[];
+    /** When the names and ticks were read, in unix seconds; missing when they were not. */
+    settingsAt?: number;
+};
 
 export type eventOwnerExtraSets = eventBase & {
     EventId: -10;
     Active: number | null;
     OwnTitles?: extraSetTitles;
     Sets: ownerExtraSet[];
+    SettingsAt?: number;
 }
 
 export type magicCircle = { ability: number; level: number }

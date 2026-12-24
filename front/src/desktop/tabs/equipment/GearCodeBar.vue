@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
-import { LONG_CODE, encodeGear, gearPageUrl, optionalSets, type GearInput } from '@/lib/gearCode';
+import { LONG_CODE, encodeGear, gearPageUrl, minuteOf, optionalSets, type GearInput } from '@/lib/gearCode';
+import { READ_SETTINGS_AGAIN } from '@/lib/loginSettings';
 import { openExternal } from '@/lib/openExternal';
 import type { ownerExtraSet } from '@/protocols';
 import DButton from '../../ui/DButton.vue';
@@ -15,6 +16,8 @@ const code = ref('');
 const skipped = ref<number[]>([]);
 watch(() => props.input.name, () => { skipped.value = []; });
 const picking = ref(false);
+/** Not read, the page cannot tell which slots a switch replaces. */
+const ticksUnread = computed(() => (props.input.extraSets?.sets ?? []).every(s => s.swap === undefined));
 const sets = computed(() => optionalSets(props.input.extraSets));
 /** The set in use is always in the code. */
 const inUse = computed(() => (props.input.extraSets?.sets ?? []).find(s => s.index === props.input.extraSets!.active));
@@ -80,6 +83,9 @@ watch([
       <span data-extra-note>{{ note }}</span>
       <DButton v-if="sets.length" size="sm" data-extra-pick :aria-expanded="picking" @click="picking = !picking">{{ picking ? '收合' : '選擇組別' }}</DButton>
     </div>
+    <p v-if="code && total && ticksUnread" class="warn" data-extra-unread>
+      還沒讀到各組的替換勾選，網頁無法確定切換時會換掉哪些裝備。請開著 mogugi，{{ READ_SETTINGS_AGAIN }}。
+    </p>
     <div v-if="code && sets.length && picking" class="sets" data-extra-sets>
       <DCheckbox
         label="全部"
@@ -97,8 +103,10 @@ watch([
         @update:model-value="toggle(s.index, $event)"
       />
     </div>
-    <p v-if="code && sets.length && picking" class="hint" data-extra-hint>在遊戲改過各組的勾選或稱號後，要重新登入才會更新。</p>
-    <p v-if="code.length > LONG_CODE" class="long" data-gear-long>
+    <p v-if="code && sets.length && picking" class="hint" data-extra-hint>
+      {{ input.extraSets?.settingsAt ? `勾選讀取時間 ${minuteOf(input.extraSets.settingsAt)}。` : '' }}在遊戲改過勾選的話，要{{ READ_SETTINGS_AGAIN }}；改過稱號的話，換頻就會更新。
+    </p>
+    <p v-if="code.length > LONG_CODE" class="warn" data-gear-long>
       代碼太長，「在網頁開啟」可能打不開。{{ chosen.length ? '可以少放幾組額外裝備欄，或' : '請' }}按「複製」後到網頁貼上。
     </p>
   </div>
@@ -113,5 +121,5 @@ watch([
 .sets { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 0 var(--space-4); margin-top: var(--space-2); }
 .sets > * { text-align: left; }
 .hint { margin: var(--space-2) 0 0; color: var(--c-text-dim); font-size: var(--fs-sm); }
-.long { margin: var(--space-2) 0 0; color: var(--c-warn); font-size: var(--fs-sm); }
+.warn { margin: var(--space-2) 0 0; color: var(--c-warn); font-size: var(--fs-sm); }
 </style>

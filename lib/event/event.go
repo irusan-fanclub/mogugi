@@ -449,6 +449,8 @@ type EventOwnerExtraSets struct {
 	Active    *int32          // set in use, -1 = off; null when not read
 	OwnTitles *ExtraSetTitles `json:",omitempty"` // the titles from before the set in use; omitted when not known
 	Sets      []ExtraSet
+	// SettingsAt is when the names and ticks were read, in unix seconds; 0 = not read.
+	SettingsAt int64 `json:",omitempty"`
 }
 
 // MagicCircle is one drawn magic circle: its ability id and level.

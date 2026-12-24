@@ -92,11 +92,69 @@ func TestOwnerMagicCirclesKeptOnChannelChange(t *testing.T) {
 	p.setOwnerCharacter(ownCharacterIdBase+5, "甲")
 	p.handleClientOption(magicSetsPacket(ownCharacterIdBase+5, 60, "11|0|0"))
 	p.switchReader(nil, "channel_switch", true)
-	if p.magicSets == nil {
+	if p.clientOptions[ownCharacterIdBase+5].circles == nil {
 		t.Fatal("a channel change dropped the sets")
 	}
 	p.switchReader(nil, "replay", true)
-	if p.magicSets != nil {
+	if len(p.clientOptions) != 0 {
 		t.Fatal("a replay kept the live sets")
 	}
+}
+
+// The same character logs in again without a new 0x5BEB.
+func TestClientOptionsKeptForEachCharacter(t *testing.T) {
+	const a, b = ownCharacterIdBase + 5, ownCharacterIdBase + 6
+	p := newTestPublisher()
+	p.ctx = t.Context()
+	login := func(id uint64, items ...packet.InventoryItem) {
+		p.setOwnerCharacter(id, fmt.Sprint(id))
+		p.setOwnerItemsLocked(append(items, extraSwitchItem(900, 2000)))
+	}
+	options := func(id uint64, at int64, eid string, lock int) {
+		p.handleClientOption(clientOptionPacket(id, at,
+			fmt.Sprintf(`<mcsetlist id0="%s|0|0"/><aess><aesTab index="0" name="n%d" lock="%d" echo="1"/></aess>`, eid, at, lock)))
+	}
+	check := func(when, circles string, at int64, lock int) {
+		t.Helper()
+		if got := magicJSON(t, p); got != circles {
+			t.Errorf("%s: circles %s", when, got)
+		}
+		e := p.extraSetsEventLocked(1)
+		got := -1
+		if s := e.Sets[0].Swap; s != nil {
+			got = *s
+		}
+		if e.SettingsAt != at || got != lock {
+			t.Errorf("%s: at %d, ticks %d", when, e.SettingsAt, got)
+		}
+	}
+	first := func(at int64, ability int) string {
+		return fmt.Sprintf(`{"at":%d,"sets":[[{"ability":%d,"level":%d},null,null],%s]}`, at, ability, min(ability, 10), emptySets)
+	}
+
+	login(a, magicItem(0x11, 274))
+	check("not read", "null", 0, -1)
+	options(a, 50, "11", 96)
+	login(b, magicItem(0x11, 274))
+	check("another character", "null", 0, -1)
+	options(b, 60, "11", 7)
+	login(a) // the circle is gone: set, but not readable
+	check("back again", first(50, 0), 50, 96)
+
+	p.switchReader(nil, "replay", true)
+	login(a, magicItem(0x11, 274))
+	check("a replay reads the live ones", "null", 0, -1)
+	options(a, 10, "11", 1)
+	p.switchReader(nil, "replay", true) // another one
+	login(a, magicItem(0x11, 274))
+	check("the replay before", "null", 0, -1)
+	options(a, 20, "11", 2)
+	p.switchReader(nil, "live", true)
+	login(a, magicItem(0x11, 274))
+	check("live again", first(50, 274), 50, 96)
+	p.switchReader(nil, "reconnect", true)
+	login(a, magicItem(0x11, 274))
+	check("connected again", first(50, 274), 50, 96)
+	options(a, 70, "11", 511)
+	check("a new one", first(70, 274), 70, 511)
 }

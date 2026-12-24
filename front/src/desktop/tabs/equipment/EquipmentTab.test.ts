@@ -204,7 +204,7 @@ describe('EquipmentTab', () => {
                 expect(note()).toBe('包含額外裝備欄 4 組');
                 await click('[data-extra-pick]');
                 expect(labels()).toEqual(['全部', '3號（使用中，一定會放）', '雙刀', '2號', '4號']);
-                expect(q('[data-extra-hint]').textContent).toContain('重新登入');
+                expect(q('[data-extra-hint]').textContent).toContain('改過勾選的話，要關掉遊戲再登入，或先登入別的角色再換回來');
                 await click('[data-extra-set="3"]');
                 expect(skipped()).toEqual([3]);
                 expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');
@@ -218,6 +218,22 @@ describe('EquipmentTab', () => {
                 expect(note()).toBe('不包含額外裝備欄');
                 ownerCharacterName.value = '別人'; await nextTick(); await nextTick();
                 expect(skipped()).toEqual([]);
+            });
+            it('says when the ticks were not read, and else since when they are known', async () => {
+                ownerProfile.value = profile();
+                ownerExtraSets.value = extra(-1);
+                await mountTab();
+                await hasCode();
+                expect(q('[data-extra-unread]').textContent).toContain('請開著 mogugi，關掉遊戲再登入');
+                await click('[data-extra-pick]');
+                expect(q('[data-extra-hint]').textContent).not.toContain('讀取時間');
+                const settingsAt = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
+                ownerExtraSets.value = { active: -1, settingsAt, sets: extra(-1).sets.map((s, i) => i ? s : { ...s, swap: 0 }) };
+                await nextTick();
+                expect(q('[data-extra-unread]')).toBeNull();
+                expect(q('[data-extra-hint]').textContent).toContain('勾選讀取時間 2026-01-02 03:04。');
+                ownerExtraSets.value = null; await nextTick();
+                expect(q('[data-extra-unread]')).toBeNull();
             });
             it('counts a set that only changes titles or echo stones', async () => {
                 ownerProfile.value = profile();
@@ -394,7 +410,7 @@ describe('EquipmentTab', () => {
             const before = totals();
             await select('circles');
             expect(source('circles').textContent).toContain('沒有資料');
-            expect(detail()).toContain('沒有魔法陣資料，請開著 mogugi 重新登入');
+            expect(detail()).toContain('沒有魔法陣資料。請開著 mogugi，關掉遊戲再登入，或先登入別的角色再換回來');
             const at = new Date(2026, 0, 2, 3, 4, 5).getTime() / 1000;
             const cell = (id: number, level = 10) => ({ ability: id, level });
             ownerMagicCircles.value = {
@@ -408,7 +424,7 @@ describe('EquipmentTab', () => {
                     ['第 2 組', '第一幕增加40%等級10', '讀不到這個魔法陣', '讀不到這個魔法陣（#999）'],
                     ['第 1 組', '毒雲增加40%等級10'],
                 ]);
-            expect(detail()).toContain('組合取自登入時（2026-01-02 03:04），改過的話要重新登入');
+            expect(detail()).toContain('組合讀取時間 2026-01-02 03:04。在遊戲改過的話，要關掉遊戲再登入，或先登入別的角色再換回來');
             expect(totals()).toEqual(before);
         });
         it('magic circles: says why no set is chosen', async () => {
