@@ -12,15 +12,20 @@ type magicCircleSets struct {
 	eids  packet.MagicCircleSets
 }
 
-// handleClientOption keeps the magic circle sets of the login settings. Later
+// handleClientOption keeps the magic circle sets and the extra set names of the login settings. Later
 // changes in the game's window reach the server only, so these stay as of login.
 func (t *eventPublisher) handleClientOption(p *packet.GamePacket) {
 	id, sets, err := packet.ParseMagicCircleSets(p.Msg)
+	namesOwner, names, namesErr := packet.ParseExtraSetNames(p.Msg)
 	at := p.At.Unix()
 	t.Lock()
 	t.magicSets = nil
 	if err == nil {
 		t.magicSets = &magicCircleSets{owner: id, at: at, eids: sets}
+	}
+	t.extraSetNames = nil
+	if namesErr == nil {
+		t.extraSetNames = &extraSetNames{owner: namesOwner, names: names}
 	}
 	publish := t.ownerItems != nil
 	t.Unlock()
@@ -29,6 +34,7 @@ func (t *eventPublisher) handleClientOption(p *packet.GamePacket) {
 	}
 	if publish {
 		t.publishOwnerEquipment(at)
+		t.publishExtraSets(at)
 	}
 }
 

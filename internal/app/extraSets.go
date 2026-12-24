@@ -21,6 +21,12 @@ const (
 // published once they have been quiet for this long.
 const extraSetsSettle = 500 * time.Millisecond
 
+// extraSetNames is the names of the last 0x5BEB; another character's login leaves them unused.
+type extraSetNames struct {
+	owner uint64
+	names map[int]string
+}
+
 func isExtraSetPocket(pocket uint32) bool {
 	return pocket >= extraSetFirstPocket && pocket < extraSetEndPocket
 }
@@ -71,10 +77,14 @@ func (t *eventPublisher) extraSetsEventLocked(at int64) *event.EventOwnerExtraSe
 		},
 		Sets: []event.ExtraSet{},
 	}
+	var names map[int]string
+	if t.extraSetNames != nil && t.extraSetNames.owner == t.ownerId {
+		names = t.extraSetNames.names
+	}
 	byFirst := map[uint32]int{}
 	for i, first := range t.extraSetPocketsLocked() {
 		byFirst[first] = i
-		e.Sets = append(e.Sets, event.ExtraSet{Index: i, Items: []event.ExtraSetItem{}})
+		e.Sets = append(e.Sets, event.ExtraSet{Index: i, Name: names[i], Items: []event.ExtraSetItem{}})
 	}
 	// Without the set in use the worn gear cannot be told from the own one.
 	if n := t.ownerExtraSet; n != nil && int(*n) < len(e.Sets) {

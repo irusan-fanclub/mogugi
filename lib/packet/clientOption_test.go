@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"reflect"
 	"testing"
 	"unicode/utf16"
 )
@@ -47,5 +48,20 @@ func TestParseMagicCircleSetsRejectsBadBodies(t *testing.T) {
 		if _, _, err := ParseMagicCircleSets(msg); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+func TestParseExtraSetNames(t *testing.T) {
+	id, names, err := ParseExtraSetNames(clientOptionMessage(7,
+		`<client_options><aess x="1"><aesTab index="0" name="音樂" lock="511" echo="1"/><aesTab name="A&amp;B>C" index="19"/>`+
+			`<aesTab index="3" name=""/><aesTab index="20" name="多"/><aesTab name="無"/></aess></client_options>`))
+	if want := map[int]string{0: "音樂", 19: "A&B>C"}; err != nil || id != 7 || !reflect.DeepEqual(names, want) {
+		t.Fatalf("id=%d names=%v err=%v", id, names, err)
+	}
+	if _, names, err := ParseExtraSetNames(clientOptionMessage(7, `<client_options/>`)); err != nil || len(names) != 0 {
+		t.Fatalf("no names: %v, %v", names, err)
+	}
+	if _, _, err := ParseExtraSetNames(clientOptionBody(7, "abc")); err == nil {
+		t.Fatal("a bad body was read")
 	}
 }

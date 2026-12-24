@@ -86,6 +86,7 @@ type eventPublisher struct {
 	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
 	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
+	extraSetNames    *extraSetNames                  // from the same 0x5BEB
 	ownerExtraSet    *int32                          // extra equipment set in use, -1 = off; nil = not read
 	lastExtraSets    *event.EventOwnerExtraSets      // last one published, for dedupe
 	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
@@ -421,6 +422,7 @@ drainLoop:
 	t.Lock()
 	if resetHist {
 		t.magicSets = nil // else kept: a channel change does not resend them
+		t.extraSetNames = nil
 		t.purgeClientQueuesLocked()
 	}
 	t.ownerItems = nil

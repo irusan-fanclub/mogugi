@@ -77,7 +77,7 @@ describe('buildGear extra sets', () => {
         active,
         sets: [
             { index: 0, items: [] },
-            { index: 1, items: [cell(5, 50, 'MDEF:f:10;OWNER:s:someone;'), cell(6, 60)] },
+            { index: 1, name: '自取名', items: [cell(5, 50, 'MDEF:f:10;OWNER:s:someone;'), cell(6, 60)] },
             { index: 2, items: [] },
             { index: 3, items: [cell(0, 70)] },
         ],
@@ -99,7 +99,7 @@ describe('buildGear extra sets', () => {
         });
         expect(gear.items).toEqual(built({ profile: ego }).items);
         expect(gear.egoWeapons).toEqual([]);
-        expect(JSON.stringify(gear)).not.toMatch(/eid|8000|someone/);
+        expect(JSON.stringify(gear)).not.toMatch(/eid|8000|someone|自取名/);
         expect(normalizeGear(gear).extraSets).toEqual(gear.extraSets);
     });
     it('keeps the set in use when it is left out, and no other', () => {

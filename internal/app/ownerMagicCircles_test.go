@@ -15,7 +15,10 @@ import (
 )
 
 func magicSetsPacket(owner uint64, at int64, id0 string) *packet.GamePacket {
-	xml := fmt.Sprintf(`<client_options><mcsetlist id0="%s" id1="0|0|0" id2="0|0|0" id3="0|0|0"/></client_options>`, id0)
+	return clientOptionPacket(owner, at, fmt.Sprintf(`<client_options><mcsetlist id0="%s" id1="0|0|0" id2="0|0|0" id3="0|0|0"/></client_options>`, id0))
+}
+
+func clientOptionPacket(owner uint64, at int64, xml string) *packet.GamePacket {
 	var raw, packed bytes.Buffer
 	_ = binary.Write(&raw, binary.LittleEndian, utf16.Encode([]rune(xml)))
 	z := zlib.NewWriter(&packed)

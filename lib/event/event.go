@@ -428,6 +428,7 @@ type ExtraSetItem struct {
 // items it took off, not the ones it is made of.
 type ExtraSet struct {
 	Index int            `json:"index"`
+	Name  string         `json:"name,omitempty"` // given by the player; read at login
 	Items []ExtraSetItem `json:"items"`
 }
 

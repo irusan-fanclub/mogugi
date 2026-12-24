@@ -180,7 +180,7 @@ describe('EquipmentTab', () => {
             const set = (index: number, ...cells: [number, number][]) => ({
                 index, items: cells.map(([slot, id]) => ({ slot, eid: `x${index}${slot}`, item: { id } as never })),
             });
-            const extra = (active: number | null) => ({ active, sets: [set(0, [5, 2]), set(1, [0, 1]), set(2), set(3, [0, 1], [5, 3])] });
+            const extra = (active: number | null) => ({ active, sets: [{ ...set(0, [5, 2]), name: '雙刀' }, set(1, [0, 1]), set(2), set(3, [0, 1], [5, 3])] });
             const note = () => q('[data-extra-note]')?.textContent;
             const labels = () => qa('[data-extra-sets] [role="checkbox"]').map(e => e.textContent!.trim());
             const skipped = () => vi.mocked(encodeGear).mock.lastCall![0].skippedSets;
@@ -203,7 +203,7 @@ describe('EquipmentTab', () => {
                 await hasCode();
                 expect(note()).toBe('包含額外裝備欄 4 組');
                 await click('[data-extra-pick]');
-                expect(labels()).toEqual(['全部', '第 3 組（使用中，一定會放）', '第 1 組：長劍', '第 2 組：頭盔', '第 4 組：短劍']);
+                expect(labels()).toEqual(['全部', '3號（使用中，一定會放）', '雙刀', '2號', '4號']);
                 await click('[data-extra-set="3"]');
                 expect(skipped()).toEqual([3]);
                 expect(note()).toBe('包含額外裝備欄 3 組（共 4 組）');

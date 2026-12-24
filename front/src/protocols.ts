@@ -263,8 +263,8 @@ export type eventOwnerEquipment = eventBase & {
     MagicCircles?: ownerMagicCircles | null;
 }
 
-/** One unlocked extra equipment set; index and slot are the numbers of the game. */
-export type ownerExtraSet = { index: number; items: { slot: number; eid: string; item: IndexItem }[] };
+/** One unlocked extra equipment set; index and slot are the numbers of the game, name is the player's own. */
+export type ownerExtraSet = { index: number; name?: string; items: { slot: number; eid: string; item: IndexItem }[] };
 
 /** The set in use (active; -1 = off, null = not read) holds the items it took off. */
 export type ownerExtraSets = { active: number | null; sets: ownerExtraSet[] };

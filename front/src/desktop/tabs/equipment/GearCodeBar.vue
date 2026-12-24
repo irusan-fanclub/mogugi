@@ -1,10 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { LONG_CODE, encodeGear, gearPageUrl, optionalSets, type GearInput } from '@/lib/gearCode';
-import { stripId } from '@/lib/entityView';
 import { openExternal } from '@/lib/openExternal';
 import type { ownerExtraSet } from '@/protocols';
-import { itemNameMap } from '@/store';
 import DButton from '../../ui/DButton.vue';
 import DCheckbox from '../../ui/DCheckbox.vue';
 import DTextField from '../../ui/DTextField.vue';
@@ -13,7 +11,6 @@ const props = defineProps<{ input: Omit<GearInput, 'version' | 'now' | 'skippedS
 const emit = defineEmits<{ copy: [text: string] }>();
 const code = ref('');
 
-const MAIN_HAND = 5;
 // Kept as what is left out, so that a set filled later is in the code.
 const skipped = ref<number[]>([]);
 watch(() => props.input.name, () => { skipped.value = []; });
@@ -34,11 +31,8 @@ function toggle(index: number, on: boolean) {
 function toggleAll(on: boolean) {
     skipped.value = on ? [] : sets.value.map(s => s.index);
 }
-/** Named after its weapon; the names the player gave are in the login settings (0x5BEB), not read yet. */
-function setLabel({ index, items }: ownerExtraSet) {
-    const { item } = items.find(i => i.slot === MAIN_HAND) ?? items[0];
-    return `第 ${index + 1} 組：${stripId(itemNameMap.value[item.id], `#${item.id}`)}`;
-}
+/** The name the player gave, or what the game shows for a set without one. */
+const setLabel = ({ index, name }: ownerExtraSet) => name || `${index + 1}號`;
 
 // Current life, mana and stamina move all through combat, and a new code drops
 // the user's text selection, so they do not count as a change.
@@ -93,7 +87,7 @@ watch([
         :indeterminate="chosen.length > 0 && chosen.length < sets.length"
         @update:model-value="toggleAll"
       />
-      <DCheckbox v-if="inUse" data-extra-in-use :label="`第 ${inUse.index + 1} 組（使用中，一定會放）`" :model-value="true" disabled />
+      <DCheckbox v-if="inUse" data-extra-in-use :label="`${setLabel(inUse)}（使用中，一定會放）`" :model-value="true" disabled />
       <DCheckbox
         v-for="s in sets"
         :key="s.index"
