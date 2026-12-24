@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -332,7 +333,7 @@ func TestUpdaterEnabledRules(t *testing.T) {
 }
 
 func TestRedirectPolicy(t *testing.T) {
-	p := redirectPolicy([]string{"cdn.elden-mogu.com", "127.0.0.1"})
+	p := redirectPolicy(append(slices.Clone(update.DefaultHosts), "127.0.0.1"))
 	req := func(u string) *http.Request { r, _ := http.NewRequest("GET", u, nil); return r }
 	cases := []struct {
 		url string
@@ -340,6 +341,7 @@ func TestRedirectPolicy(t *testing.T) {
 		ok  bool
 	}{
 		{"https://CDN.elden-mogu.com/x", 1, true},
+		{"https://cdn.moguforge.com/x", 1, true},
 		{"http://cdn.elden-mogu.com/x", 1, false},
 		{"https://evil.example/x", 1, false},
 		{"http://127.0.0.1:80/x", 1, true},
@@ -417,7 +419,7 @@ func TestDevOverridesNeedFeedEnv(t *testing.T) {
 	}
 	t.Setenv("MOGUGI_UPDATE_FEED", "http://127.0.0.1:9999/update.json")
 	feed, pub, hosts, dev = updateEndpoints()
-	if feed != "http://127.0.0.1:9999/update.json" || pub != "abcd" || len(hosts) != 2 || hosts[1] != "127.0.0.1" || !dev {
+	if feed != "http://127.0.0.1:9999/update.json" || pub != "abcd" || !slices.Equal(hosts, []string{"cdn.moguforge.com", "cdn.elden-mogu.com", "127.0.0.1"}) || !dev {
 		t.Fatalf("overrides: %s %s %v %v", feed, pub, hosts, dev)
 	}
 	ReleaseBuild = "1"

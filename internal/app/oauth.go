@@ -42,7 +42,7 @@ const (
 	// Ed25519 signature against the public key compiled into this binary, so a
 	// substituted server can only fail, never mint. That is why an env
 	// override is safe here while MushSoup bakes its equivalents in.
-	defaultAuthBaseURL = "https://mabinogi.elden-mogu.com"
+	defaultAuthBaseURL = "https://mabinogi.moguforge.com"
 
 	// The listener exists only while the user is authorising. Two minutes is
 	// long enough to log in and press approve, short enough that a forgotten

@@ -111,6 +111,11 @@ func TestValidateRejectsForeignHostAndPaths(t *testing.T) {
 	if err := goodFeed().Validate(); err != nil {
 		t.Fatalf("good feed rejected: %v", err)
 	}
+	f := goodFeed()
+	f.App.Files[0].URL = "https://cdn.moguforge.com/mogugi/v0.7.0/mogugi_0.7.0.exe"
+	if err := f.Validate(); err != nil {
+		t.Fatalf("the new host is rejected: %v", err)
+	}
 }
 
 func TestValidateLoopbackOverride(t *testing.T) {

@@ -14,6 +14,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -32,7 +33,7 @@ var ApplyHook func(plan update.Plan, stagingDir string) error
 const UpdateWorkDirName = ".mogugi-update"
 
 const (
-	defaultFeedURL = "https://cdn.elden-mogu.com/mogugi/update.json"
+	defaultFeedURL = "https://cdn.moguforge.com/mogugi/update.json"
 	feedReadLimit  = 64<<10 + 1
 	feedTimeout    = 30 * time.Second
 	stallLimit     = 60 * time.Second
@@ -118,7 +119,7 @@ func newUpdater(feedURL, version, exeDir, gameDataDir string, client *http.Clien
 }
 
 // updateEndpoints applies the dev overrides; they only take effect when
-// MOGUGI_UPDATE_FEED is valid, never in release builds. nil hosts means the default CDN host.
+// MOGUGI_UPDATE_FEED is valid, never in release builds. nil hosts means update.DefaultHosts.
 func updateEndpoints() (feedURL, pubHex string, hosts []string, dev bool) {
 	feedURL, pubHex = defaultFeedURL, update.PublicKeyHex
 	env := os.Getenv("MOGUGI_UPDATE_FEED")
@@ -130,7 +131,7 @@ func updateEndpoints() (feedURL, pubHex string, hosts []string, dev bool) {
 		return
 	}
 	feedURL, dev = env, true
-	hosts = []string{"cdn.elden-mogu.com", u.Hostname()}
+	hosts = append(slices.Clone(update.DefaultHosts), u.Hostname())
 	if k := os.Getenv("MOGUGI_UPDATE_PUBKEY"); k != "" {
 		pubHex = k
 	}
@@ -175,7 +176,7 @@ func newDefaultUpdater() *Updater {
 	exe, _ := os.Executable()
 	allowed := hosts
 	if allowed == nil {
-		allowed = []string{"cdn.elden-mogu.com"}
+		allowed = update.DefaultHosts
 	}
 	client := newUpdateClient(allowed)
 	u := newUpdater(feed, Version, filepath.Dir(exe), GameDataDir(), client)

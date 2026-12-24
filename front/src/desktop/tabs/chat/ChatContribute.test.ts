@@ -88,6 +88,6 @@ describe('ChatContribute', () => {
         w = mount(ChatContribute);
         await flushPromises();
         await w.find('[data-contribute-link]').trigger('click');
-        expect(ext.openExternal).toHaveBeenCalledWith('https://mabinogi.elden-mogu.com/drops/');
+        expect(ext.openExternal).toHaveBeenCalledWith('https://mabinogi.moguforge.com/drops/');
     });
 });
