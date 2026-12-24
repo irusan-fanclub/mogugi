@@ -62,6 +62,7 @@ const (
 	EventIdZone
 	EventIdOwnerFarm
 	EventIdOwnerConditions
+	EventIdOwnerExtraSets
 )
 
 type IEvent interface {
@@ -414,6 +415,27 @@ type EventOwnerEquipment struct {
 	Totems []EquipmentItem // any pocket, ordered by EID; null until a snapshot is read
 	// Null until the snapshot and the login settings are read.
 	MagicCircles *OwnerMagicCircles `json:",omitempty"`
+}
+
+// ExtraSetItem is one item of an extra equipment set; Slot 0-8 as in the game.
+type ExtraSetItem struct {
+	Slot uint32 `json:"slot"`
+	EID  string `json:"eid"`
+	Item any    `json:"item"`
+}
+
+// ExtraSet is one unlocked extra equipment set. The set in use holds the
+// items it took off, not the ones it is made of.
+type ExtraSet struct {
+	Index int            `json:"index"`
+	Items []ExtraSetItem `json:"items"`
+}
+
+// EventOwnerExtraSets carries the extra equipment sets of the local character.
+type EventOwnerExtraSets struct {
+	EventBase
+	Active *int32 // set in use, -1 = off; null when not read
+	Sets   []ExtraSet
 }
 
 // MagicCircle is one drawn magic circle: its ability id and level.

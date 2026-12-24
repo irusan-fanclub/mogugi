@@ -205,7 +205,11 @@ func (t *eventPublisher) handleOwnerItemMove(p *packet.GamePacket) {
 	y := uint32(p.Msg[5].Data().(uint8))
 
 	t.Lock()
+	old, known := t.ownerItems[eid]
 	changed := p.Id == t.ownerId && t.moveOwnerItemLocked(eid, to, x, y)
+	if p.Id == t.ownerId && known && (inExtraSets(old) || inExtraSets(t.ownerItems[eid])) {
+		t.extraSetsMovedAt = p.At
+	}
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())
@@ -252,7 +256,11 @@ func (t *eventPublisher) handleOwnerItemRecord(p *packet.GamePacket) {
 		return
 	}
 	t.Lock()
+	old, existed := t.ownerItems[it.EID]
 	changed := t.applyOwnerItemLocked(it)
+	if inExtraSets(it) || (existed && inExtraSets(old)) {
+		t.extraSetsMovedAt = p.At
+	}
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())

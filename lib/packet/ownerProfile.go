@@ -29,6 +29,8 @@ type OwnerProfile struct {
 	MaxLevel       *uint16 `json:"maxLevel,omitempty"`
 	// Conditions are sent in their own event, as they change far more often.
 	Conditions []OwnerCondition `json:"-"`
+	// ExtraSet is the extra equipment set in use, -1 for off; nil when unread. Sent in its own event.
+	ExtraSet *int32 `json:"-"`
 }
 
 // Sides of OwnerProfile.SupportHeld, numbered like SupportRace.
@@ -193,7 +195,9 @@ func ParseOwnerProfile(msg Message) (OwnerProfile, error) {
 	}
 	if p.MultiClass != nil {
 		// Its own walker: a failure here must not fail the earlier sections.
-		p.Ogham = (&profileWalker{msg: msg, i: afterArcana}).ogham(p.MultiClass.CurrentClassId)
+		tail := &profileWalker{msg: msg, i: afterArcana}
+		p.Ogham = tail.ogham(p.MultiClass.CurrentClassId)
+		p.ExtraSet = tail.extraSet()
 	}
 	return p, w.err
 }

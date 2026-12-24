@@ -86,6 +86,9 @@ type eventPublisher struct {
 	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
 	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
+	ownerExtraSet    *int32                          // extra equipment set in use, -1 = off; nil = not read
+	lastExtraSets    *event.EventOwnerExtraSets      // last one published, for dedupe
+	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
 	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
 	preparingSkill   uint16                          // skillId from the last 0x6984; consumed and cleared by 0x698B
@@ -428,6 +431,7 @@ drainLoop:
 	t.lastOwnerEquip = nil
 	t.lastOwnerTotems = nil
 	t.lastOwnerCircles = nil
+	t.dropExtraSetsLocked()
 	t.ownerProfile = nil
 	t.ownerFarm = nil
 	t.dropOwnerConditionsLocked()
@@ -824,6 +828,7 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	t.expireBardsongBuffs(p.At)
 	t.finishChestIfStale(p.At)
 	t.settlePartySeeds(p.At)
+	t.settleExtraSets(p.At)
 
 	switch p.Op {
 	case 0:
@@ -856,6 +861,12 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 
 	case packet.OpcodeItemAdd, packet.OpcodeItemRecordSingle:
 		t.handleOwnerItemRecord(p)
+
+	case packet.OpcodeItemRemove:
+		t.handleOwnerItemRemove(p)
+
+	case packet.OpcodeExtraSetSwitchR:
+		t.handleExtraSetSwitch(p)
 
 	case packet.OpcodeSetFinisher:
 		t.handleSetFinisher(p)
@@ -1022,6 +1033,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 			t.Unlock()
 			t.publishOwnerEquipment(p.At.Unix())
 		}
+		t.publishExtraSets(p.At.Unix())
 	}
 	if !shouldStoreSnapshot(snap) {
 		return
@@ -1205,6 +1217,7 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerEquip = nil
 		t.lastOwnerTotems = nil
 		t.lastOwnerCircles = nil
+		t.dropExtraSetsLocked()
 		t.ownerProfile = nil
 		t.ownerFarm = nil
 		t.dropOwnerConditionsLocked()
@@ -2842,6 +2855,7 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	var initial []event.IEvent
 	if len(t.ownerItems) > 0 {
 		initial = append(initial, t.ownerEquipmentEventLocked(now))
+		initial = append(initial, t.extraSetsEventLocked(now))
 	}
 	if ownerStats := t.ownerStatsLocked(now); ownerStats != nil {
 		initial = append(initial, ownerStats)
