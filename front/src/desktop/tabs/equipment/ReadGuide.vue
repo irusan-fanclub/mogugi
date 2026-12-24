@@ -10,7 +10,7 @@ const ICON = { read: 'mdi-check', none: 'mdi-check', missing: 'mdi-circle-outlin
 const steps = computed(() => {
     const step = (text: string, items: ReadItem[]) => ({ text, items, done: items.every(i => i.state !== 'missing') });
     return [
-        step('先開 mogugi，再開遊戲登入。遊戲已經開著的話，關掉遊戲再登入，或先登入別的角色再換回來。', props.items.filter(i => i.id !== 'farm')),
+        step('先開 mogugi，再開遊戲登入。遊戲已經開著的話，關掉遊戲再登入。', props.items.filter(i => i.id !== 'farm')),
         step('進一次自己的農場。', props.items.filter(i => i.id === 'farm')),
     ];
 });

@@ -1047,7 +1047,7 @@ describe('EquipmentTab', () => {
             expect(state()).toEqual(['character read', 'extraSets read', 'ticks missing', 'circles missing', 'farm missing']);
             expect(q('[data-read-item="character"]').textContent).toContain('已讀到（12/24 16:06）');
             expect(summary()).toBe('讀到 2／5 項');
-            expect(q('[data-read-step="1"]').textContent).toContain('關掉遊戲再登入，或先登入別的角色再換回來');
+            expect(q('[data-read-step="1"]').textContent).toContain('關掉遊戲再登入。');
             await hasCode();
             expect(lacking()).toBe('還缺：替換勾選、魔法陣、農場物品。這些不會放進代碼，也不會算進素質。');
             expect(copyButton().disabled).toBe(false);
