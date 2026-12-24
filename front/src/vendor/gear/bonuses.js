@@ -146,11 +146,14 @@ export function setList(items, data) {
 // Black gives its number to each of the three: it closes the gap of life, mana and stamina of one character.
 const STONE_STAT = [['str'], ['int'], ['dex'], ['will'], ['life', 'mana', 'stamina']];
 
+/** 0 red, 1 blue, 2 yellow, 3 silver, 4 black, by the item id: 53934 to 53938 and 3610000 to 3610009. */
+export const stoneColour = (id) => (id >= 53934 && id <= 53938 ? id - 53934 : (id - 3610000) % 5);
+
 /** Echo stones. Innate values are the server's `condition` part: pass them there, not as a plain source. */
 export function echoList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 62 && e.pocket <= 64).map(({ pocket, item }) => {
     const meta = parseMeta(item.metadata, ITEM_KEYS);
-    const colour = item.id >= 53934 && item.id <= 53938 ? item.id - 53934 : (item.id - 3610000) % 5;
+    const colour = stoneColour(item.id);
     const innate = 1 + String(meta.MIESUI ?? '').split(',').reduce((n, v) => n + (Number(v) || 0), 0);
     return {
       pocket, itemId: item.id, colour, level: Number(meta.MIESBG) || null, innate, effects: same(STONE_STAT[colour] ?? [], innate),
@@ -191,10 +194,16 @@ export function oghamCombo(gear, data) {
 function relicOption(data, id) {
   const option = data.optionsets[id];
   const m = /relic_of_murias\s*,\s*([\d.]+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*([\d.]+)/.exec(option?.option_list ?? '');
-  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
+  return { option, skillId: m ? Number(m[2]) : null, variable: m ? Number(m[3]) : null, unit: m ? Number(m[4]) : null, step: m ? Number(m[1]) * Number(m[4]) : null };
 }
 
-/** The code has the shown number only. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
+/**
+ * The number shown in game. The code has that of the packet, a whole number: the same for a share, milliseconds for seconds (two codes: 1500 is 1.5 s).
+ * The three with unit 1 (73013, 73015, 73018) are shown with a fraction, and no code tells how they are held: null.
+ */
+const relicValue = (raw, unit) => (raw === null || unit === 1 ? null : unit === 0.001 ? raw / 1000 : raw);
+
+/** The code has the number only, not the level. In all 30 options the limit in the text is 10 steps, so a number is one level; anything else gives null. */
 function relicLevel(value, step) {
   const level = value / step;
   const whole = Math.round(level);
@@ -205,8 +214,8 @@ function relicLevel(value, step) {
 export function relicList(gear, data) {
   return list(gear.items).filter((e) => e.pocket >= 32 && e.pocket <= 35).map(({ pocket, item }) => {
     const optionId = Number(parseMeta(item.metadata, ITEM_KEYS).IMROM) || null;
-    const { option, skillId, variable, step } = relicOption(data, optionId);
-    const value = list(item.relicEffects)[0]?.value ?? null;
+    const { option, skillId, variable, unit, step } = relicOption(data, optionId);
+    const value = relicValue(list(item.relicEffects)[0]?.value ?? null, unit);
     return {
       pocket, itemId: item.id, name: option?.local_name ?? data.names[item.id] ?? null,
       enabled: optionId !== null, optionId,

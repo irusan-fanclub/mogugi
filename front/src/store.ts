@@ -4,7 +4,7 @@ import { ActorManager } from '@/eventActor';
 import { DamageCollectorManager } from '@/actionCollector';
 import type { TuairimReading } from '@/lib/tuairim';
 import type { FarmRecord } from '@/lib/characterInfo';
-import type { ownerCondition, ownerEquipmentItem, ownerMagicCircles as OwnerMagicCircles, ownerPanel, ownerProfile as OwnerProfile } from '@/protocols';
+import type { ownerCondition, ownerEquipmentItem, ownerExtraSets as OwnerExtraSets, ownerMagicCircles as OwnerMagicCircles, ownerPanel, ownerProfile as OwnerProfile, ownerReads as OwnerReads } from '@/protocols';
 import { effectiveBossRaces, addBossRace, removeBossRace, hasBossRaceOverrides, type BossRaceOverrides } from '@/lib/bossRaces';
 import { settingsStorage } from '@/lib/settingsStorage';
 import { isTargetSort, type TargetSort } from '@/lib/targets';
@@ -71,6 +71,10 @@ export const ownerEquipment = ref<ownerEquipmentItem[]>([]);
 export const ownerTotems = ref<ownerEquipmentItem[] | null>(null);
 /** Null until read. */
 export const ownerMagicCircles = ref<OwnerMagicCircles | null>(null);
+/** Null until read. */
+export const ownerExtraSets = ref<OwnerExtraSets | null>(null);
+/** Which records of the character were read, and when; null until the first snapshot. */
+export const ownerReads = ref<OwnerReads | null>(null);
 export const ownerStats = ref<ownerPanel | null>(null);
 export const ownerProfile = ref<OwnerProfile | null>(null);
 /** Null until received; empty means read and none. */

@@ -504,8 +504,7 @@ describe('unreadSources', () => {
         titles: { titleId: 0, optionTitleId: 0 }, talent: { grandmasterTalentId: 255, ownedTitleIds: [] },
         multiClass: { currentClassId: 0, classes: [] }, ogham: [], skillRanks: {}, egoWeapons: [], blessing: 0,
     } as unknown as ownerProfile;
-    const farm = { recorded: true, count: 0, at: 0, items: [] };
-    const read = (over: Partial<GearInput> = {}) => unreadSources(input({ profile, farm, totems: [], conditions: [], ...over }));
+    const read = (over: Partial<GearInput> = {}) => unreadSources(input({ profile, totems: [], conditions: [], ...over }));
 
     it('names nothing when all is read, empty lists and zero included', () => {
         expect(read()).toEqual([]);
@@ -520,16 +519,14 @@ describe('unreadSources', () => {
         }
     });
 
-    it('names unread totems, conditions and farm', () => {
+    it('names unread totems and conditions', () => {
         expect(read({ totems: null })).toEqual(['圖騰']);
         expect(read({ conditions: null })).toEqual(['活動增益']);
-        expect(read({ farm: null })).toEqual(['農場物品']);
-        expect(read({ farm: { ...farm, recorded: false } })).toEqual(['農場物品']);
     });
 
-    it('names several at once, farm first', () => {
-        expect(read({ farm: null, totems: null, profile: { ...profile, talent: null, titles: null } }))
-            .toEqual(['農場物品', '稱號', '才能', '圖騰']);
+    it('names several at once', () => {
+        expect(read({ totems: null, profile: { ...profile, talent: null, titles: null } }))
+            .toEqual(['稱號', '才能', '圖騰']);
     });
 
     it('names nothing before a snapshot', () => {

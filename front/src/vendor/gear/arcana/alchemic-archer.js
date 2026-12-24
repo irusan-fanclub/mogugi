@@ -6,7 +6,10 @@ const ALCHEMY = ['精通鍊金術'];
 
 export default {
   id: 4,
+  name: '秘術遊俠',
+  support: 'trial',
   sync: { kind: 'range', column: 'var13' },
+  holds: ['bow', 'crossbow'],
   rates: [
     { key: 'magnum', name: '穿心箭', skill: 21002, part: 'hit', code: 'SkillVar1:21002', circle: 'circleMagnum', darkErg: [5, 6], weapon: 'magnum', weaponAdd: 'magnumAdd', sets: { 20: 15 }, leftOut: ['瞄準率與箭矢倍率'] },
     { key: 'crash', name: '爆裂箭（碎片）', short: '爆裂箭 碎片', skill: 22011, part: 'shard', code: 'SkillVar2:22011', weapon: 'crash', weaponAdd: 'crashAdd', sets: { 124: 15, 155: 8, 196: 10 } },
@@ -23,6 +26,7 @@ export default {
     { column: 'var9', text: /弓術才能及秘術遊俠技能傷害增加\{8\}%/ },
   ],
   circles: { circleMagnum: 'SkillVar1:21002' },
+  ranking: [{ rows: ['stream'], name: '流水射擊', skill: 59061, attack: 'physical', holds: ['bow', 'crossbow'] }],
   highlights: ['balance', 'armorPierce'],
   color: '#e8772e', emblem: 59061,
   command: 'archer',

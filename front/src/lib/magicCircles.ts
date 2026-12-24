@@ -14,8 +14,6 @@ export interface CircleSet {
 }
 
 export interface CircleInfo {
-    /** Login time, to the minute. */
-    at: string;
     /** Sets with at least one circle, the chosen one first. */
     sets: CircleSet[];
     /** Why no set was chosen; empty when one was, or when there is none to choose from. */
@@ -39,5 +37,5 @@ export function circleInfo(circles: ownerMagicCircles | null, classId: number, d
         if (!arcana.circles) unchosen = '目前的秘法無法自動選組';
         else unchosen = picked.missing.length ? '有讀不到的魔法陣，無法自動選組' : '沒有和目前秘法相關的組合';
     }
-    return { at: sent.setsAt.slice(0, 16).replace('T', ' '), sets, unchosen };
+    return { sets, unchosen };
 }

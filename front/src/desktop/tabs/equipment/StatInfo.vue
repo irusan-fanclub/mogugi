@@ -19,8 +19,6 @@ const props = defineProps<{
     version: string | null;
     /** Game data that is missing; '' when complete. */
     warning: string;
-    /** Sources that were not read. */
-    unread: string[];
 }>();
 const emit = defineEmits<{ copy: [text: string] }>();
 const ctx = useContextMenu();
@@ -74,7 +72,6 @@ function menu(e: MouseEvent, s: Pick<Entry, 'label' | 'value'>) {
   <div>
     <div v-if="warning" class="warn" data-gear-warning>{{ warning }}</div>
     <div v-if="loading" class="note">讀取遊戲資料中</div>
-    <div v-else-if="unread.length" class="warn" data-gear-unread>未讀到：{{ unread.join('、') }}，素質會少算</div>
     <dl v-for="(g, i) in groups" :key="i" class="group">
       <div v-for="s in g" :key="s.key" class="row" :data-stat="s.key" @contextmenu="menu($event, s)">
         <dt class="lab">{{ s.label }}</dt>

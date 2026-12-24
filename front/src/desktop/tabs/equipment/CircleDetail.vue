@@ -13,7 +13,7 @@ const head = (text: string) => splitEffect(text) ?? { label: text, value: '' };
 <template>
   <div data-detail>
     <div class="title" data-detail-title>魔法陣</div>
-    <div v-if="!circles" class="dim">沒有魔法陣資料，請開著 mogugi 重新登入</div>
+    <div v-if="!circles" class="dim">沒有資料</div>
     <div v-else-if="loading" class="dim">讀取遊戲資料中</div>
     <template v-else>
       <div v-if="!circles.sets.length" class="dim">無</div>
@@ -28,9 +28,6 @@ const head = (text: string) => splitEffect(text) ?? { label: text, value: '' };
           </template>
         </div>
       </div>
-      <div class="dim note" data-circle-note>
-        組合取自登入時（{{ circles.at }}），改過的話要重新登入
-      </div>
     </template>
   </div>
 </template>
@@ -42,5 +39,4 @@ h4 { margin: var(--space-4) 0 var(--space-2); font-size: var(--fs-sm); font-weig
 .num { flex: none; font-family: var(--font-num); }
 .dim { color: var(--c-text-dim); }
 .warn { color: var(--c-warn); }
-.note { margin-top: var(--space-4); font-size: var(--fs-sm); }
 </style>

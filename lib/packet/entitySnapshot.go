@@ -195,6 +195,9 @@ func parseItemAt(msg Message, i int) (InventoryItem, int, bool) {
 			}
 		}
 	}
+	if it.ItemID == ExtraSetItemID {
+		it.ExtraSetPocket = it.BagPocket
+	}
 	// @12 is only a content pocket for bags (IBOR); other items hold junk.
 	if _, isBag := metaIntValue(it.Metadata, "IBOR"); !isBag {
 		it.BagPocket = 0

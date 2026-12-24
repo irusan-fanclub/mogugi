@@ -38,14 +38,22 @@ const localized = (ref, loc, ns) => {
     return m ? (loc.get(m[1]) ?? '') : ref;
 };
 
-// Title id -> display name. The gendered variants are identical in tw, so the
-// first real name of Default/Uni/Male/Female wins ("none" is a placeholder); a repeated id keeps the last.
+// __locale is empty, a list of regions ("korea china taiwan"), or exclusions ("!korea&!usa").
+function inTaiwan(locale) {
+    const terms = locale.replaceAll('&amp;', '&').toLowerCase().split(/[\s,|&]+/).filter(Boolean);
+    const wanted = terms.filter(t => !t.startsWith('!'));
+    return !terms.includes('!taiwan') && (!wanted.length || wanted.includes('taiwan'));
+}
+
+// Title id -> display name. The gendered variants are identical in tw, so the first real name of
+// Default/Uni/Male/Female wins ("none" is a placeholder); of a repeated id, the last one for Taiwan.
 export function parseTitles(xml, loc) {
     const out = new Map();
     const re = /<Title\b([^>]*)\/>/g;
     let m;
     while ((m = re.exec(xml))) {
         const attr = n => m[1].match(new RegExp(`\\b${n}="([^"]*)"`))?.[1] ?? '';
+        if (!inTaiwan(attr('__locale'))) continue;
         const id = Number(attr('ID'));
         const name = ['DefaultName', 'UniName', 'MaleName', 'FemaleName']
             .map(n => localized(attr(n), loc, 'title')).find(s => s && s !== 'none');

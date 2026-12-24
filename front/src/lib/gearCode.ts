@@ -1,7 +1,7 @@
 // gearCode.ts — the character's raw gear as a copyable `mogugi-gear:1:` code (pure; no Vue).
-import type { magicCircle, ownerCondition, ownerEquipmentItem, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
+import type { extraSetItem, magicCircle, ownerCondition, ownerEquipmentItem, ownerExtraSet, ownerExtraSets, ownerMagicCircles, ownerPanel, ownerProfile } from '@/protocols';
 import type { FarmRecord } from './characterInfo';
-import { CONDITION_KEYS, FARM_KEYS, ITEM_KEYS, TOTEM_KEYS, trimMeta } from '@/vendor/gear/keys.js';
+import { CONDITION_KEYS, EXTRA_ITEM_UNUSED, FARM_KEYS, META_RULE, trimItemMeta, trimMeta } from '@/vendor/gear/keys.js';
 import { packRanks } from '@/vendor/gear/ranks.js';
 import { SWITCHED } from '@/vendor/gear/stardust.js';
 import { deflateToBase64Url } from './deflateText';
@@ -9,6 +9,9 @@ import { deflateToBase64Url } from './deflateText';
 export const GEAR_PREFIX = 'mogugi-gear:1:';
 
 const GEAR_PAGE = 'https://mabinogi.moguforge.com/gear/';
+/** Windows opens a link through a command line of at most 32,767 characters; 32,000 arrived whole in Chrome. */
+export const LONG_CODE = 30_000;
+
 /** The code goes behind the #, which a browser does not send to the server: it tells much of a character. */
 export const gearPageUrl = (code: string) => `${GEAR_PAGE}#${code}`;
 
@@ -21,6 +24,7 @@ export interface GearInput {
     magicCircles: ownerMagicCircles | null;
     farm: FarmRecord | null;
     conditions: ownerCondition[] | null;
+    extraSets?: ownerExtraSets | null;
     version: string;
     now: Date;
 }
@@ -41,14 +45,18 @@ export interface GearStardust {
 
 const UNUSED_ITEM_FIELDS = ['storage', 'container', 'x', 'y', 'colors', 'pocket'] as const;
 
-/** Only the metadata keys the calculator lists go into a code, so nothing unforeseen of a character is shared. */
-function gearItem({ pocket, item }: ownerEquipmentItem, keys: RegExp) {
+/** What metadata goes in is up to the vendored keys.js: no names, no entity ids. */
+function gearItem({ pocket, item }: ownerEquipmentItem) {
+    return { pocket, item: itemFields(item, UNUSED_ITEM_FIELDS) };
+}
+
+function itemFields(item: ownerEquipmentItem['item'], unused: readonly string[]) {
     const out: Record<string, unknown> = { ...item };
-    for (const field of UNUSED_ITEM_FIELDS) delete out[field];
-    const metadata = trimMeta(item.metadata ?? '', keys);
+    for (const field of unused) delete out[field];
+    const metadata = trimItemMeta(item.metadata ?? '');
     if (metadata) out.metadata = metadata;
     else delete out.metadata;
-    return { pocket, item: out };
+    return out;
 }
 
 /** The item lists the effects that are switched off, as `1,5`; without the key all are on. */
@@ -93,6 +101,35 @@ function localIso(d: Date): string {
         + `${offset < 0 ? '-' : '+'}${pad(Math.floor(abs / 60))}:${pad(abs % 60)}`;
 }
 
+/** Ticks alone do not count: a set that was never used has them too. */
+const isFilled = (s: ownerExtraSet) =>
+    s.items.length > 0 || !!s.echoStones?.length || Object.keys(s.titles ?? {}).length > 0;
+
+/** The sets that go into the code. The one in use always does: it holds the own gear. */
+export const codeSets = (extra: ownerExtraSets | null | undefined) =>
+    (extra?.sets ?? []).filter(s => s.index === extra!.active || isFilled(s));
+
+/** The format is described in the vendored keys.js. */
+function gearExtraSets(extra: ownerExtraSets, egoWeapons: ownerProfile['egoWeapons']) {
+    const cells = (items: extraSetItem[]) =>
+        items.map(({ slot, item }) => ({ slot, item: itemFields(item, [...UNUSED_ITEM_FIELDS, ...EXTRA_ITEM_UNUSED]) }));
+    const sets = codeSets(extra).map(({ index, swap, items, titles, echoSwap, echoStones }) => {
+        const egos = items.flatMap(({ slot, eid }) => (egoWeapons ?? [])
+            .filter(w => w.eid === eid)
+            .map(({ type, options }) => ({ slot, type, options })));
+        return {
+            index,
+            ...(swap !== undefined && { swap }),
+            items: cells(items),
+            ...(egos.length && { egoWeapons: egos }),
+            ...(titles && { titles }),
+            ...(echoSwap !== undefined && { echoSwap }),
+            ...(echoStones && { echoStones: cells(echoStones) }),
+        };
+    });
+    return { ...(extra.active !== null && { active: extra.active }), ...(extra.ownTitles && { ownTitles: extra.ownTitles }), sets };
+}
+
 /** A field is left out when it was never read; empty means read and none. */
 export function buildGear(i: GearInput): Record<string, unknown> {
     const { ogham, skillRanks, egoWeapons, blessing, stardust, ...profile } = i.profile ?? {};
@@ -100,15 +137,16 @@ export function buildGear(i: GearInput): Record<string, unknown> {
         v: 1,
         capturedAt: localIso(i.now),
         mogugi: i.version,
+        metaRule: META_RULE,
     };
     if (i.name) gear.name = i.name;
     gear.panel = i.panel;
     gear.profile = i.profile && profile;
-    gear.items = i.equipment.map(e => gearItem(e, ITEM_KEYS));
+    gear.items = i.equipment.map(gearItem);
     if (i.farm?.recorded) gear.farm = i.farm.items.map(f => ({ facility: f.facilityId, text: trimMeta(f.metadata, FARM_KEYS) }));
     if (ogham) gear.ogham = ogham;
     // Totems arrive with the snapshot, so without a profile they are unread.
-    if (i.profile && i.totems) gear.totems = i.totems.map(e => gearItem(e, TOTEM_KEYS));
+    if (i.profile && i.totems) gear.totems = i.totems.map(gearItem);
     if (i.profile && i.magicCircles) gear.magicCircles = gearMagicCircles(i.magicCircles);
     if (skillRanks) gear.skillRanks = packRanks(skillRanks);
     // Matched here, not in the backend, so that moved gear keeps its weapon.
@@ -117,6 +155,7 @@ export function buildGear(i: GearInput): Record<string, unknown> {
             .filter(w => w.eid === eid)
             .map(({ type, options }) => ({ pocket, type, options })));
     }
+    if (i.extraSets?.sets.length) gear.extraSets = gearExtraSets(i.extraSets, egoWeapons ?? null);
     if (blessing != null) gear.blessing = blessing;
     if (stardust) gear.stardust = gearStardust(stardust, i.equipment);
     if (i.conditions) gear.conditions = i.conditions.map(gearCondition);

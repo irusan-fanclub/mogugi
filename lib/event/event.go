@@ -62,6 +62,8 @@ const (
 	EventIdZone
 	EventIdOwnerFarm
 	EventIdOwnerConditions
+	EventIdOwnerExtraSets
+	EventIdOwnerReads
 )
 
 type IEvent interface {
@@ -414,6 +416,57 @@ type EventOwnerEquipment struct {
 	Totems []EquipmentItem // any pocket, ordered by EID; null until a snapshot is read
 	// Null until the snapshot and the login settings are read.
 	MagicCircles *OwnerMagicCircles `json:",omitempty"`
+}
+
+// ExtraSetItem is one item of an extra equipment set; Slot 0-8 as in the game.
+type ExtraSetItem struct {
+	Slot uint32 `json:"slot"`
+	EID  string `json:"eid"`
+	Item any    `json:"item"`
+}
+
+// ExtraSetTitles is the titles of an extra equipment set, 0 = takes it off.
+// Without the ids the set has none and keeps the worn titles.
+type ExtraSetTitles struct {
+	TitleId       *uint32 `json:"titleId,omitempty"`
+	OptionTitleId *uint32 `json:"optionTitleId,omitempty"`
+}
+
+// ExtraSet is one unlocked extra equipment set. Switching exchanges its ticked
+// slots with the worn ones, so in the set in use those hold the own gear.
+type ExtraSet struct {
+	Index      int             `json:"index"`
+	Swap       *int            `json:"swap,omitempty"` // bit n = slot n is exchanged; read at login
+	Items      []ExtraSetItem  `json:"items"`
+	Titles     *ExtraSetTitles `json:"titles,omitempty"`   // omitted when not known
+	EchoSwap   *int            `json:"echoSwap,omitempty"` // like Swap
+	EchoStones []ExtraSetItem  `json:"echoStones"`
+}
+
+// EventOwnerExtraSets carries the extra equipment sets of the local character.
+type EventOwnerExtraSets struct {
+	EventBase
+	Active    *int32          // set in use, -1 = off; null when not read
+	OwnTitles *ExtraSetTitles `json:",omitempty"` // the titles from before the set in use; omitted when not known
+	Sets      []ExtraSet
+}
+
+// ReadState is one record of the character that the game has sent. At is unix
+// seconds, 0 when only a failed one came; Failed = this version cannot read it.
+type ReadState struct {
+	At     int64 `json:"at"`
+	Failed bool  `json:"failed,omitempty"`
+}
+
+// EventOwnerReads tells what was read of the local character; null = not yet.
+type EventOwnerReads struct {
+	EventBase
+	Replay    bool // what is missing cannot be read later
+	Character *ReadState
+	ExtraSets *ReadState
+	Ticks     *ReadState // which slots each extra set replaces
+	Circles   *ReadState
+	Farm      *ReadState
 }
 
 // MagicCircle is one drawn magic circle: its ability id and level.

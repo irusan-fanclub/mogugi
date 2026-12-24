@@ -6,7 +6,7 @@ import DIconButton from '../../ui/DIconButton.vue';
 import DSwitch from '../../ui/DSwitch.vue';
 import DTooltip from '../../ui/DTooltip.vue';
 
-const DROPS_PAGE = 'https://mabinogi.elden-mogu.com/drops/';
+const DROPS_PAGE = 'https://mabinogi.moguforge.com/drops/';
 const HELP = '開啟後，mogugi 會把收到的全服上廣（副本掉寶、轉蛋、製作、開箱）送到魔古工坊的出貨紀錄。'
     + '不送聊天、密語、隊伍、公會訊息，也不送玩家廣播。網頁上名字只顯示第一個字。';
 

@@ -38,6 +38,7 @@ const (
 	OpcodeRemoveDeathScreen        OpCode = 21501 // 0x53fd owner-only revive (closes the death screen)
 	OpcodeItemMove                 OpCode = 23006 // 0x59de owner item move: (Long eid, Int from, Int to, Byte, Byte x, Byte y); pocket 1 = cursor
 	OpcodeItemAdd                  OpCode = 23008 // 0x59e0 one full ItemRecord entering the owner inventory (set switches, new items); Bin80@0 = new pocket
+	OpcodeItemRemove               OpCode = 23009 // 0x59e1 an owner item leaving a pocket: (Long eid, Int pocket); a 0x59e0 follows when it only moved
 	OpcodeEquipmentChanged         OpCode = 23014 // 0x59e6
 	OpcodeUnequipment              OpCode = 23015 // 0x59e7
 	OpcodeItemRecordSingle         OpCode = 23508 // 0x5bd4 resend of one ItemRecord (same body as 0x59e0; pocket may be stale)
@@ -51,6 +52,7 @@ const (
 	OpcodeDungeonInfo              OpCode = 38000 // 0x9470 classic-dungeon instance (client v174): (long charId, long instanceId, byte, string name e.g. "tircho_alby_shininggem_dungeon", int, int, int, int count, count × int region, string option, ...)
 	OpcodeEnterDynamicRegion       OpCode = 38257 // 0x9571 warp into a single-map instance (farm, guild hall): (long eid, int fromRegion, int toRegion, string name, int flags, int baseId, string baseName, ...)
 	OpcodeDynamicRegionList        OpCode = 43424 // 0xA9A0 warp into a dungeon instance + the whole instance's region table: (long eid, int fromRegion, int toRegion, int x, int y, int 16, int count) then count × (int dynamicId, string name, int flags, int baseId, string baseName, int lighting, byte, string variationPath, byte). TW multi-region form of Aura's 0x9571 EnterDynamicRegion
+	OpcodeExtraSetSwitchR          OpCode = 44175 // 0xAC8F extra equipment set switched, after the item moves; see ParseExtraSetSwitch
 	OpcodeMultiClassTotalBonus     OpCode = 44890 // 0xAF5A (0xAF56 in client v169) owner's arcana total-level bonus caps, sent after the snapshot; see ParseStatLimits
 	OpcodePrivateFarm              OpCode = 43673 // 0xAA99 facility list, sent once on entering a farm (own or not); see ParsePrivateFarm
 	OpcodeForceWalk                OpCode = 26011 // 0x659b
@@ -77,6 +79,7 @@ const (
 	OpcodePartyWindowUpdate        OpCode = 42044 // 0xa43c
 	OpcodeBeautyRoomList           OpCode = 38602 // 0x96ca beauty-room list: (byte, string account-id, int count, long 0), count item records (0x5209 shape), then style-state triples
 	OpcodeBankList                 OpCode = 29202 // 0x7212 bank list, one packet per race page: (byte, byte page, long, byte, string account-id, string branch, string branch-name, long gold, int tabs), then per-tab sections
+	OpcodePropertyUpdate           OpCode = 135688 // 0x21208 changes of an entity's property bag; the owner's hold the titles of the extra equipment sets, see ParseExtraSetTitles
 	OpcodeWalking                  OpCode = 0xfd13021
 	OpcodeRunning                  OpCode = 0xf44bba3
 )

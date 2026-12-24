@@ -6,6 +6,7 @@ import (
 	"encoding/binary"
 	"encoding/hex"
 	"fmt"
+	"reflect"
 	"testing"
 	"unicode/utf16"
 )
@@ -47,5 +48,26 @@ func TestParseMagicCircleSetsRejectsBadBodies(t *testing.T) {
 		if _, _, err := ParseMagicCircleSets(msg); err == nil {
 			t.Errorf("%s: no error", name)
 		}
+	}
+}
+
+func TestParseExtraSetOptions(t *testing.T) {
+	id, sets, err := ParseExtraSetOptions(clientOptionMessage(7,
+		`<client_options><aess x="1"><aesTab index="0" name="音樂" lock="96" echo="5"/><aesTab name="A&amp;B>C" index="19"/>`+
+			`<aesTab index="3" name="" lock="65535" echo="65535"/><aesTab index="4" lock="0" echo="x"/>`+
+			`<aesTab index="20" name="多"/><aesTab name="無"/></aess></client_options>`))
+	bits := func(n int) *int { return &n }
+	want := map[int]ExtraSetOption{
+		0: {Slots: bits(96), EchoSlots: bits(5)}, 19: {},
+		3: {Slots: bits(511), EchoSlots: bits(7)}, 4: {Slots: bits(0)},
+	}
+	if err != nil || id != 7 || !reflect.DeepEqual(sets, want) {
+		t.Fatalf("id=%d sets=%+v err=%v", id, sets, err)
+	}
+	if _, sets, err := ParseExtraSetOptions(clientOptionMessage(7, `<client_options/>`)); err != nil || len(sets) != 0 {
+		t.Fatalf("no sets: %v, %v", sets, err)
+	}
+	if _, _, err := ParseExtraSetOptions(clientOptionBody(7, "abc")); err == nil {
+		t.Fatal("a bad body was read")
 	}
 }

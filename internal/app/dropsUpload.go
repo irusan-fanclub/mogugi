@@ -17,7 +17,7 @@ import (
 )
 
 // dropsReportURL is fixed on purpose: no config key or env var may redirect uploads.
-const dropsReportURL = "https://mabinogi.elden-mogu.com/api/drops/report"
+const dropsReportURL = "https://mabinogi.moguforge.com/api/drops/report"
 
 const (
 	dropsQueueMax   = 2000

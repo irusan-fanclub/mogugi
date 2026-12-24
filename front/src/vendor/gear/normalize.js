@@ -44,6 +44,7 @@ const panel = object((v) => {
   return out;
 });
 
+const count = (v) => Number.isInteger(v) && v >= 0;
 const whole = (most) => (n) => (Number.isInteger(n) && n >= 0 && n <= most ? n : undefined);
 
 /** trainingTalent: a talent id, and 0 is one; age, rebirths and maxLevel are stats 46, 43 and 42. Older codes lack the four. */
@@ -94,8 +95,42 @@ const blessing = (v) => (Number.isInteger(v) && v >= 0 && v <= 4 ? v : undefined
 const ogham = listOf((v) => (isObject(v) && isNumber(v.kind) && isNumber(v.level) && isNumber(v.slot) ? { ...scalars(v), options: numbers(v.options) ?? [] } : undefined));
 const egos = listOf((v) => (isObject(v) && isNumber(v.pocket) && isNumber(v.type) ? { ...scalars(v), options: text(v.options) ?? '' } : undefined));
 
+/** A pair of titles, which the game sets together; 0 is none. */
+const titlePair = object((v) => ([v.titleId, v.optionTitleId].every(count) ? { titleId: v.titleId, optionTitleId: v.optionTitleId } : undefined));
+const setTitles = (v) => (isObject(v) && !Object.keys(v).length ? {} : titlePair(v));
+/** One wrong stone drops the list: left out alone, it would read as an empty slot, and with a tick that means taken off. */
+const echoStones = (v) => {
+  if (!Array.isArray(v) || !v.every((c) => isObject(c) && whole(2)(c.slot) !== undefined && isObject(c.item) && isNumber(c.item.id))) return undefined;
+  return new Set(v.map((c) => c.slot)).size === v.length ? v.map((c) => ({ slot: c.slot, item: item(c.item) })) : undefined;
+};
+
+/** Extra equipment sets; the format is in keys.js. A wrong number of the game is never corrected: which set or slot was meant cannot be told. */
+const extraSet = (v) => {
+  if (!isObject(v) || whole(19)(v.index) === undefined || !Array.isArray(v.items)) return undefined;
+  const cells = v.items.filter((c) => isObject(c) && whole(8)(c.slot) !== undefined);
+  const once = (list, slot) => list.filter((c) => c.slot === slot).length === 1;
+  const items = cells.filter((c) => once(cells, c.slot) && isObject(c.item) && isNumber(c.item.id)).map((c) => ({ slot: c.slot, item: item(c.item) }));
+  const readable = (slot) => items.some((c) => c.slot === slot);
+  const unread = [...new Set(cells.map((c) => c.slot))].filter((slot) => !readable(slot)).sort((a, b) => a - b);
+  const out = { index: v.index, items };
+  take(out, v, 'swap', whole(511));
+  take(out, v, 'titles', setTitles);
+  take(out, v, 'echoSwap', whole(7));
+  take(out, v, 'echoStones', echoStones);
+  take(out, v, 'egoWeapons', listOf((e) => (isObject(e) && readable(e.slot) && isNumber(e.type) ? { slot: e.slot, type: e.type, options: text(e.options) ?? '' } : undefined)));
+  if (out.egoWeapons) out.egoWeapons = out.egoWeapons.filter((e) => once(out.egoWeapons, e.slot));
+  return unread.length ? { ...out, unread } : out;
+};
+const extraSets = object((v) => {
+  if (!Array.isArray(v.sets)) return undefined;
+  const times = (index) => v.sets.filter((s) => s?.index === index).length;
+  const out = { sets: v.sets.map(extraSet).filter((s) => s && times(s.index) === 1) };
+  take(out, v, 'active', (n) => (n === -1 ? n : whole(19)(n)));
+  take(out, v, 'ownTitles', titlePair);
+  return out;
+});
+
 /** 4 sets of 3 cells, by position. One wrong cell drops the field, so the player fills the numbers in. */
-const count = (v) => Number.isInteger(v) && v >= 0;
 const ISO_TIME = /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:Z|[+-]\d\d:\d\d)?$/;
 const circles = object(({ sets, setsAt }) => {
   const cell = (c) => c === null || (isObject(c) && count(c.ability) && count(c.level));
@@ -117,8 +152,8 @@ const stardust = object((v) => {
 export function normalizeGear(gear) {
   const out = {};
   const fields = {
-    v: (v) => (isNumber(v) ? v : undefined), capturedAt: text, mogugi: text, name: text,
-    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust,
+    v: (v) => (isNumber(v) ? v : undefined), metaRule: whole(99), capturedAt: text, mogugi: text, name: text,
+    panel, profile, items: entries, farm, ogham, totems: entries, skillRanks: ranks, egoWeapons: egos, conditions, blessing, magicCircles: circles, stardust, extraSets,
   };
   for (const [key, make] of Object.entries(fields)) take(out, gear, key, make);
   return out;

@@ -84,11 +84,23 @@ type eventPublisher struct {
 	lastOwnerEquip   []event.EquipmentItem           // last EventOwnerEquipment.Items published, for dedupe
 	lastOwnerTotems  []event.EquipmentItem           // same, for .Totems
 	lastOwnerCircles *event.OwnerMagicCircles        // same, for .MagicCircles
-	magicSets        *magicCircleSets                // last 0x5BEB; nil until a login is seen
+	clientOptions    map[uint64]clientOption         // last 0x5BEB of each character seen
+	liveOptions      map[uint64]clientOption         // the live ones, while a replay has its own
+	replayOptions    bool                            // clientOptions are those of a replay
 	ownerProfile     *packet.OwnerProfile            // last EventOwnerProfile payload (also its dedupe); nil until a snapshot
+	ownerExtraSet    *int32                          // extra equipment set in use, -1 = off; nil = not read
+	extraTitles      map[int]packet.OwnerTitles      // stored titles by set number; nil = not read
+	extraTitlesAt    map[int]time.Time               // their last change since the snapshot
+	extraTitled      *extraSetTitled                 // of the set in use; nil = not known
+	lastExtraSets    *event.EventOwnerExtraSets      // last one published, for dedupe
+	wornRemovedAt    map[uint64]time.Time            // worn items that left their pocket and did not come back yet
+	extraSetsMovedAt time.Time                       // unpublished change of an extra set; zero = none
 	ownerFarm        *event.EventOwnerFarm           // last EventOwnerFarm; nil until a snapshot
-	lastTuairim      *event.EventTuairim             // last published 信念值; nil until the owner's stat 198 is seen
-	preparingSkill   uint16                          // skillId from the last 0x6984; consumed and cleared by 0x698B
+	snapshot         snapshotRead
+	farmFailed       bool                   // the last farm of the owner could not be read
+	lastReads        *event.EventOwnerReads // last one published, for dedupe
+	lastTuairim      *event.EventTuairim    // last published 信念值; nil until the owner's stat 198 is seen
+	preparingSkill   uint16                 // skillId from the last 0x6984; consumed and cleared by 0x698B
 	// Last published skill use, for collapsing the server's double-send of
 	// one cast (two combat packs 0-3ms apart) into a single event.
 	lastSkillUseBy uint64
@@ -417,7 +429,7 @@ drainLoop:
 	}
 	t.Lock()
 	if resetHist {
-		t.magicSets = nil // else kept: a channel change does not resend them
+		t.extraTitled = nil
 		t.purgeClientQueuesLocked()
 	}
 	t.ownerItems = nil
@@ -428,23 +440,32 @@ drainLoop:
 	t.lastOwnerEquip = nil
 	t.lastOwnerTotems = nil
 	t.lastOwnerCircles = nil
+	t.dropExtraSetsLocked()
 	t.ownerProfile = nil
 	t.ownerFarm = nil
+	t.dropOwnerReadsLocked()
 	t.dropOwnerConditionsLocked()
 	t.lastTuairim = nil
 	t.clock = serverClock{}
 	t.bardsongBuffs = nil
 	t.bardsongNow = 0
 	t.classicRun = nil
-	// A replay brings its own parties; the live ones come back with live.
+	// A replay brings its own parties and settings; the live ones come back with live.
 	switch reason {
 	case "replay":
 		if t.liveParties == nil {
 			t.liveParties = t.parties
 		}
 		t.parties = nil
+		if !t.replayOptions {
+			t.liveOptions, t.replayOptions = t.clientOptions, true
+		}
+		t.clientOptions = nil
 	case "live":
 		t.parties, t.liveParties = t.liveParties, nil
+		if t.replayOptions {
+			t.clientOptions, t.liveOptions, t.replayOptions = t.liveOptions, nil, false
+		}
 	}
 	if resetHist {
 		t.hist.reset()
@@ -824,6 +845,8 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	t.expireBardsongBuffs(p.At)
 	t.finishChestIfStale(p.At)
 	t.settlePartySeeds(p.At)
+	t.settleExtraSets(p.At)
+	t.settleWornRemovals(p.At)
 
 	switch p.Op {
 	case 0:
@@ -856,6 +879,12 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 
 	case packet.OpcodeItemAdd, packet.OpcodeItemRecordSingle:
 		t.handleOwnerItemRecord(p)
+
+	case packet.OpcodeItemRemove:
+		t.handleOwnerItemRemove(p)
+
+	case packet.OpcodeExtraSetSwitchR:
+		t.handleExtraSetSwitch(p)
 
 	case packet.OpcodeSetFinisher:
 		t.handleSetFinisher(p)
@@ -969,6 +998,9 @@ func (t *eventPublisher) handlePacket(p *packet.GamePacket) {
 	case packet.OpcodeEquipTitleReply:
 		t.handleEquipTitleReply(p)
 
+	case packet.OpcodePropertyUpdate:
+		t.handleExtraSetTitles(p)
+
 	case packet.OpcodeClientOption:
 		t.handleClientOption(p)
 
@@ -1001,6 +1033,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 	// Own-character snapshots must update the owner even when the entity
 	// is filtered from storage below (world-id copies can't reach this id
 	// block, so checking it unconditionally here is safe).
+	defer t.noteSnapshot(snap, p.At.Unix())
 	if snap.Name != "" && isOwnCharacterId(snap.Id) {
 		t.setOwnerCharacter(snap.Id, snap.Name)
 		t.forgetParty(snap.Id, p.At)
@@ -1022,6 +1055,7 @@ func (t *eventPublisher) handleChannelCharacterInfo(p *packet.GamePacket) {
 			t.Unlock()
 			t.publishOwnerEquipment(p.At.Unix())
 		}
+		t.publishExtraSets(p.At.Unix())
 	}
 	if !shouldStoreSnapshot(snap) {
 		return
@@ -1205,8 +1239,11 @@ func (t *eventPublisher) setOwnerCharacter(id uint64, name string) {
 		t.lastOwnerEquip = nil
 		t.lastOwnerTotems = nil
 		t.lastOwnerCircles = nil
+		t.dropExtraSetsLocked()
+		t.extraTitled = nil
 		t.ownerProfile = nil
 		t.ownerFarm = nil
+		t.dropOwnerReadsLocked()
 		t.dropOwnerConditionsLocked()
 		t.lastTuairim = nil
 	}
@@ -2842,6 +2879,7 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	var initial []event.IEvent
 	if len(t.ownerItems) > 0 {
 		initial = append(initial, t.ownerEquipmentEventLocked(now))
+		initial = append(initial, t.extraSetsEventLocked(now))
 	}
 	if ownerStats := t.ownerStatsLocked(now); ownerStats != nil {
 		initial = append(initial, ownerStats)
@@ -2851,6 +2889,9 @@ func (t *eventPublisher) ownerStateLocked(now int64) []event.IEvent {
 	}
 	if t.ownerFarm != nil {
 		initial = append(initial, t.ownerFarm)
+	}
+	if t.snapshot.at != 0 {
+		initial = append(initial, t.ownerReadsLocked(now))
 	}
 	if t.ownerConds != nil {
 		initial = append(initial, t.ownerConditionsEventLocked(now))

@@ -125,7 +125,7 @@ const others = computed(() => OTHER_SOURCES.flatMap(id => {
       <span>農場物品</span>
       <span class="farm">
         <span :class="farmState.state">{{ farmState.value }}</span>
-        <span v-if="farmState.hint || props.farm?.recorded" class="dim">{{ farmState.hint ?? summary(group('farm')) }}</span>
+        <span v-if="props.farm?.recorded" class="dim">{{ summary(group('farm')) }}</span>
       </span>
     </button>
     <button type="button" class="src line" data-source="totem" :aria-pressed="selected === 'totem'" @click="emit('select', 'totem')">

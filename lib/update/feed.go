@@ -17,8 +17,12 @@ import (
 
 const (
 	feedMaxBytes = 64 << 10
-	defaultHost  = "cdn.elden-mogu.com"
+	// Feeds are built with this host: versions up to v0.8.0 allow no other.
+	defaultHost = "cdn.elden-mogu.com"
 )
+
+// DefaultHosts are the hosts files may come from; both serve the same bucket.
+var DefaultHosts = []string{"cdn.moguforge.com", defaultHost}
 
 // File is one downloadable file; URL is empty in a local manifest.
 type File struct {
@@ -49,7 +53,7 @@ type Feed struct {
 
 // ParseSigned verifies {"payload":{...},"sig":"..."} over the raw payload
 // bytes before decoding anything, and returns the feed and those bytes.
-// A nil hosts means only the default CDN host.
+// A nil hosts means DefaultHosts.
 func ParseSigned(raw []byte, pubHex string, hosts []string) (Feed, []byte, error) {
 	var f Feed
 	if len(raw) > feedMaxBytes {
@@ -94,7 +98,7 @@ func (f Feed) validate(hosts []string) error {
 		return fmt.Errorf("feed: unsupported schema %d", f.Schema)
 	}
 	if hosts == nil {
-		hosts = []string{defaultHost}
+		hosts = DefaultHosts
 	}
 	if f.App != nil {
 		if _, ok := parseVersion(f.App.Version); !ok {

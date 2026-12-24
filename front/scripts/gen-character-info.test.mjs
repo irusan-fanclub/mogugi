@@ -16,6 +16,18 @@ describe('parseTitles', () => {
         expect(t.get(2)).toBe('新名');
         expect(t.has(3)).toBe(false);
     });
+    it('skips the entries of other regions, wherever they stand', () => {
+        const title = (id, locale, n) => `<Title ID="${id}" DefaultName="_LT[xml.title.${n}]" __feature="" __locale="${locale}" />`;
+        const xml = [
+            title(1, '!usa', 4), title(1, 'usa', 9),
+            title(2, 'korea', 9), title(2, '!korea&amp;!usa', 4),
+            title(3, 'Taiwan', 4), title(3, '!korea&amp;!taiwan', 9),
+            title(4, 'japan', 4),
+            title(5, 'korea china taiwan', 4), title(5, 'korea|china', 9),
+        ].join('\n');
+        const t = parseTitles(xml, loc);
+        expect([...t]).toEqual([[1, '預設'], [2, '預設'], [3, '預設'], [5, '預設']]);
+    });
 });
 
 describe('parseGrandmasters', () => {

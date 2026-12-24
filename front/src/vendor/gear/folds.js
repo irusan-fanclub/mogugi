@@ -1,10 +1,10 @@
-// Which cards of the gear page are open. A choice of the player is stored; the page may also open a card for now.
-export const CARDS = ['overview', 'basic', 'stats', 'rates', 'sources', 'detail', 'total', 'procat', 'todo'];
+// Which cards of the gear page are open; compare is not on every page. A choice of the player is stored; the page may also open a card for now.
+export const CARDS = ['overview', 'compare', 'basic', 'stats', 'rates', 'debuffs', 'sources', 'detail', 'total', 'procat', 'todo'];
 /** Sources (ids of the source table) whose list of single items is folded, with only the sum in sight. */
 export const FOLDED_LISTS = ['skill', 'talent', 'arcana', 'farm', 'totem'];
 export const listFold = (id) => `list-${id}`;
 /** Parts inside a card that start folded at every width. */
-export const INNER = ['otherStats', 'otherColumns', 'rateParts', ...FOLDED_LISTS.map(listFold)];
+export const INNER = ['otherStats', 'otherColumns', 'rateParts', 'musicParts', 'debuffParts', 'setNumbers', 'setItems', 'unreadKeys', ...FOLDED_LISTS.map(listFold)];
 const OPEN_WHEN_NARROW = ['overview'];
 const KEY = 'mw-gear-folds';
 

@@ -33,6 +33,7 @@ func isActiveTotem(it packet.InventoryItem) bool {
 // setOwnerItemsLocked replaces the in-memory owner inventory. Caller holds t.Lock.
 func (t *eventPublisher) setOwnerItemsLocked(items []packet.InventoryItem) {
 	t.ownerItems = make(map[uint64]packet.InventoryItem, len(items))
+	t.wornRemovedAt = nil
 	for _, it := range items {
 		t.ownerItems[it.EID] = it
 	}
@@ -171,6 +172,7 @@ func (t *eventPublisher) applyOwnerItemLocked(it packet.InventoryItem) bool {
 	}
 	old, existed := t.ownerItems[it.EID]
 	t.ownerItems[it.EID] = it
+	delete(t.wornRemovedAt, it.EID)
 	return (existed && (equipPockets[old.Pocket] || isActiveTotem(old))) ||
 		equipPockets[it.Pocket] || isActiveTotem(it) || it.ItemID == packet.MagicCircleItemID
 }
@@ -187,6 +189,7 @@ func (t *eventPublisher) moveOwnerItemLocked(eid uint64, pocket, x, y uint32) bo
 	it.Pocket, it.PosX, it.PosY = pocket, x, y
 	it.Container = packet.ContainerForPocket(pocket)
 	t.ownerItems[eid] = it
+	delete(t.wornRemovedAt, eid)
 	return wornBefore || equipPockets[pocket] || isActiveTotem(it)
 }
 
@@ -205,7 +208,11 @@ func (t *eventPublisher) handleOwnerItemMove(p *packet.GamePacket) {
 	y := uint32(p.Msg[5].Data().(uint8))
 
 	t.Lock()
+	old, known := t.ownerItems[eid]
 	changed := p.Id == t.ownerId && t.moveOwnerItemLocked(eid, to, x, y)
+	if p.Id == t.ownerId && known && (inExtraSets(old) || inExtraSets(t.ownerItems[eid])) {
+		t.extraSetsMovedAt = p.At
+	}
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())
@@ -252,7 +259,11 @@ func (t *eventPublisher) handleOwnerItemRecord(p *packet.GamePacket) {
 		return
 	}
 	t.Lock()
+	old, existed := t.ownerItems[it.EID]
 	changed := t.applyOwnerItemLocked(it)
+	if inExtraSets(it) || (existed && inExtraSets(old)) {
+		t.extraSetsMovedAt = p.At
+	}
 	t.Unlock()
 	if changed {
 		t.publishOwnerEquipment(p.At.Unix())

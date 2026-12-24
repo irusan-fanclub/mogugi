@@ -18,7 +18,7 @@ const COLUMNS = {
     farm_set_bonus: ['set_bonus_id', 'local_name', 'local_name_key', 'set_effect', 'source_it'],
     title: ['title_id', 'local_name', 'effect'],
     character_condition: ['condition_id', 'local_name', 'description'],
-    optionset: ['optionset_id', 'local_name', 'description', 'option_list', 'level'],
+    optionset: ['optionset_id', 'local_name', 'local_name2', 'description', 'option_list', 'level'],
     item: ['item_id', 'local_name', 'description', 'category'],
 };
 
@@ -48,6 +48,15 @@ function write(src) {
 const columnsOf = (db, table) => db.prepare(`PRAGMA table_info(${table})`).all().map(c => c.name);
 
 describe('writeGearTables', () => {
+    it('names an enchant by its second name, or the first when that is empty', () => {
+        const src = upstream();
+        insert(src, 'optionset', { optionset_id: 1, local_name: '心靈的', local_name2: '精神的' });
+        insert(src, 'optionset', { optionset_id: 2, local_name: '生命', local_name2: '' });
+        insert(src, 'optionset', { optionset_id: 3, local_name: '魔法', local_name2: null });
+        expect(write(src).prepare('SELECT local_name FROM gd_optionset ORDER BY optionset_id').pluck().all())
+            .toEqual(['精神的', '生命', '魔法']);
+    });
+
     it('writes one gd_ table per entry', () => {
         const dst = write(upstream());
         const tables = dst.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").pluck().all();

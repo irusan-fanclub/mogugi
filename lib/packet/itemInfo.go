@@ -68,6 +68,9 @@ type InventoryItem struct {
 	// BagPocket is the content pocket a bag item provides (Bin144 u32@12);
 	// 0 unless the item has IBOR. Also pairs contents to bags in snapshots.
 	BagPocket uint32
+	// ExtraSetPocket is the first pocket of the extra equipment set this
+	// switch item stands for (Bin144 u32@12); 0 on any other item.
+	ExtraSetPocket uint32
 	PosX      uint32
 	PosY      uint32
 	// EnchantPrefix / EnchantSuffix are the enchant ids from the OptionInfo

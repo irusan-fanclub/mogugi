@@ -80,6 +80,7 @@ MOGUGI 的 release note 是寫給**一般玩家**看的，不是給開發者。�
 - 遊戲資料不會單獨發布。資料有變動時，一樣升一個 patch 版本，走 `release.ps1`，以正常的 `vX.Y.Z` release 發布，附 zip 與 `dist/update.json`，也會發 Discord 公告。
 - 公告內文要明講這次有遊戲資料更新，例如「遊戲資料更新至 <source>」。
 - 玩家端只會下載內容有變動的資料檔。
+- 換新的遊戲版本時，稱號與才能名稱要另外重新產生：`node front/scripts/gen-character-info.mjs <解包的 data 資料夾>`，再 commit `front/src/lib/characterInfo.gen.ts`。漏了這步，新稱號只會顯示編號。
 
 **CI 會檢查什麼**（`discord-release.yml` 的 `publish-update`，只在正式 release 發布後執行）
 - `update.json` 的簽章正確，且 zip 裡每個檔案的大小與 sha256 都和它寫的一致。

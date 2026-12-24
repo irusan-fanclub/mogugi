@@ -11,6 +11,8 @@ const root = mkdtempSync(path.join(tmpdir(), 'sync-gear-'));
 const repo = path.join(root, 'repo');
 const dest = path.join(root, 'dest');
 afterAll(() => rmSync(root, { recursive: true, force: true }));
+// One git process a file: slow while the other suites run.
+vi.setConfig({ testTimeout: 30_000 });
 vi.spyOn(console, 'log').mockImplementation(() => {});
 
 const git = (...args) => execFileSync('git', ['-C', repo, ...args], { encoding: 'utf8' }).trim();

@@ -127,14 +127,11 @@ export function buildCharacterInfo(input: CharacterInfoInput): InfoRow[] | null 
     ];
 }
 
-/** Text of the farm items entry; `hint` says how to get a missing record. */
-export function farmText(farm: FarmRecord | null): { value: string; hint?: string; state: InfoState } {
+/** Text of the farm items entry. */
+export function farmText(farm: FarmRecord | null): { value: string; state: InfoState } {
     if (!farm) return { value: DASH, state: 'plain' };
-    if (!farm.recorded) return { value: '未記錄', hint: '進一次自己的農場就會記錄', state: 'short' };
-    const d = new Date(farm.at * 1000);
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const when = `${d.getMonth() + 1}/${d.getDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
-    return { value: `已記錄 ${farm.count} 件（${when}）`, state: 'ok' };
+    if (!farm.recorded) return { value: '未記錄', state: 'short' };
+    return { value: `已記錄 ${farm.count} 件`, state: 'ok' };
 }
 
 function masteryRow(race: Race | null, talent: ownerProfile['talent']): InfoRow {

@@ -7,7 +7,7 @@ import { STATS } from './info.js';
 import { ITEM_KEYS } from './keys.js';
 import { parseMeta } from './meta.js';
 import { specialUpgrade } from './special.js';
-import { itemEffects, sumEffects, weaponPockets, wornItems } from './sources.js';
+import { itemEffects, ownMagicAttack, sumEffects, weaponPockets, wornItems } from './sources.js';
 import { gradeDamage, supportList, SWITCHED } from './stardust.js';
 import { artisanEffects, blessEffects, echoList, egoList, ergEffects, holyPoints, metalwareList, oghamCombo, oghamList, relicList, setList, unreadBless, upgradeEffects } from './bonuses.js';
 
@@ -16,7 +16,7 @@ const POCKET_LABEL = {
   5: '衣服', 6: '手', 7: '腳', 8: '頭', 9: '長袍', 10: '主手', 11: '主手', 12: '副手', 13: '副手', 14: '副手', 16: '左飾品', 17: '右飾品', 51: '威光', 54: '星塵',
 };
 const STARDUST = 54;
-const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
+export const STONE = ['力量', '智力', '敏捷', '意志', '黑色'];
 
 export const shown = (v) => (Number.isFinite(v) ? String(Math.round(v * 100) / 100) : '—');
 export const signed = (v) => (v > 0 ? `+${shown(v)}` : shown(v));
@@ -37,6 +37,9 @@ const section = (title, rows) => ({ title, rows: rows.filter(Boolean) });
 const row = (label, value) => (value === null || value === undefined || value === '' ? null : { label, value });
 const unmappedRow = (n) => (n ? { text: `另有 ${n} 項效果不在素質欄位裡，沒有計入。` } : null);
 
+// The game shows the second name. The tables of mogugi have only one.
+const enchantName = (option) => option?.local_name2 || option?.local_name;
+
 function enchantRows(title, side, entry, gear, data, unmet) {
   const [idKey, linesKey] = side;
   const id = entry.item[idKey];
@@ -44,7 +47,7 @@ function enchantRows(title, side, entry, gear, data, unmet) {
   const only = { pocket: entry.pocket, item: { [idKey]: id, [linesKey]: entry.item[linesKey] } };
   const { enchant, open, inactive, unmapped } = itemEffects(only, gear, { optionsets: data.optionsets, unmet });
   const unread = gear.skillRanks ? 0 : unmapped.filter((l) => l.condSkill || l.cond).length;
-  return [{ label: title, value: data.optionsets[id]?.local_name ?? `#${id}` }, ...statRows(sumEffects(enchant)),
+  return [{ label: title, value: enchantName(data.optionsets[id]) || `#${id}` }, ...statRows(sumEffects(enchant)),
     ...open.map((o) => ({ check: o.key, on: o.met, text: o.text })),
     ...inactive.map((l) => ({ text: l.skill ? `${data.skills[l.skill]?.local_name ?? `#${l.skill}`}段位不足，有一項加成沒有生效。` : `條件不符合，沒有生效：${l.text}` })),
     unread ? { text: `代碼沒有技能段位資料，有 ${unread} 項加成沒有計入。` } : null, unmappedRow(unmapped.length - unread)];
@@ -118,7 +121,7 @@ function itemDetail(entry, gear, data, weaponSet, unmet) {
     sections: [
       section('道具屬性', [
         row('攻擊', range(item.attackMin, item.attackMax)), row('平衡性', percent(item.balance)), row('暴擊率', percent(item.critical)),
-        row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null),
+        row('防禦', item.defense), row('保護', item.protection), row('魔防', Number(meta.MDEF) || null), row('魔保', Number(meta.MPROT) || null), row('魔法攻擊力', ownMagicAttack(item.metadata) || null),
         item.id === DAGDA.id ? row('所有攻擊', finalDamageText(DAGDA.percent)) : null,
         Number(meta.IMRBT) === 6 ? row('武器等級額外傷害', percent(Number(meta.IMRBV))) : null]),
       enchantSection(entry, gear, data, unmet),

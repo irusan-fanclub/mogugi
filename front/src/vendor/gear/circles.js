@@ -17,7 +17,7 @@ export function pickCircles(gear, data, arcana, choice = 'auto') {
   const given = gear.magicCircles?.sets;
   if (!Array.isArray(given) || !arcana.circles) return null;
   const fields = Object.entries(arcana.circles);
-  const skills = new Set([...arcana.rates.map((r) => r.skill), ...fields.map(([, code]) => Number(code.split(':')[1]))]);
+  const skills = new Set([...(arcana.rates ?? []).map((r) => r.skill), ...fields.map(([, code]) => Number(code.split(':')[1]))]);
   const known = (cell) => data.circles[cell.ability]?.description;
   const sets = given.map((cells) => ({
     relevant: cells.some((c) => c && skills.has(data.circles[c.ability]?.skill_id)),
